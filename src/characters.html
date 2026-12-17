@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小岛角色</title>
+<style>
+:root{--ink:#3b2612;--paper:#f7e9c6;--edge:#3a2210;--wood:#8a5a2b;--wood2:#5a3518;--muted:#80603e;--accent:#e9a23b}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#3f7a3a;font:15px/1.5 "PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif;color:var(--ink)}
+header{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 16px;background:var(--paper);border-bottom:3px solid var(--edge)}
+h1{margin:0 12px 0 0;font-size:20px;color:var(--wood2)}
+button,a.btn{font:700 14px/1 inherit;font-family:inherit;min-height:36px;padding:0 14px;border-radius:7px;border:2px solid var(--edge);background:#e8b45a;color:#fff;text-shadow:0 1px 0 #6a4418;cursor:pointer;box-shadow:inset 0 2px 0 #f4d08a,0 2px 0 rgba(0,0,0,.25);display:inline-flex;align-items:center;text-decoration:none}
+.tab{background:#e8cc94;color:var(--wood2);text-shadow:none}
+.tab[aria-selected=true]{background:#e8b45a;color:#fff;text-shadow:0 1px 0 #6a4418}
+.grow{flex:1}
+main{padding:16px;max-width:1100px;margin:0 auto}
+.panel{background:var(--paper);border:3px solid var(--edge);border-radius:10px;padding:14px 16px;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+.panel h2{margin:0 0 4px;font-size:18px;color:var(--wood2)}
+.panel p{margin:0 0 12px;color:var(--muted);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.pc{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 8px;border:2px solid #d9b880;border-radius:8px;background:#fbf2da}
+.pc canvas{width:112px;height:160px;image-rendering:pixelated;border:2px solid var(--wood);border-radius:6px}
+.pc b{color:var(--wood2)}
+.pc small{color:var(--muted);text-align:center;min-height:2.6em}
+.ed{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px;align-items:start}
+.stage{display:flex;flex-direction:column;gap:10px;position:sticky;top:70px}
+.stage canvas{width:100%;image-rendering:pixelated;border:3px solid var(--wood);border-radius:8px;display:block}
+.stage .lbl{font-size:12px;color:var(--muted);margin-top:-6px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.msg{color:#3f7a3a;font-weight:700;font-size:13px;min-height:1.4em}
+.ed .cr{grid-template-columns:1fr}.ed .cr-prev{display:none}
+@media(max-width:760px){.ed{grid-template-columns:1fr}.stage{position:static}}
+.cr{display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:start}
+.cr-prev{position:sticky;top:0;display:flex;flex-direction:column;gap:8px;align-items:center}
+.cr-prev canvas{width:144px;height:216px;image-rendering:pixelated;background:radial-gradient(ellipse 40% 6% at 50% 91%,rgba(0,0,0,.22),transparent),linear-gradient(#7cc05a,#5fa043);border:3px solid var(--edge);border-radius:8px}
+.cr-turn{display:flex;gap:4px}.cr-turn button{min-width:40px;padding:0 8px;background:#e8cc94;color:var(--wood2);text-shadow:none;box-shadow:none}
+.cr-opts h3{margin:4px 0 2px!important}
+.cr-row{display:flex;align-items:center;gap:8px;min-height:38px;border-bottom:1px dashed #d9b880;font-weight:700;color:var(--wood);font-size:14px}
+.cr-l{width:5em;flex:none}
+.cr-ar{width:32px;min-width:32px;min-height:30px;height:30px;padding:0;background:#e8cc94;color:var(--wood2);text-shadow:none;box-shadow:none;font-size:18px}
+.cr-v{min-width:6em;text-align:center;color:var(--ink)}
+.cr-sw{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.cr-sw button,.cr-cu{width:24px;height:24px;min-height:24px;min-width:0;padding:0;border-radius:5px;border:2px solid var(--edge);box-shadow:none;position:relative;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.cr-sw button.on,.cr-cu.on{box-shadow:0 0 0 2px #fff6dc,0 0 0 4px #d8502a}
+.cr-cu{background:conic-gradient(#e85a5a,#e8d05a,#5ae87a,#5ac8e8,#8a5ae8,#e85a5a)}.cr-cu input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.cr-cu span{font-size:12px;color:#fff;text-shadow:0 1px 0 #000;pointer-events:none}.cr-cu.on span{display:none}
+#join .cr{grid-template-columns:140px 1fr}#join .cr-turn button{min-width:30px;padding:0 6px;white-space:nowrap}#join .cr-prev canvas{width:120px;height:180px}
+@media(max-width:560px){.cr,#join .cr{grid-template-columns:1fr}.cr-prev{position:static}}
+
+</style>
+</head>
+<body>
+<header>
+  <h1>小岛角色</h1>
+  <button class="tab" id="tPre" role="tab" aria-selected="true">预设角色</button>
+  <button class="tab" id="tEd" role="tab" aria-selected="false">角色编辑</button>
+  <span class="grow"></span>
+  <a class="btn" href="./index.html">回到游戏</a>
+</header>
+<main>
+  <section class="panel" id="pPre">
+    <h2>预设角色</h2>
+    <p>挑一个喜欢的，点「编辑这个」在它的基础上改；也可以直接「设为我的形象」，下次进游戏就是这个样子。</p>
+    <div class="grid" id="grid"></div>
+  </section>
+  <section class="panel" id="pEd" hidden>
+    <div class="ed">
+      <div class="stage">
+        <h2>预览</h2>
+        <canvas id="cvWalk" width="72" height="36" aria-label="四个方向走路"></canvas>
+        <div class="lbl">四个方向走路</div>
+        <canvas id="cvAct" width="72" height="36" aria-label="动作"></canvas>
+        <div class="lbl">挥工具 · 招手 · 原地 · 侧面挥工具</div>
+        <div class="row"><button id="save">设为我的形象</button><button id="rnd" class="tab">随机一个</button></div>
+        <div class="msg" id="msg" role="status"></div>
+      </div>
+      <div id="opts"></div>
+    </div>
+  </section>
+</main>
+<script type="module">
+import { charSheet } from './js/farmer.js';
+import { creatorView, randomLook } from './js/creator.js';
+import { LOOK_DEF } from './js/art.js';
+const PRESETS = [
+  { n: '阿岩', d: '黑发侧分 · 深蓝背心', look: { sex: 0, hs: 0, hair: '#221a1e', skin: '#f0c8a8', eye: '#2a3a5a', ey: 5, shirt: '#2f4a6a', ss: 2, pants: '#3a3440', shoes: '#4a2e22' } },
+  { n: '小雪', d: '银发刺猬头 · 黑 T 恤', look: { sex: 0, hs: 3, hair: '#d8d4e0', skin: '#f6d6bc', eye: '#6a3a8a', ey: 0, shirt: '#2a2830', ss: 0, pants: '#4a5a7a', shoes: '#3a2a2a' } },
+  { n: '阿枫', d: '红马尾 · 蓝色连衣裙', look: { sex: 1, hs: 5, hair: '#b8452a', skin: '#f6d6bc', eye: '#3a6a4a', ey: 1, shirt: '#3f6a8a', ss: 5, pants: '#3f6a8a', shoes: '#6a3a26' } },
+  { n: '麦穗', d: '金色长发 · 格子衬衫配裙子', look: { sex: 1, hs: 1, hair: '#e8c070', skin: '#f6dcc4', eye: '#3a6a9a', ey: 3, shirt: '#6a3a6a', ss: 1, ps: 2, pants: '#3a2a4a', shoes: '#4a2a2a' } },
+  { n: '大树', d: '卷发 · 背带裤', look: { sex: 0, hs: 7, hair: '#1e1616', skin: '#8a5a3a', eye: '#3a2a20', ey: 2, shirt: '#e8d8b0', ss: 4, pants: '#5a7aa8', shoes: '#5a3a26' } },
+  { n: '栗子', d: '棕色波波头 · 条纹衫', look: { sex: 1, hs: 4, hair: '#7a4a2a', skin: '#f0c8a8', eye: '#5a3a20', ey: 1, shirt: '#2a5a8a', ss: 3, pants: '#4a4438', shoes: '#5a3a26' } },
+  { n: '石头', d: '寸头 · 红格子衫', look: { sex: 0, hs: 6, hair: '#2a2220', skin: '#c08a60', eye: '#2a2018', ey: 5, shirt: '#8a3a2a', ss: 1, pants: '#3a4a3a', shoes: '#3a2a22' } },
+  { n: '桃子', d: '粉色丸子头 · 短裤', look: { sex: 1, hs: 2, hair: '#d87a9a', skin: '#f6dcc4', eye: '#4a6a9a', ey: 3, shirt: '#e8c45a', ss: 0, ps: 1, pants: '#3a4a6a', shoes: '#7a4a3a' } },
+  { n: '老陈', d: '草帽 · 背带裤 · 胡子', look: { sex: 0, hs: 0, hair: '#5a4030', skin: '#e0b090', eye: '#3a2a20', ey: 4, shirt: '#c8a050', ss: 4, pants: '#4a6a8a', shoes: '#5a3a26', hat: 1, acc: 4 } },
+  { n: '小苔', d: '毛线帽 · 长发 · 雀斑', look: { sex: 1, hs: 1, hair: '#8a5a2a', skin: '#f6d6bc', eye: '#3f7a54', ey: 0, shirt: '#3f7a54', ss: 1, pants: '#3a3440', shoes: '#4a2a2a', hat: 2, acc: 3 } },
+  { n: '书生', d: '眼镜 · 背心', look: { sex: 0, hs: 0, hair: '#3a2617', skin: '#f6d6bc', eye: '#3a2a20', ey: 0, shirt: '#6a4a2a', ss: 2, pants: '#2c2c30', shoes: '#2c2c30', acc: 1 } },
+  { n: '阿夏', d: '墨镜 · 发带 · 长发', look: { sex: 1, hs: 1, hair: '#1a1a1a', skin: '#a8714a', eye: '#3a2a20', ey: 5, shirt: '#d0708a', ss: 3, ps: 1, pants: '#3a5a8a', shoes: '#e0d8c8', hat: 3, acc: 2 } },
+];
+const CRED = 'our-island-net';
+const grass = (g, w, h) => { g.fillStyle = '#5fa043'; g.fillRect(0, 0, w, h); for (let i = 0; i < w * h / 40; i++) { const x = (i * 37) % w, y = (i * 91 + (i >> 3) * 7) % h; g.fillStyle = i % 3 ? '#6aac4a' : '#4f8f3a'; g.fillRect(x, y, 1, 2); } };
+const shadow = (g, cx, cy) => { g.fillStyle = 'rgba(20,40,10,.35)'; for (let dy = -1; dy <= 1; dy++) { const w = dy ? 4 : 6; g.fillRect(cx - w, cy + dy, w * 2, 1); } };
+const $ = id => document.getElementById(id);
+const say = t => { $('msg').textContent = t; clearTimeout(say.t); say.t = setTimeout(() => $('msg').textContent = '', 2600); };
+const saveLook = (look) => { try { const c = JSON.parse(localStorage.getItem(CRED) || '{}') || {}; c.look = { ...look }; localStorage.setItem(CRED, JSON.stringify(c)); return true; } catch (e) { return false; } };
+// ---- 预设
+const cards = [];
+for (const p of PRESETS) {
+  const c = document.createElement('div'); c.className = 'pc';
+  const cv = document.createElement('canvas'); cv.width = 28; cv.height = 40; cv.setAttribute('aria-label', p.n);
+  const b = document.createElement('b'); b.textContent = p.n; const sm = document.createElement('small'); sm.textContent = p.d;
+  const r = document.createElement('div'); r.className = 'row';
+  const e = document.createElement('button'); e.textContent = '编辑这个'; e.onclick = () => { openEditor({ ...LOOK_DEF, ...p.look }); };
+  const s = document.createElement('button'); s.className = 'tab'; s.textContent = '设为我的'; s.onclick = () => { s.textContent = saveLook({ ...LOOK_DEF, ...p.look }) ? '已设好' : '存不了'; setTimeout(() => s.textContent = '设为我的', 1800); };
+  r.append(e, s); c.append(cv, b, sm, r); $('grid').append(c);
+  cards.push({ cv, sheet: charSheet(p.look) });
+}
+// ---- 编辑
+let look = { ...LOOK_DEF }, sheet = charSheet(look);
+try { const c = JSON.parse(localStorage.getItem(CRED) || '{}'); if (c && c.look) look = { ...LOOK_DEF, ...c.look }; sheet = charSheet(look); } catch (e) { }
+function openEditor(l) {
+  if (l) look = l;
+  sheet = charSheet(look);
+  $('opts').textContent = '';
+  $('opts').append(creatorView(look, () => { sheet = charSheet(look); }));
+  tab('ed');
+}
+$('save').onclick = () => say(saveLook(look) ? '已设为你的形象，下次进游戏（或进入联机）就会用它。' : '浏览器不让存，换个窗口试试。');
+$('rnd').onclick = () => openEditor({ ...LOOK_DEF, ...randomLook() });
+function tab(k) {
+  const ed = k === 'ed'; $('pEd').hidden = !ed; $('pPre').hidden = ed;
+  $('tEd').setAttribute('aria-selected', ed); $('tPre').setAttribute('aria-selected', !ed);
+  if (ed && !$('opts').firstChild) openEditor();
+}
+$('tPre').onclick = () => tab('pre'); $('tEd').onclick = () => tab('ed');
+// ---- 动画
+function tick(t) {
+  const fr = [0, 1, 2, 3][Math.floor(t / 160) % 4];
+  for (const { cv, sheet: sh } of cards) { const g = cv.getContext('2d'); grass(g, 28, 40); shadow(g, 14, 35); g.drawImage(sh, fr * 20, 0, 20, 34, 4, 3, 20, 34); }
+  if (!$('pEd').hidden) {
+    let g = $('cvWalk').getContext('2d'); grass(g, 72, 36);
+    [0, 34, 68, 102].forEach((row, i) => { shadow(g, 2 + i * 17 + 8, 31); g.drawImage(sheet, fr * 20, row, 20, 34, i * 17, 0, 20, 34); });
+    g = $('cvAct').getContext('2d'); grass(g, 72, 36);
+    const sw = [4, 4, 5, 5, 0, 0][Math.floor(t / 180) % 6], wv = [6, 0][Math.floor(t / 400) % 2];
+    [[sw, 0], [wv, 0], [0, 0], [sw, 34]].forEach(([f, row], i) => { shadow(g, 2 + i * 17 + 8, 31); g.drawImage(sheet, f * 20, row, 20, 34, i * 17, 0, 20, 34); });
+  }
+  requestAnimationFrame(tick);
+}
+if (location.hash === '#edit') tab('ed');
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

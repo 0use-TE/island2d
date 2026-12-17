@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>我们的小岛 · 开场动画</title>
+<style>
+:root{--ink:#3b2612;--paper:#f7e9c6;--edge:#3a2210}
+html,body{height:100%;margin:0;background:#1c2a30;color:#f7e9c6;font:15px/1.6 "PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif}
+.glass{background:var(--paper);border:3px solid var(--edge);border-radius:8px;box-shadow:inset 0 0 0 2px #fff6dc,inset 0 0 0 4px #dcbb84,0 4px 0 rgba(0,0,0,.35)}
+button{font:700 15px "PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif;min-height:40px;padding:0 14px;border-radius:7px;border:2px solid var(--edge);background:#d49a58;color:#fff8e6;text-shadow:0 1px 0 #6a3e18;box-shadow:inset 0 2px 0 #f0c48a,inset 0 -3px 0 #a8692e,0 3px 0 rgba(0,0,0,.3);cursor:pointer}
+button:hover{background:#e0a866}
+main{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+</style>
+</head>
+<body>
+<main>
+  <h1 style="margin:0">开场动画预览</h1>
+  <p style="margin:0;opacity:.7">用你在游戏里捏的角色；没有存档时用默认外观。点击画面进入下一个镜头，Esc 跳过。</p>
+  <button id="play" type="button">播放</button>
+</main>
+<script type="module">
+import { playIntro } from './js/intro.js';
+import { audio } from './js/util.js';
+const look = (() => { try { return JSON.parse(localStorage.getItem('our-island-2d'))?.look || {}; } catch (e) { return {}; } })();
+document.getElementById('play').onclick = () => { audio(); playIntro(look); };
+</script>
+</body>
+</html>

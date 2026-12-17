@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>小岛后台</title>
+<style>
+:root{--bg:#f4ead2;--card:#fffaf0;--edge:#5a3a20;--wood:#8a5a2a;--wood2:#6a3e1c;--ink:#2e2012;--muted:#7a6448;--line:#e2cfa6;--good:#3f7a3a;--bad:#b8321e;--hi:#fbe6b8}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif}
+header{background:var(--wood2);color:#fff3d6;padding:10px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header h1{margin:0;font-size:19px;letter-spacing:.05em}
+header nav{display:flex;gap:4px;flex-wrap:wrap;flex:1}
+header nav button{background:transparent;color:#fff3d6;border:0;border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}
+header nav button[aria-selected=true]{background:#fff3d6;color:var(--wood2);font-weight:700}
+header .who{font-size:13px;opacity:.85}
+main{max-width:1080px;margin:0 auto;padding:18px 16px 60px}
+section{display:none}section.on{display:block}
+h2{font-size:17px;margin:20px 0 10px;color:var(--wood2)}h2:first-child{margin-top:0}
+.card{background:var(--card);border:2px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:12px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.stat{background:var(--card);border:2px solid var(--line);border-radius:10px;padding:10px 14px}
+.stat b{display:block;font-size:24px;color:var(--wood2);font-variant-numeric:tabular-nums}.stat span{font-size:13px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;background:var(--card);border:2px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle;font-size:14px}
+th{background:var(--hi);font-size:13px;color:var(--wood2)}
+tr:last-child td{border-bottom:0}
+td.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--muted);font-size:13px}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:10px;padding:1px 8px;background:var(--hi);color:var(--wood)}
+.tag.on{background:#d6efcf;color:var(--good)}.tag.bad{background:#f8d6cc;color:var(--bad)}
+button,.btn{font:inherit;font-size:14px;border:2px solid var(--edge);background:#fff3d6;color:var(--ink);border-radius:6px;padding:4px 12px;cursor:pointer;min-height:34px}
+button.pri{background:var(--wood);color:#fff;border-color:var(--wood2)}
+button.danger{background:var(--bad);color:#fff;border-color:#7a1e10}
+button:disabled{opacity:.5;cursor:default}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700;color:var(--muted)}
+input,select,textarea{font:inherit;padding:6px 10px;border-radius:6px;border:2px solid #b8955e;background:#fff;color:var(--ink);min-height:38px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:end}
+.check{flex-direction:row;align-items:center;gap:8px;color:var(--ink)}
+.check input{min-height:0;width:18px;height:18px}
+#login{max-width:360px;margin:12vh auto;display:flex;flex-direction:column;gap:12px}
+#login h1{margin:0;color:var(--wood2);font-size:22px}
+.err{color:var(--bad);font-weight:700;min-height:1.4em;margin:0;font-size:14px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--wood2);color:#fff3d6;padding:8px 18px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+dialog{border:2px solid var(--edge);border-radius:12px;background:var(--card);color:var(--ink);padding:18px 20px;width:min(520px,94vw)}
+dialog::backdrop{background:rgba(40,25,10,.45)}
+dialog h3{margin:0 0 12px;color:var(--wood2)}
+dialog .form{grid-template-columns:1fr}
+dialog .acts{justify-content:flex-end;margin-top:14px}
+.search{margin-bottom:10px;width:100%;max-width:320px}
+.empty{padding:18px;text-align:center;color:var(--muted)}
+@media(max-width:640px){th.hide,td.hide{display:none}}
+</style>
+</head>
+<body>
+<div id="login" hidden>
+  <h1>小岛后台</h1>
+  <p class="muted">用 server/.env 里的 ADMIN_USER / ADMIN_PASS 登录。</p>
+  <label>管理员账号<input id="lUser" autocomplete="username" value="admin"></label>
+  <label>密码<input id="lPass" type="password" autocomplete="current-password"></label>
+  <p class="err" id="lErr" role="alert"></p>
+  <button type="button" class="pri" id="lGo">登录</button>
+</div>
+
+<div id="app" hidden>
+<header>
+  <h1>小岛后台</h1>
+  <nav role="tablist" aria-label="后台页签">
+    <button role="tab" data-t="home" aria-selected="true">概览</button>
+    <button role="tab" data-t="islands">岛</button>
+    <button role="tab" data-t="users">账号</button>
+    <button role="tab" data-t="online">在线</button>
+    <button role="tab" data-t="settings">服务器设置</button>
+    <button role="tab" data-t="backups">备份</button>
+  </nav>
+  <span class="who" id="who"></span><a href="/studio" style="color:inherit">素材库</a><button type="button" id="logout">退出</button>
+</header>
+<main>
+  <section id="t-home" class="on">
+    <div class="stats" id="stats"></div>
+    <h2>正在热闹的岛</h2><div id="busy"></div>
+  </section>
+
+  <section id="t-islands">
+    <div class="card"><h2>新建公共岛</h2>
+      <div class="form">
+        <label>岛名<input id="nName" maxlength="20" placeholder="比如：大家的岛"></label>
+        <label>谁能进<select id="nAcc"><option value="open">所有账号</option><option value="members">只有白名单</option><option value="pass">知道口令的人</option></select></label>
+        <label>口令<input id="nPass" maxlength="32" placeholder="选「知道口令的人」时填"></label>
+        <label>同时在线最多<input id="nMax" type="number" min="1" max="64" placeholder="留空 = 跟服务器设置"></label>
+        <button type="button" class="pri" id="nGo">新建</button>
+      </div></div>
+    <input class="search" id="iSearch" placeholder="搜岛名或岛主" aria-label="搜岛">
+    <div id="islands"></div>
+  </section>
+
+  <section id="t-users">
+    <input class="search" id="uSearch" placeholder="搜名字" aria-label="搜账号">
+    <div id="users"></div>
+  </section>
+
+  <section id="t-online">
+    <div class="card"><h2>全服公告</h2>
+      <div class="form"><label>公告内容（所有在线的人都会弹出来）<input id="aText" maxlength="120" placeholder="比如：今晚 11 点服务器重启"></label><button type="button" class="pri" id="aGo">发送</button></div></div>
+    <div id="online"></div>
+  </section>
+
+  <section id="t-settings">
+    <div class="card">
+      <div class="form">
+        <label>注册方式<select id="sReg"><option value="open">谁都能注册</option><option value="code">要注册码</option><option value="closed">关闭注册</option></select></label>
+        <label>注册码<input id="sCode" maxlength="32" placeholder="选「要注册码」时填"></label>
+        <label>每座岛同时在线最多（全服上限）<input id="sMax" type="number" min="1" max="64"></label>
+        <label>自动备份保留几天<input id="sDays" type="number" min="1" max="365"></label>
+        <label class="check"><input type="checkbox" id="sHomes">新账号自动有一座「我的小岛」</label>
+      </div>
+      <p class="muted">改了马上生效，不用重启。管理员账号密码只能改 server/.env 再重启。</p>
+      <button type="button" class="pri" id="sGo">保存设置</button>
+    </div>
+  </section>
+
+  <section id="t-backups">
+    <div class="card"><p class="muted">每天自动备份一次（账号 + 所有岛打成一个文件）；重置、删除岛之前也会自动备份。恢复备份：停掉服务器，把备份里的内容放回 data/ 目录。</p>
+      <button type="button" class="pri" id="bGo">立即备份</button></div>
+    <div id="backups"></div>
+  </section>
+</main>
+</div>
+
+<dialog id="dlg"><h3 id="dTitle"></h3><div id="dBody"></div><div class="acts"><button type="button" id="dNo">取消</button><button type="button" class="pri" id="dOk">确定</button></div></dialog>
+<div id="toast" role="status"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const KEY = 'island-admin';
+let token = sessionStorage.getItem(KEY) || '', D = null, tab = 'home';
+const toast = t => { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2400); };
+const ago = t => { if (!t) return '—'; const s = (Date.now() - t) / 1000; return s < 90 ? '刚刚' : s < 3600 ? `${s / 60 | 0} 分钟前` : s < 86400 ? `${s / 3600 | 0} 小时前` : `${s / 86400 | 0} 天前`; };
+const dur = ms => { const m = ms / 60000 | 0; return m < 60 ? `${m} 分钟` : m < 1440 ? `${m / 60 | 0} 小时 ${m % 60} 分` : `${m / 1440 | 0} 天 ${(m % 1440) / 60 | 0} 小时`; };
+const size = b => b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : (b / 1024).toFixed(0) + ' KB';
+const ACC = { open: '所有账号', members: '白名单', pass: '口令' }, HACC = { members: '只有好友', pass: '好友 + 口令' };
+
+async function call(p, body) {
+  const r = await fetch('/api/admin/' + p, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: body ? JSON.stringify(body) : undefined });
+  if (r.headers.get('Content-Disposition')) return r.blob();
+  let j = {}; try { j = await r.json(); } catch (e) { }
+  if (r.status === 401 && j.login && p !== 'login') { token = ''; sessionStorage.removeItem(KEY); showLogin(); throw new Error(j.error); }
+  if (!r.ok) throw new Error(j.error || '出错了 ' + r.status);
+  return j;
+}
+const act = async (p, body, ok) => { try { const r = await call(p, body); if (ok) toast(ok); await load(); return r; } catch (e) { toast(e.message); } };
+
+// ---- 对话框：confirm / 表单
+function dialog(title, html, onOk, okLabel = '确定', danger) {
+  $('dTitle').textContent = title; $('dBody').innerHTML = html; $('dOk').textContent = okLabel; $('dOk').className = danger ? 'danger' : 'pri';
+  const d = $('dlg'); d.showModal();
+  $('dNo').onclick = () => d.close();
+  $('dOk').onclick = async () => { $('dOk').disabled = true; try { if ((await onOk()) !== false) d.close(); } finally { $('dOk').disabled = false; } };
+  setTimeout(() => d.querySelector('#dBody input,#dBody select')?.focus(), 30);
+}
+
+// ---- 登录
+function showLogin(msg) { $('app').hidden = true; $('login').hidden = false; $('lErr').textContent = msg || ''; setTimeout(() => $('lPass').focus(), 30); }
+async function login() {
+  $('lGo').disabled = true; $('lErr').textContent = '';
+  try {
+    const r = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user: $('lUser').value, pass: $('lPass').value }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || '登录失败');
+    token = j.token; sessionStorage.setItem(KEY, token); $('lPass').value = ''; await start();
+  } catch (e) { $('lErr').textContent = e.message; } finally { $('lGo').disabled = false; }
+}
+$('lGo').onclick = login; $('lPass').onkeydown = e => { if (e.key === 'Enter') login(); };
+$('logout').onclick = async () => { try { await call('logout', {}); } catch (e) { } token = ''; sessionStorage.removeItem(KEY); showLogin(); };
+
+// ---- 页签
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  tab = b.dataset.t; document.querySelectorAll('nav button').forEach(x => x.setAttribute('aria-selected', x === b));
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === 't-' + tab));
+});
+
+async function start() {
+  $('login').hidden = true; $('app').hidden = false;
+  await load(true);
+  clearInterval(start.t); start.t = setInterval(() => { if (!document.hidden && !$('dlg').open) load(); }, 10000);
+}
+async function load(first) {
+  try { D = await call('state'); } catch (e) { if (token) toast(e.message); return; }
+  $('who').textContent = '管理员 ' + D.adminUser;
+  render(first);
+}
+
+function render(first) {
+  const online = D.islands.reduce((n, i) => n + i.online.length, 0);
+  $('stats').innerHTML = [
+    [online, '在线人数'], [D.islands.length, `座岛（公共 ${D.islands.filter(i => i.kind === 'public').length}）`], [D.users.length, '个账号'],
+    [dur(D.uptime), '已运行'], [size(D.mem), '内存'],
+  ].map(([b, s]) => `<div class="stat"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+  const busy = D.islands.filter(i => i.online.length);
+  $('busy').innerHTML = busy.length ? table(['岛', '在线'], busy.map(i => [esc(i.name), esc(i.online.join('、'))])) : '<div class="card empty">现在没人在线</div>';
+  renderIslands(); renderUsers(); renderOnline(); renderBackups();
+  if (first) { const S = D.settings; $('sReg').value = S.register; $('sCode').value = S.regCode; $('sMax').value = S.maxPlayers; $('sDays').value = S.backupDays; $('sHomes').checked = S.homes; }
+}
+function table(head, rows, cls = []) {
+  return `<table><thead><tr>${head.map((h, k) => `<th class="${cls[k] || ''}">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, k) => `<td class="${cls[k] || ''}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+function renderIslands() {
+  const q = $('iSearch').value.trim().toLowerCase();
+  const list = D.islands.filter(i => !q || i.name.toLowerCase().includes(q) || (i.owner || '').toLowerCase().includes(q));
+  if (!list.length) { $('islands').innerHTML = '<div class="card empty">没有岛</div>'; return; }
+  $('islands').innerHTML = table(['岛', '类型', '谁能进', '在线', '', ''], list.map(i => [
+    `<b>${esc(i.name)}</b><br><span class="muted">${esc(i.id)}</span>`,
+    i.kind === 'home' ? `<span class="tag">个人</span> ${esc(i.owner)}` : '<span class="tag on">公共</span>',
+    (i.kind === 'home' ? HACC[i.access] || i.access : ACC[i.access]) + (i.access === 'pass' ? `<br><span class="muted">口令：${esc(i.pass)}</span>` : '') + (i.members.length ? `<br><span class="muted">${i.kind === 'home' ? '好友' : '白名单'} ${i.members.length} 人</span>` : ''),
+    `<span class="num">${i.online.length}/${i.max}</span>` + (i.paused ? ' <span class="tag bad">暂停</span>' : ''),
+    '', `<div class="acts"><button data-a="edit" data-id="${i.id}">设置</button><button data-a="pause" data-id="${i.id}">${i.paused ? '恢复' : '暂停'}</button><button data-a="reset" data-id="${i.id}">重置</button><button class="danger" data-a="del" data-id="${i.id}">删除</button></div>`,
+  ]), ['', '', '', 'num', 'hide', '']);
+}
+function renderUsers() {
+  const q = $('uSearch').value.trim().toLowerCase();
+  const list = D.users.filter(u => !q || u.name.toLowerCase().includes(q));
+  if (!list.length) { $('users').innerHTML = '<div class="card empty">还没有账号</div>'; return; }
+  $('users').innerHTML = table(['名字', '注册', '上次在线', '状态', ''], list.map(u => [
+    `<b>${esc(u.name)}</b>`, `<span class="muted">${new Date(u.created).toLocaleDateString()}</span>`, u.online ? `<span class="tag on">在「${esc(u.online)}」</span>` : ago(u.lastSeen),
+    u.banned ? '<span class="tag bad">封禁</span>' : '正常',
+    `<div class="acts"><button data-u="pw" data-n="${esc(u.name)}">重置密码</button><button data-u="ban" data-n="${esc(u.name)}">${u.banned ? '解封' : '封禁'}</button><button class="danger" data-u="del" data-n="${esc(u.name)}">删除</button></div>`,
+  ]), ['', 'hide', '', '', '']);
+}
+function renderOnline() {
+  const rows = []; for (const i of D.islands) for (const n of i.online) rows.push([`<b>${esc(n)}</b>`, esc(i.name), `<button data-k="${esc(n)}">踢出</button>`]);
+  $('online').innerHTML = rows.length ? table(['玩家', '在哪座岛', ''], rows) : '<div class="card empty">现在没人在线</div>';
+}
+function renderBackups() {
+  $('backups').innerHTML = D.backups.length ? table(['文件', '时间', '大小', ''], D.backups.map(b => [esc(b.f), new Date(b.at).toLocaleString(), size(b.size), `<button data-b="${esc(b.f)}">下载</button>`]), ['', 'hide', 'num', '']) : '<div class="card empty">还没有备份</div>';
+}
+$('iSearch').oninput = renderIslands; $('uSearch').oninput = renderUsers;
+
+// ---- 岛
+$('nGo').onclick = async () => {
+  const name = $('nName').value.trim(); if (!name) return toast('先填岛名');
+  const r = await act('island/create', { name, access: $('nAcc').value, pass: $('nPass').value, max: +$('nMax').value || null }, '建好了');
+  if (r) { $('nName').value = ''; $('nPass').value = ''; $('nMax').value = ''; }
+};
+$('islands').onclick = e => {
+  const b = e.target.closest('button[data-a]'); if (!b) return; const i = D.islands.find(x => x.id === b.dataset.id); if (!i) return;
+  if (b.dataset.a === 'pause') return act('island/update', { id: i.id, paused: !i.paused }, i.paused ? '恢复了' : '暂停了，岛上的人被请了出去');
+  if (b.dataset.a === 'reset') return dialog('重置这座岛？', `<p>「${esc(i.name)}」会换成一张新地图，建筑、田地、所有人的背包都清空。服务器会先备份。</p>`, () => act('island/reset', { id: i.id }, '重置了'), '重置', true);
+  if (b.dataset.a === 'del') return dialog('删除这座岛？', `<p>「${esc(i.name)}」会被删除（存档挪进备份文件夹）。${i.kind === 'home' ? '岛主下次登录会自动得到一座新的小岛。' : ''}</p>`, () => act('island/delete', { id: i.id }, '删除了'), '删除', true);
+  dialog('岛的设置', `<div class="form">
+    <label>岛名<input id="eName" maxlength="20" value="${esc(i.name)}"></label>
+    <label>谁能进<select id="eAcc">${i.kind === 'public' ? '<option value="open">所有账号</option>' : ''}<option value="members">${i.kind === 'home' ? '只有好友' : '只有白名单'}</option><option value="pass">${i.kind === 'home' ? '好友 + ' : ''}知道口令的人</option></select></label>
+    <label>口令<input id="ePass" maxlength="32" value="${esc(i.pass)}"></label>
+    <label>同时在线最多<input id="eMax" type="number" min="1" max="64" value="${i.kind === 'home' ? i.ownerMax : i.max}"></label>
+    <label>${i.kind === 'home' ? '好友' : '白名单'}（名字，用逗号或空格隔开）<textarea id="eMem" rows="3">${esc(i.members.join('，'))}</textarea></label></div>`,
+    async () => { const r = await act('island/update', { id: i.id, name: $('eName').value, access: $('eAcc').value, pass: $('ePass').value, max: +$('eMax').value || null, members: $('eMem').value.split(/[\s,，、]+/).filter(Boolean) }, '保存了'); return !!r; }, '保存');
+  $('eAcc').value = i.access;
+};
+
+// ---- 账号
+$('users').onclick = e => {
+  const b = e.target.closest('button[data-u]'); if (!b) return; const name = b.dataset.n, u = D.users.find(x => x.name === name);
+  if (b.dataset.u === 'pw') return dialog(`重置「${name}」的密码`, '<div class="form"><label>新密码（至少 6 位，告诉对方）<input id="pNew" maxlength="72" autocomplete="off"></label></div>',
+    async () => { const p = $('pNew').value; if (p.length < 6) { toast('至少 6 位'); return false; } return !!(await act('user/password', { name, pass: p }, '密码已重置，对方要用新密码重新登录')); }, '重置');
+  if (b.dataset.u === 'ban') return u.banned ? act('user/ban', { name, banned: false }, '解封了') : dialog(`封禁「${name}」？`, '<p>对方会被马上踢下线，之后登录不了。可以随时解封。</p>', () => act('user/ban', { name, banned: true }, '封禁了'), '封禁', true);
+  dialog(`删除账号「${name}」？`, '<p>账号和他的个人小岛都会被删除（小岛存档会先备份）。这个名字之后可以被别人注册。</p>', () => act('user/delete', { name }, '删除了'), '删除', true);
+};
+
+// ---- 在线、公告
+$('online').onclick = e => { const b = e.target.closest('button[data-k]'); if (b) act('kick', { name: b.dataset.k }, '踢出去了'); };
+$('aGo').onclick = async () => { const text = $('aText').value.trim(); if (!text) return toast('先写公告内容'); const r = await act('announce', { text }); if (r) { toast(`发给了 ${r.n} 个在线的人`); $('aText').value = ''; } };
+
+// ---- 设置
+$('sGo').onclick = () => act('settings', { register: $('sReg').value, regCode: $('sCode').value, maxPlayers: +$('sMax').value, backupDays: +$('sDays').value, homes: $('sHomes').checked }, '设置已保存');
+
+// ---- 备份
+$('bGo').onclick = () => act('backup', {}, '备份好了');
+$('backups').onclick = async e => {
+  const b = e.target.closest('button[data-b]'); if (!b) return;
+  try { const blob = await call('backup/get', { f: b.dataset.b }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = b.dataset.b; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); } catch (e) { toast(e.message); }
+};
+
+if (token) start().catch(() => showLogin()); else showLogin();
+</script>
+</body>
+</html>
+

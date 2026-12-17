@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>手的设计对比</title>
+<style>
+:root{--ink:#3b2612;--paper:#f7e9c6;--edge:#3a2210;--wood:#8a5a2b;--wood2:#5a3518;--muted:#80603e}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#3f7a3a;font:15px/1.5 "PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif;color:var(--ink)}
+header{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 16px;background:var(--paper);border-bottom:3px solid var(--edge)}
+h1{margin:0 10px 0 0;font-size:20px;color:var(--wood2)}
+button,a.btn{font:700 14px/1 inherit;font-family:inherit;min-height:34px;padding:0 12px;border-radius:7px;border:2px solid var(--edge);background:#e8cc94;color:var(--wood2);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+button[aria-pressed=true]{background:#e8b45a;color:#fff;text-shadow:0 1px 0 #6a4418}
+.grow{flex:1}
+main{padding:16px;max-width:1100px;margin:0 auto}
+.tip{color:#fff;margin:0 0 12px;font-size:14px;text-shadow:0 1px 0 #24401f}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}
+.card{background:var(--paper);border:3px solid var(--edge);border-radius:10px;padding:10px 12px;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+.card h2{margin:0;font-size:17px;color:var(--wood2)}
+.card p{margin:2px 0 8px;color:var(--muted);font-size:13px;min-height:2.8em}
+.card canvas{width:100%;image-rendering:pixelated;border:2px solid var(--wood);border-radius:6px;display:block}
+.lbl{display:flex;justify-content:space-around;font-size:12px;color:var(--muted);margin-top:4px}
+.card.now{background:#ece0c0;border-style:dashed}
+</style>
+</head>
+<body>
+<header>
+  <h1>手的设计对比</h1>
+  <button data-o="0" aria-pressed="true">短袖</button>
+  <button data-o="1">格子长袖</button>
+  <button data-o="2">背带裤</button>
+  <button data-o="3">女生连衣裙</button>
+  <span class="grow"></span>
+  <a class="btn" href="characters.html">角色页</a>
+</header>
+<main>
+  <p class="tip">同一个角色，只换胳膊和手的画法。游戏里现在用的是 ④；想换别的，告诉我编号就行。</p>
+  <div class="grid" id="grid"></div>
+</main>
+<script type="module">
+import { tmplSheet, FARM5 } from './js/farmer.js';
+
+// 每种设计：正面身子第 11–18 行（肩膀到裤腰），侧面胳膊 armS
+const SIDE2 = ['......AaX.......', '......AaX.......', '......AaX.......', '......AaX.......', '......AaX.......', '......AaX.......', '......NN........', '......Nn........'];
+const SIDE3 = ['......AaX.......', '......AaX.......', '......AaX.......', '......AaX.......', '......AaX.......', '.....NNN........', '.....NNN........', '.....Nnn........'];
+const DESIGNS = [
+  { name: '① 贴身小圆手', desc: '胳膊贴着身子直直垂下，手是 2×2 的小圆点，接在袖口下面。最规整、最安静。', side: SIDE2,
+    D: ['...AYCCWWCCca...', '...AaCCCCCcaa...', '...AaYCCCCcaa...', '...AaCCCCCcaa...', '...AaCCCCccaa...', '...AaCCcCccaa...', '...NNccccccNN...', '...NnPPPPPPnn...'] },
+  { name: '② 收腰', desc: '胳膊还是直的，但腰往里收，胳膊和腰之间露出一道缝，身形更有曲线。', side: SIDE2,
+    D: ['...AYCCWWCCca...', '...AaCCCCCcaa...', '...AaYCCCCcaa...', '...AaCCCCCcaa...', '...Aa.CCCc.aa...', '...Aa.CCcc.aa...', '...NN.cccc.NN...', '...NnPPPPPPnn...'] },
+  { name: '③ 微微张开', desc: '从手肘开始往外斜一格，小圆手垂在胯两边，离身子一点距离，比较放松。', side: SIDE2,
+    D: ['...AYCCWWCCca...', '...AaCCCCCcaa...', '...AaYCCCCcaa...', '..Aa.CCCCCc.aa..', '..Aa.CCCCcc.aa..', '..Aa.CCcCcc.aa..', '..NN.cccccc.NN..', '..NnPPPPPPPpnn..'] },
+  { name: '④ 张开（已采用）', desc: '胳膊明显往两边斜着摊开，手离身子更远，看起来更活泼、更卡通。', side: SIDE2,
+    D: ['...AYCCWWCCca...', '...AaCCCCCcaa...', '...AaYCCCCcaa...', '..Aa.CCCCCc.aa..', '..Aa.CCCCcc.aa..', '.Aa..CCcCcc..aa.', '.NN..cccccc..NN.', '.Nn.PPPPPPPp.nn.'] },
+  { name: '⑤ 圆拳头', desc: '胳膊微微张开，手画成 3×3 的大圆团，像戴了手套，最Q。', side: SIDE3,
+    D: ['...AYCCWWCCca...', '...AaCCCCCcaa...', '...AaYCCCCcaa...', '..Aa.CCCCCc.aa..', '..Aa.CCCCcc.aa..', '.NNN.CCcCcc.NNN.', '.NNN.cccccc.NNn.', '.NnnPPPPPPPpnnn.'] },
+  { name: '⑥ 上一版（对照）', desc: '换 ④ 之前的：胳膊直、中间一道深色折线，手是 3×2 的扁圆团。', side: ['......AaX.......', '......AaX.......', '......AaX.......', '......AaX.......', '......AaX.......', '......AaX.......', '......NNn.......', '......nnn.......'],
+    D: ['...AYCCWWCCca...', '...AXCCCCCcXa...', '...AXYCCCCcXa...', '...AXCCCCCcXa...', '...AXCCCCccXa...', '...AXCCcCccXa...', '..NNNccccccNNn..', '..nnnPPPPPpnnn..'] },
+];
+const OUTFITS = [
+  { sex: 0, hs: 0, ss: 0, shirt: '#c4553a', pants: '#3e4a66', hair: '#4a3020' },
+  { sex: 0, hs: 0, ss: 1, shirt: '#3f6a8a', pants: '#4a3a2a', hair: '#4a3020' },
+  { sex: 0, hs: 0, ss: 4, shirt: '#efe2c4', pants: '#4a6aa0', hair: '#4a3020' },
+  { sex: 1, hs: 1, ss: 5, shirt: '#5a8a4a', pants: '#3e4a66', hair: '#a8452a' },
+];
+for (const d of DESIGNS) for (const r of d.D) if (r.length !== 16) throw new Error(d.name);
+
+const back = rows => rows.map(r => r.replace(/W/g, 'C').replace(/Y/g, 'C'));
+const femme = rows => ['....AYCWWCca....', ...rows.slice(1)];
+function templ(d) {
+  if (d.now) return FARM5;
+  const D = FARM5.body.D.slice(0, 11).concat(d.D), U = FARM5.body.U.slice(0, 11).concat(back(d.D));
+  const WD = FARM5.bodyW.D.slice(0, 11).concat(femme(d.D)), WU = FARM5.bodyW.U.slice(0, 11).concat(back(femme(d.D)));
+  return { ...FARM5, armS: d.side, body: { ...FARM5.body, D, U }, bodyW: { ...FARM5.bodyW, D: WD, U: WU } };
+}
+
+const grid = document.getElementById('grid');
+const cards = DESIGNS.map(d => {
+  const el = document.createElement('div'); el.className = 'card' + (d.now ? ' now' : '');
+  el.innerHTML = `<h2>${d.name}</h2><p>${d.desc}</p><canvas width="70" height="29"></canvas><div class="lbl"><span>站着</span><span>走路</span><span>背面</span><span>侧面</span></div>`;
+  grid.append(el);
+  return { d, T: templ(d), cv: el.querySelector('canvas'), sheet: null };
+});
+let outfit = 0;
+function build() { for (const c of cards) c.sheet = tmplSheet(c.T, OUTFITS[outfit], { outline: 'dark', hue: true }); }
+document.querySelectorAll('header button').forEach(b => b.onclick = () => {
+  outfit = +b.dataset.o; document.querySelectorAll('header button').forEach(x => x.setAttribute('aria-pressed', x === b)); build();
+});
+build();
+let t = 0;
+setInterval(() => {
+  t++; const f = t % 4;
+  for (const c of cards) {
+    const g = c.cv.getContext('2d'); g.fillStyle = '#7aae4a'; g.fillRect(0, 0, 70, 29);
+    [[0, 0], [f, 0], [f, 96], [f, 32]].forEach(([fx, fy], i) => g.drawImage(c.sheet, fx * 16, fy + 3, 16, 29, i * 18, 0, 16, 29));
+  }
+}, 200);
+</script>
+</body>
+</html>

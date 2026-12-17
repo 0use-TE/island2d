@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>角色画风对比</title>
+<style>
+:root{--paper:#fbefd2;--wood:#7a4f2c;--wood2:#5a3820;--edge:#a8783e;--ink:#3a2617}
+*{box-sizing:border-box}
+body{margin:0;background:#3f7a3a url() ;font:15px/1.5 "PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif;color:var(--ink)}
+header{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;background:var(--paper);border-bottom:3px solid var(--edge)}
+h1{margin:0;font-size:20px;color:var(--wood2)}
+header p{margin:0;color:var(--wood);font-size:13px;flex:1;min-width:200px}
+button{font:700 14px inherit;font-family:inherit;min-height:36px;padding:0 14px;border-radius:7px;border:2px solid var(--wood2);background:#e8b45a;color:#fff;text-shadow:0 1px 0 #6a4418;cursor:pointer;box-shadow:inset 0 2px 0 #f4d08a,0 2px 0 rgba(0,0,0,.25)}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:16px;padding:16px}
+.card{background:var(--paper);border:3px solid var(--edge);border-radius:10px;padding:12px 14px;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+.card h2{margin:0 0 2px;font-size:18px;color:var(--wood2)}
+.card p{margin:0 0 10px;font-size:13px;color:var(--wood)}
+.row{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+canvas{image-rendering:pixelated;display:block;max-width:100%;height:auto!important;border-radius:6px;border:2px solid var(--edge)}
+.lbl{font-size:12px;color:var(--wood);margin-top:4px;text-align:center}
+</style>
+</head>
+<body>
+<header><h1>角色画风对比</h1><p>同样三套衣服发型，用六种画风画出来。左边是放大看的四个方向，右边是走路动画和游戏里的实际大小。</p><button id="rnd">换一批衣服</button></header>
+<main id="m"></main>
+<script type="module">
+import { STYLES, EYES, EYES_WIDE } from './js/styles.js';
+import { LOOK_OPTS } from './js/art.js';
+import { randomLook } from './js/creator.js';
+let looks = [
+  { hs: 0, hair: '#3a2617', shirt: '#a8473a', pants: '#4a4438', skin: '#f0c8a8', ey: 0, ss: 1 },
+  { hs: 1, hair: '#d8b070', shirt: '#3f7a54', pants: '#3a4a6a', skin: '#f6d6bc', eye: '#3a6a9a', ey: 1, ss: 4 },
+  { hs: 7, hair: '#1a1a1a', shirt: '#3d6fa8', pants: '#6a4a30', skin: '#a8714a', ey: 5, ss: 3 },
+];
+const grass = (g, w, h) => { g.fillStyle = '#5fa043'; g.fillRect(0, 0, w, h); for (let i = 0; i < w * h / 40; i++) { const x = (i * 37) % w, y = (i * 91 + (i >> 3) * 7) % h; g.fillStyle = i % 3 ? '#6aac4a' : '#4f8f3a'; g.fillRect(x, y, 1, 2); } };
+const shadow = (g, cx, cy) => { g.fillStyle = 'rgba(20,40,10,.35)'; for (let dy = -1; dy <= 1; dy++) { const w = dy ? 4 : 6; g.fillRect(cx - w, cy + dy, w * 2, 1); } };
+const HEROES = [
+  { n: '黑发背心', hs: 0, hair: '#221a1e', skin: '#f0c8a8', eye: '#2a3a5a', ey: 5, shirt: '#2f4a6a', ss: 2, pants: '#3a3440', shoes: '#4a2e22' },
+  { n: '银发刺猬', hs: 3, hair: '#d8d4e0', skin: '#f6d6bc', eye: '#6a3a8a', ey: 0, shirt: '#2a2830', ss: 0, pants: '#4a5a7a', shoes: '#3a2a2a' },
+  { n: '红马尾', hs: 5, hair: '#b8452a', skin: '#f6d6bc', eye: '#3a6a4a', ey: 1, shirt: '#3f6a8a', ss: 5, pants: '#3f6a8a', shoes: '#6a3a26' },
+  { n: '金长发格子裙', hs: 1, hair: '#e8c070', skin: '#f6dcc4', eye: '#3a6a9a', ey: 3, shirt: '#6a3a6a', ss: 1, ps: 2, pants: '#3a2a4a', shoes: '#4a2a2a' },
+  { n: '卷发背带裤', hs: 7, hair: '#1e1616', skin: '#8a5a3a', eye: '#3a2a20', ey: 2, shirt: '#e8d8b0', ss: 4, pants: '#5a7aa8', shoes: '#5a3a26' },
+  { n: '棕色波波头', hs: 4, hair: '#7a4a2a', skin: '#f0c8a8', eye: '#5a3a20', ey: 1, shirt: '#2a5a8a', ss: 3, pants: '#4a4438', shoes: '#5a3a26' },
+  { n: '寸头格子衫', hs: 6, hair: '#2a2220', skin: '#c08a60', eye: '#2a2018', ey: 5, shirt: '#8a3a2a', ss: 1, pants: '#3a4a3a', shoes: '#3a2a22' },
+  { n: '粉色丸子头', hs: 2, hair: '#d87a9a', skin: '#f6dcc4', eye: '#4a6a9a', ey: 3, shirt: '#e8c45a', ss: 0, ps: 1, pants: '#3a4a6a', shoes: '#7a4a3a' },
+];
+const cards = [];
+function build() {
+  const m = document.getElementById('m'); m.textContent = ''; cards.length = 0;
+  for (const st of STYLES) {
+    const sheets = looks.map(l => st.sheet(l));
+    const c = document.createElement('section'); c.className = 'card';
+    c.innerHTML = `<h2>${st.name}</h2><p>${st.desc}</p>`;
+    const row = document.createElement('div'); row.className = 'row';
+    // 放大看：三套衣服 × 四个方向
+    const big = document.createElement('canvas'); big.width = 4 * 17 * 1 + 1; big.height = 3 * 33 + 1; big.style.width = big.width * 3 + 'px'; big.style.height = big.height * 3 + 'px';
+    const g = big.getContext('2d'); grass(g, big.width, big.height);
+    sheets.forEach((s, i) => [0, 1, 2, 3].forEach((d, k) => { shadow(g, 1 + k * 17 + 8, 1 + i * 33 + 29); g.drawImage(s, 0, k * 32, 16, 32, 1 + k * 17, 1 + i * 33, 16, 32); }));
+    // 走路动画 + 实际大小
+    const anim = document.createElement('canvas'); anim.width = 3 * 18 + 2; anim.height = 34; anim.style.width = anim.width * 3 + 'px'; anim.style.height = anim.height * 3 + 'px';
+    const wrap = document.createElement('div'); wrap.append(anim); const lb = document.createElement('div'); lb.className = 'lbl'; lb.textContent = '走路（游戏里的大小 ×1.5）'; wrap.append(lb);
+    row.append(big, wrap); c.append(row); m.append(c);
+    cards.push({ sheets, anim });
+    if (st.eyes) { const EY = st.eyes === 'wide' ? EYES_WIDE : EYES;
+      const e = document.createElement('section'); e.className = 'card'; e.innerHTML = '<h2>' + st.name.slice(0, 1) + ' 的眼睛样式</h2><p>每个人可以选不同的眼型，眉毛跟发色走。下面是同一个人换六种眼睛（放大看脸），右边是游戏里的大小。</p>';
+      const r2 = document.createElement('div'); r2.className = 'row';
+      const fc = document.createElement('canvas'); fc.width = EY.length * 17 + 1; fc.height = 18; fc.style.width = fc.width * 5 + 'px'; fc.style.height = fc.height * 5 + 'px';
+      const g2 = fc.getContext('2d'); g2.fillStyle = '#e8d8b8'; g2.fillRect(0, 0, fc.width, fc.height);
+      const sm = document.createElement('canvas'); sm.width = EY.length * 17 + 1; sm.height = 33; sm.style.width = sm.width * 2 + 'px'; sm.style.height = sm.height * 2 + 'px';
+      const g3 = sm.getContext('2d'); grass(g3, sm.width, sm.height);
+      EY.forEach((ey, k) => { const sh = st.sheet({ ...looks[0], ey: k }); g2.drawImage(sh, 0, 0, 16, 16, 1 + k * 17, 1, 16, 16); shadow(g3, 1 + k * 17 + 8, 30); g3.drawImage(sh, 0, 0, 16, 32, 1 + k * 17, 0, 16, 32); });
+      const names = document.createElement('div'); names.className = 'lbl'; names.style.textAlign = 'left'; names.textContent = EY.map(e => e.n).join(' · ');
+      const w1 = document.createElement('div'); w1.append(fc, names); r2.append(w1, sm); e.append(r2); m.append(e);
+    }
+    if (st.hairs) {
+      const e = document.createElement('section'); e.className = 'card'; e.innerHTML = '<h2>' + st.name.slice(0, 1) + ' 的八种发型</h2><p>同一个人换发型：上面一排正面，中间侧面，下面背面。</p>';
+      const hc = document.createElement('canvas'); hc.width = 8 * 17 + 1; hc.height = 3 * 33 + 1; hc.style.width = hc.width * 3 + 'px'; hc.style.height = hc.height * 3 + 'px';
+      const g4 = hc.getContext('2d'); grass(g4, hc.width, hc.height);
+      for (let k = 0; k < 8; k++) { const sh = st.sheet({ ...looks[k % 2 ? 1 : 0], hs: k }); [0, 1, 3].forEach((d, r) => { shadow(g4, 1 + k * 17 + 8, 1 + r * 33 + 29); g4.drawImage(sh, 0, d * 32, 16, 32, 1 + k * 17, 1 + r * 33, 16, 32); }); }
+      const nm = document.createElement('div'); nm.className = 'lbl'; nm.style.textAlign = 'left'; nm.textContent = LOOK_OPTS.hs.join(' · ');
+      e.append(hc, nm); m.append(e);
+    }
+    if (st.id === 'farm5') {
+      const e = document.createElement('section'); e.className = 'card'; e.innerHTML = '<h2>⑩ 搭配示范：八个好看的角色</h2><p>同一套画法，挑了几组配色和发型搭配：上面一排正面，下面一排侧面。都可以在捏人里搭出来。</p>';
+      const cv = document.createElement('canvas'); cv.width = 8 * 17 + 1; cv.height = 2 * 33 + 1; cv.style.width = cv.width * 4 + 'px'; cv.style.height = cv.height * 4 + 'px';
+      const g6 = cv.getContext('2d'); grass(g6, cv.width, cv.height);
+      HEROES.forEach((l, k) => { const sh = st.sheet(l); [0, 1].forEach(r => { shadow(g6, 1 + k * 17 + 8, 1 + r * 33 + 29); g6.drawImage(sh, 0, r * 32, 16, 32, 1 + k * 17, 1 + r * 33, 16, 32); }); });
+      const nm = document.createElement('div'); nm.className = 'lbl'; nm.style.textAlign = 'left'; nm.textContent = HEROES.map(h => h.n).join(' · ');
+      e.append(cv, nm); m.append(e);
+    }
+    if (st.clothes) {
+      const e = document.createElement('section'); e.className = 'card'; e.innerHTML = '<h2>' + st.name.slice(0, 1) + ' 的六种衣服</h2><p>T 恤 · 长袖格子 · 背心 · 条纹衫 · 背带裤 · 连衣裙；下面一排换了颜色和裤子（长裤 / 短裤 / 裙子）。</p>';
+      const cc = document.createElement('canvas'); cc.width = 6 * 17 + 1; cc.height = 2 * 33 + 1; cc.style.width = cc.width * 4 + 'px'; cc.style.height = cc.height * 4 + 'px';
+      const g5 = cc.getContext('2d'); grass(g5, cc.width, cc.height);
+      const cols = ['#a8473a', '#3f7a54', '#3d6fa8', '#c08a2a', '#7a4a8a', '#c85a6a'];
+      for (let k = 0; k < 6; k++) for (let r = 0; r < 2; r++) { const sh = st.sheet({ ...looks[r], hs: [0, 5, 3, 7, 2, 4][k], ss: k, ps: r ? k % 3 : 0, shirt: r ? cols[(k + 2) % 6] : cols[k] }); shadow(g5, 1 + k * 17 + 8, 1 + r * 33 + 29); g5.drawImage(sh, 0, 0, 16, 32, 1 + k * 17, 1 + r * 33, 16, 32); }
+      e.append(cc); m.append(e);
+    }
+  }
+}
+function tick(t) {
+  const fr = [0, 1, 2, 3][Math.floor(t / 150) % 4], dir = [0, 2, 3, 1][Math.floor(t / 2400) % 4];
+  for (const { sheets, anim } of cards) { const g = anim.getContext('2d'); grass(g, anim.width, anim.height); sheets.forEach((s, i) => { shadow(g, 2 + i * 18 + 8, 30); g.drawImage(s, fr * 16, dir * 32, 16, 32, 2 + i * 18, 1, 16, 32); }); }
+  requestAnimationFrame(tick);
+}
+document.getElementById('rnd').onclick = () => { looks = looks.map((l, i) => ({ ...randomLook(), hs: (Math.random() * 8) | 0, hat: 0, acc: 0, ss: [0, 1, 3][i], ps: 0, ey: (Math.random() * EYES.length) | 0 })); build(); };
+build(); requestAnimationFrame(tick);
+</script>
+</body>
+</html>

@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>我们的小岛 · 玩法大全</title>
+<style>
+:root{--paper:#fbefd2;--paper2:#f3e0b4;--edge:#8a5a32;--wood:#5a3a20;--wood2:#7a4e2a;--ink:#3a2412;--muted:#8a6a4a;--green:#6aae4a;--green2:#4f8a36;--sea:#4a8ac0;--gold:#e8a83a;--pink:#e8506e}
+*{box-sizing:border-box}
+body{margin:0;background:#5fa043 radial-gradient(circle at 20% 10%,#7cc05a,transparent 60%);color:var(--ink);font:15px/1.65 "PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;padding:24px 16px 60px}
+header{background:var(--paper);border:3px solid var(--edge);border-radius:12px;box-shadow:0 5px 0 rgba(0,0,0,.25);padding:22px 26px;margin-bottom:18px;display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+header h1{margin:0;font-size:30px;color:var(--wood)}
+header p{margin:4px 0 0;color:var(--muted)}
+header .who{display:flex;gap:4px}
+header canvas{width:60px;height:102px;image-rendering:pixelated}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 18px}
+nav a{background:var(--paper);border:2px solid var(--edge);border-radius:999px;padding:3px 12px;color:var(--wood);text-decoration:none;font-weight:700;font-size:14px;box-shadow:0 2px 0 rgba(0,0,0,.2)}
+nav a:hover{background:#fff6dc}
+section{background:var(--paper);border:3px solid var(--edge);border-radius:12px;box-shadow:0 5px 0 rgba(0,0,0,.25);padding:18px 22px;margin-bottom:18px}
+h2{margin:0 0 4px;color:var(--wood);font-size:22px}
+h2+p.sub{margin:0 0 14px;color:var(--muted)}
+h3{color:var(--wood2);margin:16px 0 6px;font-size:17px}
+img.px,canvas.px{image-rendering:pixelated;vertical-align:middle}
+svg text{font-family:inherit}
+.flow{width:100%;height:auto;display:block}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px dashed #d8b884;text-align:left;vertical-align:middle}
+th{color:var(--wood2);font-size:13px;border-bottom:2px solid #c49a5e;white-space:nowrap}
+td.n{white-space:nowrap;font-weight:700}
+td.n img{width:28px;height:28px;margin-right:6px}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag{display:inline-block;border-radius:4px;padding:0 6px;font-size:12px;font-weight:700;background:#ecdcb8;color:var(--wood2);margin:1px 2px}
+.tag.g{background:#d8efc4;color:#3c6a26}.tag.b{background:#d4e6f6;color:#2c5a86}.tag.p{background:#f8d8e0;color:#a83050}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.card{background:#fff6dc;border:2px solid #e2c48e;border-radius:8px;padding:10px 12px}
+.card b{color:var(--wood)}
+.card .ic{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.card .ic img,.card .ic canvas{width:32px;height:32px}
+.card p{margin:2px 0;font-size:14px}
+.keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 16px}
+kbd{display:inline-block;min-width:24px;text-align:center;background:#fff;border:2px solid var(--edge);border-bottom-width:3px;border-radius:5px;padding:0 5px;font:700 13px/1.5 monospace;color:var(--wood);margin-right:6px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:760px){.cols{grid-template-columns:1fr}}
+.note{background:#fff6dc;border-left:4px solid var(--gold);padding:6px 12px;border-radius:4px;margin:10px 0;font-size:14px}
+footer{text-align:center;color:#eaf6dc;font-size:13px}
+footer a{color:#fff}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="who"><canvas id="h1" width="20" height="34"></canvas><canvas id="h2" width="20" height="34"></canvas></div>
+    <div>
+      <h1>我们的小岛 · 玩法大全</h1>
+      <p>两个人的合作像素小农场：开垦、种田、钓鱼、出海、盖房子、交朋友。这一页列出岛上能做的所有事，数据直接读自游戏代码。</p>
+    </div>
+  </header>
+  <nav>
+    <a href="#loop">核心循环</a><a href="#farm">种田流程</a><a href="#tools">工具</a><a href="#crops">作物</a><a href="#gather">采集与宝物</a><a href="#sea">钓鱼和出海</a><a href="#cook">篝火料理</a><a href="#build">建造</a><a href="#town">委托 · 图鉴</a><a href="#coop">两人联机</a><a href="#keys">按键</a>
+  </nav>
+
+  <section id="loop">
+    <h2>核心循环</h2>
+    <p class="sub">岛上的一切都绕着这个圈转：越转越富，岛也越来越热闹。</p>
+    <svg class="flow" viewBox="0 0 980 470" role="img" aria-label="核心循环流程图">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8a5a32"/></marker>
+      </defs>
+      <g id="loopG"></g>
+    </svg>
+  </section>
+
+  <section id="farm">
+    <h2>种田流程</h2>
+    <p class="sub">工具和种子都放在物品栏里：点它或按数字键选中，再对着地面按 E。</p>
+    <svg class="flow" viewBox="0 0 980 330" role="img" aria-label="种田流程图"><g id="farmG"></g></svg>
+    <div class="note">浇过水的庄稼长得快一倍；下雨天会自动浇水；<b>洒水器</b>会一直给周围 8 块地浇水。收获时有 25% 的机会多掉一颗种子。</div>
+  </section>
+
+  <section id="tools">
+    <h2>工具</h2>
+    <p class="sub">工具和别的东西一样放在物品栏里，选中才能用。一开始只有斧头和镐，其余按 <kbd>K</kbd> 用木材和石头制作，每样做一把就够，不会坏。</p>
+    <div class="grid" id="toolGrid"></div>
+  </section>
+
+  <section id="crops">
+    <h2>作物</h2>
+    <p class="sub">种子在村口杂货铺买。时间是现实时间，不浇水时的长法；浇了水减半。</p>
+    <table><thead><tr><th>作物</th><th class="num">种子价（5 颗）</th><th class="num">成熟（不浇水）</th><th class="num">每次收获</th><th class="num">卖价</th><th>还能用来</th></tr></thead><tbody id="cropT"></tbody></table>
+  </section>
+
+  <section id="gather">
+    <h2>采集与宝物</h2>
+    <p class="sub">岛上的树、石头、花草都会慢慢长回来。</p>
+    <div class="grid" id="gatherGrid"></div>
+  </section>
+
+  <section id="sea">
+    <h2>钓鱼和出海</h2>
+    <p class="sub">池塘、海边都能钓；坐码头的小船可以去东北边的遗迹岛。</p>
+    <svg class="flow" viewBox="0 0 980 200" role="img" aria-label="钓鱼和出海流程图"><g id="seaG"></g></svg>
+  </section>
+
+  <section id="cook">
+    <h2>篝火料理</h2>
+    <p class="sub">盖一个篝火，对着它按 E。料理比原材料值钱，告示牌委托里也会要。</p>
+    <table><thead><tr><th>料理</th><th>材料</th><th class="num">材料卖价合计</th><th class="num">料理卖价</th></tr></thead><tbody id="cookT"></tbody></table>
+  </section>
+
+  <section id="build">
+    <h2>建造</h2>
+    <p class="sub">按 B 打开建造菜单，选好东西再点地面放下；R 键翻转方向，「拆除模式」可以拆掉自己盖的。</p>
+    <div class="grid" id="buildGrid"></div>
+  </section>
+
+  <section id="town">
+    <h2>委托 · 图鉴</h2>
+    <div>
+      <div>
+        <h3>告示牌委托</h3>
+        <svg class="flow" viewBox="0 0 470 300" role="img" aria-label="委托流程图"><g id="reqG"></g></svg>
+        <p>每 4 小时（现实时间）换一批 3 个委托，两个人看到同一批、各交各的。牌子上跳黄色「!」就是还有没交的。</p>
+      </div>
+    </div>
+    <h3>图鉴</h3>
+    <p>按 <kbd>C</kbd> 打开。第一次拿到作物、采集物、鱼、宝物、料理时自动记录，没找到的显示剪影和获取提示。</p>
+    <div id="dexRow" style="display:flex;flex-wrap:wrap;gap:4px"></div>
+  </section>
+
+  <section id="coop">
+    <h2>两人联机</h2>
+    <div class="cols">
+      <div>
+        <h3>怎么一起玩</h3>
+        <svg class="flow" viewBox="0 0 470 250" role="img" aria-label="联机流程图"><g id="netG"></g></svg>
+      </div>
+      <div>
+        <h3>什么是共享的</h3>
+        <table><tbody>
+          <tr><td><span class="tag g">全岛共享</span></td><td>田地和庄稼、树和石头、建筑、宝箱、小船、时间和天气</td></tr>
+          <tr><td><span class="tag b">各自的</span></td><td>背包和贝壳币、外观</td></tr>
+          <tr><td><span class="tag p">记在浏览器里</span></td><td>委托进度、图鉴（换设备从头开始）</td></tr>
+        </tbody></table>
+        <p>能互相挥手、聊天（<kbd>Enter</kbd>）、往信箱里留信；洒水器只由一个人的电脑负责浇，不会重复。</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="keys">
+    <h2>按键</h2>
+    <div class="keys">
+      <div><kbd>WASD</kbd>/方向键 走路</div><div><kbd>Shift</kbd> 跑</div>
+      <div><kbd>E</kbd>/<kbd>空格</kbd> 互动、用工具</div><div><kbd>1</kbd>–<kbd>0</kbd> 选物品栏（再按一次放下）</div>
+      <div><kbd>Q</kbd> 换种子</div><div><kbd>K</kbd> 制作工具</div><div><kbd>B</kbd> 建造　<kbd>R</kbd> 翻转</div>
+      <div><kbd>I</kbd> 背包</div><div><kbd>C</kbd> 图鉴</div>
+      <div><kbd>Enter</kbd>/<kbd>T</kbd> 聊天（联机）</div><div><kbd>+</kbd><kbd>-</kbd>/滚轮 缩放</div>
+      <div><kbd>Esc</kbd> 菜单</div><div>鼠标点身边一格：朝那格做事</div>
+    </div>
+    <p style="margin-bottom:0">手机上：左下摇杆走路（推到底就是跑），右下圆按钮互动，点物品栏切换工具和种子。</p>
+  </section>
+  <footer><a href="index.html">进入游戏</a> · <a href="characters.html">角色编辑</a></footer>
+</div>
+
+<script type="module">
+import { ITEMS } from './js/ui.js';
+import { CROPS, icon, toolArt } from './js/art.js';
+import { DEFS } from './js/world.js';
+import { BUY, RECIPES, TOOL_RECIPES } from './js/actions.js';
+import { charSheet } from './js/farmer.js';
+
+const $ = id => document.getElementById(id);
+const IC = {}; const ic = k => IC[k] ??= icon(k).toDataURL();
+const TA = toolArt(); const tic = k => TA[k].up.toDataURL();
+const img = (src, alt = '') => `<img class="px" src="${src}" alt="${alt}">`;
+const iname = k => `${img(ic(k))}${ITEMS[k].n}`;
+const cost = c => Object.entries(c).map(([k, n]) => `${ITEMS[k]?.n || k}×${n}`).join(' + ');
+
+// ---------- 头像
+for (const [id, look] of [['h1', { hat: 1, ey: 2 }], ['h2', { sex: 1, hs: 1, hair: '#6a3a1a', shirt: '#c0504a', ey: 1 }]]) $(id).getContext('2d').drawImage(charSheet(look), 0, 0, 20, 34, 0, 0, 20, 34);
+
+// ---------- 流程图小工具
+const NS = 'http://www.w3.org/2000/svg';
+const mk = (g, tag, a, text) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (text != null) e.textContent = text; g.append(e); return e; };
+function node(g, x, y, w, h, title, sub, color = '#fff6dc', iconSrc) {
+  mk(g, 'rect', { x: x - w / 2, y: y - h / 2 + 3, width: w, height: h, rx: 10, fill: 'rgba(0,0,0,.18)' });
+  mk(g, 'rect', { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 10, fill: color, stroke: '#8a5a32', 'stroke-width': 2.5 });
+  const ix = iconSrc ? 18 : 0;
+  if (iconSrc) mk(g, 'image', { href: iconSrc, x: x - w / 2 + 10, y: y - 16, width: 32, height: 32, style: 'image-rendering:pixelated' });
+  mk(g, 'text', { x: x + ix, y: sub ? y - 3 : y + 6, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700, fill: '#5a3a20' }, title);
+  if (sub) mk(g, 'text', { x: x + ix, y: y + 17, 'text-anchor': 'middle', 'font-size': 12.5, fill: '#8a6a4a' }, sub);
+}
+function arrow(g, x1, y1, x2, y2, label, curve = 0) {
+  const mx = (x1 + x2) / 2 - (y2 - y1) * curve, my = (y1 + y2) / 2 + (x2 - x1) * curve;
+  mk(g, 'path', { d: `M${x1},${y1} Q${mx},${my} ${x2},${y2}`, fill: 'none', stroke: '#8a5a32', 'stroke-width': 2.5, 'marker-end': 'url(#ar)', 'stroke-dasharray': label === '…' ? '6 5' : '' });
+  if (label && label !== '…') { const tx = (x1 + 2 * mx + x2) / 4, ty = (y1 + 2 * my + y2) / 4; const t = mk(g, 'text', { x: tx, y: ty + 4, 'text-anchor': 'middle', 'font-size': 12.5, 'font-weight': 700, fill: '#4f8a36', stroke: '#fbefd2', 'stroke-width': 4, 'paint-order': 'stroke' }, label); void t; }
+}
+// 在两个框的边缘之间连线
+function link(g, A, B, label, curve = 0) {
+  const dx = B[0] - A[0], dy = B[1] - A[1], d = Math.hypot(dx, dy) || 1;
+  const cut = (n, s) => { const [x, y, w, h] = n, k = Math.min((w / 2 + 6) / Math.abs(dx / d || 1e-9), (h / 2 + 6) / Math.abs(dy / d || 1e-9)); return [x + s * dx / d * k, y + s * dy / d * k]; };
+  const [x1, y1] = cut(A, 1), [x2, y2] = cut(B, -1); arrow(g, x1, y1, x2, y2, label, curve);
+}
+function chart(id, nodes, links) {
+  const g = $(id), N = {};
+  for (const [k, x, y, w, h, t, s, c, i] of nodes) N[k] = [x, y, w, h, t, s, c, i];
+  for (const [a, b, l, c] of links) link(g, N[a], N[b], l, c);
+  for (const k in N) { const [x, y, w, h, t, s, c, i] = N[k]; node(g, x, y, w, h, t, s, c, i); }
+}
+const G1 = '#e4f4d4', B1 = '#dcebf8', Y1 = '#fff0c8', P1 = '#fbe0e6';
+
+// 核心循环：六个点围成一圈，中间是「小岛越来越热闹」
+{
+  const cx = 490, cy = 235, rx = 360, ry = 165;
+  const pts = [['gather', '采集资源', '砍树 · 敲石头 · 摘花', G1, tic('axe')], ['money', '卖东西攒币', '杂货铺 · 委托', Y1, ic('coin')], ['seed', '买种子', '6 种作物', Y1, ic('radishseed')], ['farm', '开垦种田', '锄头 → 种子 → 浇水', G1, tic('hoe')], ['harvest', '收获 / 钓鱼', '镰刀 · 鱼竿', B1, ic('tomato')], ['value', '做饭 · 交委托', '更值钱', P1, ic('pie')], ['build', '盖东西', '洒水器 · 小木屋 · 灯塔', Y1, ic('wood')]];
+  const nodes = pts.map(([k, t, s, c, i], j) => { const a = -Math.PI / 2 + j / pts.length * Math.PI * 2; return [k, cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, 196, 58, t, s, c, i]; });
+  nodes.push(['mid', cx, cy, 210, 64, '小岛越来越热闹', '新建筑 · 图鉴填满', '#fff']);
+  const links = pts.map(([k], j) => [k, pts[(j + 1) % pts.length][0], '', .12]);
+  links.push(['build', 'mid', '…'], ['value', 'mid', '…']);
+  chart('loopG', nodes, links);
+}
+// 种田流程
+chart('farmG', [
+  ['hoe', 95, 70, 160, 62, '① 开垦', '拿锄头对着草地', G1, tic('hoe')],
+  ['plant', 305, 70, 160, 62, '② 播种', '选中种子 · Q 换', G1, ic('carrotseed')],
+  ['water', 515, 70, 160, 62, '③ 浇水', '拿水壶', B1, tic('can')],
+  ['grow', 725, 70, 160, 62, '④ 等它长大', '2.5–7.5 分钟', G1, ic('corn')],
+  ['cut', 885, 200, 150, 62, '⑤ 收获', '拿镰刀', Y1, tic('sickle')],
+  ['sell', 610, 265, 150, 58, '卖掉', '杂货铺', Y1, ic('coin')],
+  ['cook', 420, 265, 150, 58, '做料理', '篝火', P1, ic('veggiesoup')],
+  ['req', 230, 265, 150, 58, '交委托', '告示牌', Y1],
+  ['spr', 700, 180, 170, 50, '洒水器 / 下雨', '自动浇水', B1],
+], [['hoe', 'plant'], ['plant', 'water'], ['water', 'grow', '快一倍'], ['grow', 'cut'], ['cut', 'sell'], ['cut', 'cook', '', -.12], ['cut', 'req', '', -.16], ['spr', 'grow', '…']]);
+// 钓鱼和出海
+chart('seaG', [
+  ['rod', 100, 100, 170, 62, '对着水按 E', '抛竿等鱼', B1, tic('rod')],
+  ['bite', 310, 100, 160, 62, '「快按 E！」', '鱼咬钩就收线', B1],
+  ['fish', 510, 45, 150, 52, '小鱼 45 币', '池塘大多是它', G1, ic('fish')],
+  ['big', 510, 155, 150, 52, '大鱼 140 币', '出海更容易', Y1, ic('bigfish')],
+  ['boat', 720, 100, 150, 62, '码头坐船', '对小船按 E', B1],
+  ['isle', 890, 100, 150, 62, '遗迹岛', '石像 · 宝箱 · 古董', P1, ic('relic')],
+], [['rod', 'bite'], ['bite', 'fish'], ['bite', 'big'], ['boat', 'isle'], ['big', 'boat', '…']]);
+chart('reqG', [
+  ['b', 235, 45, 190, 56, '告示牌跳「!」', '村口', Y1],
+  ['r', 235, 140, 220, 56, '看 3 个委托', '要什么、要几个、为什么', '#fff'],
+  ['g', 90, 245, 150, 56, '去准备东西', '种 · 采 · 钓 · 做饭', G1],
+  ['c', 370, 245, 160, 56, '交上换币', '比卖给商店多', Y1, ic('coin')],
+], [['b', 'r'], ['r', 'g'], ['g', 'c']]);
+chart('netG', [
+  ['s', 235, 40, 260, 54, '一个人开服务器', 'node server/server.mjs', '#fff'],
+  ['a', 120, 135, 190, 54, '甲：填名字 + 岛屿代码', '', G1],
+  ['b', 350, 135, 190, 54, '乙：同一个岛屿代码', '', B1],
+  ['i', 235, 215, 230, 54, '同一座岛上一起玩', '各自的背包，共享的岛', Y1],
+], [['s', 'a'], ['s', 'b'], ['a', 'i'], ['b', 'i']]);
+
+// ---------- 工具
+const TOOLS = [['axe', '砍树：几下倒，掉木材；树桩几分钟后长回来'], ['pick', '敲石头：掉石头，带矿的石头可能出宝石，偶尔出化石'], ['hoe', '把草地、泥地开垦成田'], ['can', '给庄稼浇水，长得快一倍'], ['sickle', '收获成熟的庄稼；割草，偶尔割出种子'], ['shovel', '挖地上冒小树枝的闪光点：化石、宝石、古董']];
+$('toolGrid').innerHTML = TOOLS.map(([k, d]) => { const r = TOOL_RECIPES.find(x => x[0] === k); const start = k === 'axe' || k === 'pick'; return `<div class="card"><div class="ic">${img(tic(k), ITEMS[k].n)}<b>${ITEMS[k].n}</b>${start ? '<span class="tag g">一开始就有</span>' : ''}</div><p>${d}</p><p style="color:var(--muted)">制作：${cost(r[1])}</p></div>`; }).join('') + `<div class="card"><div class="ic">${img(tic('hand'), '空手')}<b>什么都不拿</b></div><p>摇果树、摘花、捡贝壳、种种子、和人聊天、用建筑。再点一次选中的格子就放下了。</p></div>`;
+
+// ---------- 作物
+const YIELD = { berry: '2–3', tomato: '3–4', radish: '1–2', carrot: '1–2' };
+const USE = Object.fromEntries(Object.keys(CROPS).map(k => [k, []]));
+for (const [dish, need] of RECIPES) for (const k in need) if (USE[k]) USE[k].push(ITEMS[dish].n);
+$('cropT').innerHTML = Object.entries(CROPS).sort((a, b) => a[1].grow - b[1].grow).map(([k, c]) => {
+  const b = BUY.find(x => x[0] === c.seed);
+  return `<tr><td class="n">${iname(c.item)}</td><td class="num">${b ? b[2] + ' 币' : '-'}</td><td class="num">${(c.grow / 60).toFixed(1)} 分钟</td><td class="num">${YIELD[k] || 1} 个</td><td class="num">${ITEMS[c.item].p} 币</td><td>${USE[k].map(n => `<span class="tag p">${n}</span>`).join('')}<span class="tag">委托</span></td></tr>`;
+}).join('');
+
+// ---------- 采集
+const GATHER = [['wood', '砍树（斧头）', '盖东西的主料'], ['stone', '敲石头（镐）', '石板路、路灯、洒水器'], ['apple', '空手摇苹果树', `卖 ${ITEMS.apple.p} 币，可做南瓜派`], ['coconut', '空手摇海边椰子树', `卖 ${ITEMS.coconut.p} 币，可做椰汁`], ['flower', '空手摘野花', '花坛、稻草人'], ['shell', '在海边捡', `卖 ${ITEMS.shell.p} 币`], ['gem', '敲带矿的石头、挖宝', `卖 ${ITEMS.gem.p} 币`], ['fossil', '铲子挖闪光点、敲石头偶尔', `卖 ${ITEMS.fossil.p} 币`], ['relic', '遗迹岛上挖宝', `卖 ${ITEMS.relic.p} 币，最值钱`], ['sapling', '杂货铺买', '种下几分钟长成果树']];
+$('gatherGrid').innerHTML = GATHER.map(([k, how, use]) => `<div class="card"><div class="ic">${img(ic(k))}<b>${ITEMS[k].n}</b></div><p>${how}</p><p style="color:var(--muted)">${use}</p></div>`).join('');
+
+// ---------- 料理
+$('cookT').innerHTML = RECIPES.map(([k, need]) => {
+  const raw = Object.entries(need).reduce((s, [q, n]) => s + (ITEMS[q].p || 0) * n, 0);
+  return `<tr><td class="n">${iname(k)}</td><td>${Object.entries(need).map(([q, n]) => `${img(ic(q))} ${ITEMS[q].n}×${n}`).join('　')}</td><td class="num">${raw} 币</td><td class="num"><b>${ITEMS[k].p} 币</b></td></tr>`;
+}).join('');
+
+// ---------- 建造
+$('buildGrid').innerHTML = Object.entries(DEFS).filter(([, d]) => d.cost).map(([k, d]) => `<div class="card"><b>${d.n}</b> <span class="tag">${d.w}×${d.h}</span><p>${d.d || ''}</p><p style="color:var(--muted)">${cost(d.cost)}</p></div>`).join('');
+
+// ---------- 图鉴一排小图标
+$('dexRow').innerHTML = ['radish', 'carrot', 'berry', 'tomato', 'pumpkin', 'corn', 'wood', 'stone', 'apple', 'coconut', 'flower', 'shell', 'fish', 'bigfish', 'gem', 'fossil', 'relic', ...RECIPES.map(r => r[0])].map(k => `<img class="px" src="${ic(k)}" title="${ITEMS[k].n}" alt="${ITEMS[k].n}" style="width:32px;height:32px;background:#fff6dc;border:1px solid #e2c48e;border-radius:4px;padding:2px">`).join('');
+</script>
+</body>
+</html>

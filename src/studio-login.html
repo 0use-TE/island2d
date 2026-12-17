@@ -1,0 +1,29 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>管理员登录 · 小岛 Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#e9f3ef;color:#203f37;font:15px/1.6 system-ui,sans-serif}
+form{width:min(400px,92vw);padding:38px;background:white;border-radius:18px;box-shadow:0 16px 55px #18453814}
+h1{margin:0;font-size:26px}span{color:#087b64}p{margin:6px 0 26px;color:#657b74}
+label{display:block;margin:16px 0}input,button{display:block;width:100%;padding:12px 14px;border-radius:8px;font:inherit;border:1px solid #cfddd9;margin-top:6px}
+button{background:#087b64;color:white;cursor:pointer;font-weight:bold;margin-top:24px}
+button:hover{background:#096353}#error{color:#ac3c25}
+</style></head><body>
+<form><h1>小岛 <span>Studio</span></h1><p>使用管理员账号登录开发者工作台</p>
+<label>账号<input id="user" autocomplete="username" value="admin" required></label>
+<label>密码<input id="pass" type="password" autocomplete="current-password" placeholder="请输入管理密码" autofocus required></label>
+<div id="error" role="alert"></div><button>登录工作台</button></form>
+<script>
+const form=document.querySelector('form');
+form.onsubmit=async e=>{
+  e.preventDefault();
+  form.querySelector('button').disabled=true;
+  try{
+    const r=await fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user:form.querySelector('#user').value,pass:form.querySelector('#pass').value})});
+    const data=await r.json();
+    if(!r.ok)throw Error(data.error);
+    if(!(await fetch('/studio/check')).ok)throw Error('请允许本网站使用 Cookie 后重试');
+    location.reload();
+  }catch(err){document.querySelector('#error').textContent=err.message;form.querySelector('button').disabled=false}
+};
+</script></body></html>
