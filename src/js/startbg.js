@@ -12,7 +12,7 @@ const C = {
   sea: ['#7fd0e2', '#5ec0da', '#47acd0', '#3a9cc6', '#44aecb', '#5ac4cc'],
   shine: '#d9f4fa', foam: '#ffffff', foam2: '#e8f8fb',
   wet: '#cfb47a', sand: '#ecd59d', sand2: '#e2c78e', dot: '#d6b97e', shell: '#f6d2c4',
-  trunk: '#8a5a2a', trunk2: '#6b4220', leaf: '#4f9a3c', leaf2: '#3a7a2c', coco: '#6b4a24',
+  trunk: '#9a6a36', trunk2: '#6b4220', trunkHi: '#b8864c', leaf: '#6cbf4c', leaf2: '#3f8a34', leaf3: '#2f6a2a', rib: '#2c5e24', coco: '#6b4a24', cocoHi: '#9a7040',
   gull: '#ffffff', gullSh: '#5a6670',
 };
 
@@ -39,22 +39,36 @@ export function startBackground(host) {
     disc(x, y, r, C.cloud); disc(x + r * 1.3, y - r * .25, r * 1.25, C.cloud); disc(x + r * 2.7, y + r * .1, r * .95, C.cloud);
     rect(x - r, y + r * .3, r * 4.6, Math.max(1, r * .5), C.cloud);
   }
-  function palm(bx, by, h, t, flip) {      // 弯曲的树干 + 随风摆的叶子
-    const lean = flip ? -1 : 1, sway = Math.sin(t * 1.3 + bx) * 1.5;
+  function palm(bx, by, h, t, flip) {      // 一节一节的树干 + 羽状叶子（中脉两边排满小叶，向下垂）+ 一串椰子
+    const lean = flip ? -1 : 1, sway = Math.sin(t * .9 + bx) * 1.2;
     let x = bx, y = by;
     for (let i = 0; i < h; i++) {
-      const k = i / h; x = bx + lean * (k * k * h * .35) + sway * k * k; y = by - i;
-      rect(x - 1, y, 3, 1, i % 4 === 0 ? C.trunk2 : C.trunk);
+      const k = i / h, w = k < .5 ? 4 : 3;
+      x = bx + lean * (k * k * h * .3) + sway * k * k; y = by - i;
+      const ring = i % 4 === 0;
+      rect(x - w / 2, y, w, 1, ring ? C.trunk2 : C.trunk);
+      if (!ring) { rect(x - w / 2, y, 1, 1, C.trunkHi); rect(x + w / 2 - 1, y, 1, 1, C.trunk2); }
     }
-    const tx = x, ty = y;
-    for (let f = 0; f < 7; f++) {
-      const a = -Math.PI / 2 + (f - 3) * .52 + Math.sin(t * 1.7 + f) * .06, L = h * .55;
-      for (let i = 0; i < L; i++) {
-        const k = i / L, fx = tx + Math.cos(a) * i, fy = ty + Math.sin(a) * i + k * k * L * .55 + Math.sin(t * 2 + f + k * 3) * k;
-        rect(fx, fy, 2, 1, k > .7 ? C.leaf2 : C.leaf); if (i % 3 === 1 && k > .2) rect(fx, fy + 1, 1, 1, C.leaf2);
+    const tx = Math.round(x), ty = Math.round(y), L = Math.max(10, h * .5);
+    // 叶子：先画后面（深色）的，再画前面的
+    const fronds = [[-120, .75, 1], [-60, .75, 1], [-165, 1, 0], [-15, 1, 0], [-140, .95, 0], [-40, .95, 0], [-95, .6, 0]];
+    for (const [deg, len, back] of fronds) {
+      const a = (deg + Math.sin(t * 1.1 + deg) * 3) * Math.PI / 180, n = Math.round(L * len), dark = back ? C.leaf3 : C.leaf2, light = back ? C.leaf2 : C.leaf;
+      let px0 = tx, py0 = ty;
+      for (let i = 1; i <= n; i++) {
+        const k = i / n, px = tx + Math.cos(a) * i, py = ty + Math.sin(a) * i + k * k * n * .55;
+        let dx = px - px0, dy = py - py0; const m = Math.hypot(dx, dy) || 1; dx /= m; dy /= m; px0 = px; py0 = py;
+        const ll = Math.max(1, Math.round((1 - k * .75) * Math.min(5, n / 6)));
+        for (const side of [1, -1]) {      // 两边的小叶，向后斜、往下垂
+          const nx = -dy * side, ny = dx * side, up = ny < 0;
+          for (let j = 1; j <= ll; j++) rect(px + nx * j - dx * j * .6, py + ny * j - dy * j * .6 + j * .35, 1, 1, up ? light : dark);
+        }
+        rect(px, py, 1, 1, C.rib);
       }
     }
-    disc(tx - 1, ty + 2, 1, C.coco); disc(tx + 2, ty + 2, 1, C.coco);
+    // 椰子
+    disc(tx - 2, ty + 2, 1.6, C.coco); disc(tx + 2, ty + 2, 1.6, C.coco); disc(tx, ty + 3, 1.6, C.coco);
+    rect(tx - 3, ty + 1, 1, 1, C.cocoHi); rect(tx + 1, ty + 1, 1, 1, C.cocoHi);
   }
   function gull(x, y, t, s) {
     const up = Math.sin(t * 7 + s * 10) > 0;
