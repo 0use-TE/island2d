@@ -5,9 +5,11 @@ import { UI } from './ui.js';
 import { joinIsland, welcomeToSave, netActions } from './net.js';
 import { playIntro } from './intro.js';
 import { installPets } from './pets/index.js';
+import { startBackground } from './startbg.js';
 
 Object.assign(Game.prototype, netActions);
 const ui = new UI();
+startBackground(document.getElementById('loading'));     // 开始界面的动画海边
 try {
   if (!window.ISLAND_NET) throw new Error('请通过游戏服务器打开（node src/server/server.mjs），登录后才能玩');
   const join = await joinIsland(ui);

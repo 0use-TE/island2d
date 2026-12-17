@@ -33,6 +33,21 @@ export class Net {
   send(o) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(o)); }
 }
 
+// ---------------------------------------------------------------- 岛屿列表里的角色小像：原地踏步，慢慢转身
+const HERO_DIRS = [0, 2, 3, 1];      // 正面 → 右 → 背面 → 左
+function heroCanvas(look) {
+  const cv = el('canvas', 'jp-hero'); cv.width = 24; cv.height = 36; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', '我的角色');
+  const sheet = charSheet(look), g = cv.getContext('2d'), t0 = performance.now();
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;     // 减少动态：踏步和转身都慢一些
+  const draw = () => {
+    if (!cv.isConnected && performance.now() - t0 > 500) return;
+    const t = (performance.now() - t0) * (calm ? .5 : 1), f = (t / 170 | 0) % 4, d = HERO_DIRS[(t / 2600 | 0) % 4];
+    g.clearRect(0, 0, 24, 36); g.drawImage(sheet, f * 20, d * 34, 20, 34, 2, 1, 20, 34);
+    requestAnimationFrame(draw);
+  };
+  draw(); return cv;
+}
+
 // ---------------------------------------------------------------- 账号接口
 async function API(p, body) {
   const c = loadCred(), h = { 'Content-Type': 'application/json' }; if (c.token) h.Authorization = 'Bearer ' + c.token;
@@ -124,9 +139,13 @@ export function joinIsland(ui) {
 
     // ---- 岛屿列表
     async function screenList(msg, passFor) {
-      const $ = view(`<div class="jl-top"><h2>你好，${esc(me.nick || me.name)}</h2><span><button type="button" id="jNk">昵称</button><button type="button" id="jLk">外观</button><button type="button" id="jPw">改密码</button><button type="button" id="jOut">退出登录</button></span></div>
-        <p id="jErr" role="alert"></p><div id="jList" class="jl"><p class="fine">正在读岛屿列表……</p></div><p class="fine">账号：${esc(me.name)}</p>`);
+      const $ = view(`<div class="jp">
+        <aside class="jp-me"><div id="jHero"></div>
+          <div class="jp-who"><b class="jp-nick">${esc(me.nick || me.name)}</b><span class="jp-acc">账号 ${esc(me.name)}</span></div>
+          <div class="jp-btns"><button type="button" id="jLk">换外观</button><button type="button" id="jNk">改昵称</button><button type="button" id="jPw">改密码</button><button type="button" id="jOut" class="ghost">退出登录</button></div></aside>
+        <section class="jp-main"><h2>今天去哪座岛？</h2><p id="jErr" role="alert"></p><div id="jList" class="jl"><p class="fine">正在读岛屿列表……</p></div></section></div>`);
       const err = errOf($); err(msg);
+      $('jHero').append(heroCanvas(me.look || c.look || {}));
       $('jLk').onclick = () => screenLook(false); $('jPw').onclick = screenPassword; $('jNk').onclick = screenNick;
       $('jOut').onclick = async () => { try { await API('/logout', {}); } catch (e) { } c.token = ''; c.island = ''; saveCred(c); me = null; screenLogin('login'); };
       let list; try { const r = await API('/islands'); list = r.islands; me = r.me; } catch (e) { if (e.login) { c.token = ''; saveCred(c); return screenLogin('login'); } return err(e.message); }
@@ -149,9 +168,10 @@ export function joinIsland(ui) {
             g.onclick = () => { const inp = r.querySelector('.jl-pass input'); if (i.need === 'need_pass' && !inp) return ask(); enter(i.id, inp?.value); };
             if (passFor === i.id) ask();
           }
-          r.prepend(act); r.prepend(r.querySelector('.jl-n')); L.append(r);
+          r.prepend(act); r.prepend(r.querySelector('.jl-n')); r.prepend(el('span', 'jl-ic ' + (i.kind === 'public' ? 'pub' : 'home'))); L.append(r);
         }
       }
+      if (!list.some(i => !i.mine)) L.append(el('p', 'jl-hint', '想和朋友一起玩？点自己小岛的「设置」，填朋友的英文账号邀请，或者把链接发给 TA。朋友邀请你之后，TA 的岛也会出现在这里。'));
     }
 
     // ---- 我的小岛设置

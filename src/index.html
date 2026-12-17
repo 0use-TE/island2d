@@ -152,7 +152,8 @@ textarea:focus-visible,input:focus-visible,select:focus-visible{outline:3px soli
 #fade{position:absolute;inset:0;background:#0c0a14;opacity:0;pointer-events:none;transition:opacity .6s;z-index:6}
 #fade.on{opacity:1}
 #loading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:linear-gradient(#86cfe8,#c4ecf6 55%,#62c6d8 55%,#49acd0 72%,#ecd59d 72%,#e2c78e);z-index:9;transition:opacity .6s;padding:16px}
-#loading>*{flex:none}
+#loading>*{flex:none;position:relative;z-index:1}
+#loading>.startbg{position:absolute;inset:0;z-index:0;width:100%;height:100%;image-rendering:pixelated;pointer-events:none}
 #loading h1{font:700 46px/1.1 "PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",sans-serif;margin:0;letter-spacing:.1em;color:#fff8e6;text-shadow:3px 0 0 #3a2210,-3px 0 0 #3a2210,0 3px 0 #3a2210,0 -3px 0 #3a2210,3px 3px 0 #3a2210,-3px 3px 0 #3a2210,3px -3px 0 #3a2210,-3px -3px 0 #3a2210,0 7px 0 rgba(0,0,0,.25)}
 #loading p{margin:0;font-weight:700;color:#3a2210}
 #loading.done{opacity:0;pointer-events:none}
@@ -180,8 +181,23 @@ body.touch #joy{bottom:calc(96px * var(--hs,1))}body.touch #act{bottom:calc(104p
 #join select{font:15px/1.4 "PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif;padding:6px 10px;border-radius:6px;border:2px solid #b8955e;background:#fffaf0;color:var(--ink);min-height:40px}
 #join code{background:#fff3d6;padding:2px 6px;border-radius:4px;font-size:12px;word-break:break-all}
 #join button.danger{background:#c8563a;color:#fff}
-.jl-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.jl-top span{display:flex;gap:6px;flex-wrap:wrap}.jl-top button{min-height:34px;padding:0 10px;font-size:13px}
+/* 岛屿列表：左边个人卡，右边岛 */
+.jp{display:grid;grid-template-columns:176px 1fr;gap:16px;align-items:start}
+.jp-me{position:sticky;top:0;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px;background:#fffaf0;border:2px solid #d8bd8a;border-radius:10px}
+.jp-hero{display:block;width:120px;height:180px;image-rendering:pixelated;background:radial-gradient(ellipse 40% 6% at 50% 91%,rgba(0,0,0,.22),transparent),linear-gradient(#9ad8f0 0 38%,#7cc05a 38%,#5fa043);border:3px solid var(--edge);border-radius:8px}
+.jp-who{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;max-width:100%}
+.jp-nick{font-size:18px;color:var(--wood2);overflow-wrap:anywhere}
+.jp-acc{font-size:12px;color:var(--muted)}
+.jp-btns{display:flex;flex-direction:column;gap:6px;width:100%}
+.jp-btns button{min-height:34px;font-size:13px;padding:0 10px}
+button.ghost{background:transparent;color:#a0482c;text-shadow:none;box-shadow:none;border-color:#d9a58c}
+button.ghost:hover{background:#fbe3d6}
+.jp-main{display:flex;flex-direction:column;gap:8px;min-width:0}
+.jp-main #jErr:empty{display:none}
+.jl-ic{flex:none;width:40px;height:40px;border-radius:8px;border:2px solid #3a6f8a;image-rendering:pixelated;background:radial-gradient(circle at 50% 58%,#4f9a3c 0 6px,#ecd59d 6px 11px,#fff6dc 11px 13px,transparent 13px),repeating-linear-gradient(0deg,#49acd0 0 4px,#5cbcdc 4px 6px)}
+.jl-hint{margin:6px 0 0;padding:10px 12px;border:2px dashed #d8bd8a;border-radius:8px;font-size:13px;line-height:1.6;color:var(--muted)}
+.jl-ic.pub{background:radial-gradient(ellipse 15px 10px at 50% 60%,#4f9a3c 0 60%,#ecd59d 60% 88%,#fff6dc 88% 100%,transparent 100%),radial-gradient(circle at 26% 30%,#ecd59d 0 4px,transparent 4px),repeating-linear-gradient(0deg,#3d9fcc 0 4px,#52b4d8 4px 6px)}
+@media(max-width:560px){.jp{grid-template-columns:1fr;gap:12px}.jp-me{position:static;display:grid;grid-template-columns:auto 1fr;align-items:center;justify-items:start}.jp-me{column-gap:14px}.jp-hero{width:72px;height:108px}.jp-who{align-items:flex-start;text-align:left;min-width:0}.jp-btns{grid-column:1/-1;flex-direction:row;flex-wrap:wrap}.jp-btns button{flex:1 1 40%}}
 .jl{display:flex;flex-direction:column;gap:6px}
 .jl h3{margin:6px 0 0;font-size:14px;color:var(--wood2)}
 .jl-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border:2px solid #d8bd8a;border-radius:8px;background:#fffaf0}
