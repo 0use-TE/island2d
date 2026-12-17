@@ -84,7 +84,7 @@ export function creatorView(look, onChange = () => { }, { filterable=false } = {
   for (const [title, rows] of ROWS) {
     right.append(el('h3', '', title));
     for (const [k, label] of rows) {
-      const r = el('div', 'cr-row'); r.dataset.k = k; r.append(el('span', 'cr-l', label));
+      const r = el('div', 'cr-row'); r.dataset.k = k; r.append(el('span', 'cr-l', label)); let gal = null;
       if (LOOK_OPTS[k]) {
         const opts = LOOK_OPTS[k], prev = el('button', 'cr-ar', '‹'), next = el('button', 'cr-ar', '›'), v = el('b', 'cr-v');
         prev.type = next.type = 'button'; prev.setAttribute('aria-label', label + ' 上一个'); next.setAttribute('aria-label', label + ' 下一个');
@@ -102,9 +102,11 @@ export function creatorView(look, onChange = () => { }, { filterable=false } = {
         r.upd = () => { let hit = false; sw.querySelectorAll('.cr-same').forEach(b => { b.style.background = `linear-gradient(135deg,${look.hair} 55%,#fff6dc 55%)`; }); sw.querySelectorAll('button').forEach(b => { const on = b.dataset.c === look[k]; b.classList.toggle('on', on); hit = hit || on; }); cu.classList.toggle('on', !hit); cu.style.background = hit ? '' : look[k]; inp.value = look[k] || look.hair; };
         r.append(sw);
       }
-      const gal = el('button', 'cr-gal', '试穿'); gal.type = 'button'; gal.title = '把每个选择都穿上看看';
-      gal.onclick = () => gallery(look, k, label, LOOK_OPTS[k] ? LOOK_OPTS[k].map((n, i) => [i, n]) : PALETTES[k].map(c => [c, null]), val => { look[k] = val; refresh(); });
-      r.append(gal);
+      if (LOOK_OPTS[k]) {     // 只有款式（发型、衣服等）才需要试穿；颜色直接点色块就能看到
+        gal = el('button', 'cr-gal', '试穿'); gal.type = 'button'; gal.title = '把每个选择都穿上看看';
+        gal.onclick = () => gallery(look, k, label, LOOK_OPTS[k].map((n, i) => [i, n]), val => { look[k] = val; refresh(); });
+        r.append(gal);
+      }
       right.append(r); r.upd();
     }
   }
