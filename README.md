@@ -10,11 +10,14 @@
 
 ## 从仓库根目录启动
 
-需要 Node.js 18 或更新版本。无需安装 npm 依赖，也没有前端构建步骤。
+需要 Node.js 20 或更新版本和 PostgreSQL（推荐 17）。没有前端构建步骤；服务器只依赖 `pg` 驱动。
 
 ```sh
+cd src/server && npm install && cd ../..
 node src/server/server.mjs
 ```
+
+`src/server/.env` 里要有 `DATABASE_URL=postgres://用户:密码@localhost:5432/island2d`，表在第一次启动时自动建好。
 
 打开 [游戏](http://localhost:8790/) 或 [健康检查](http://localhost:8790/health)。默认监听 `0.0.0.0:8790`，只在本机开发可将 `HOST` 设为 `127.0.0.1`。浏览器使用 localhost 或实际主机 IP 访问。
 
@@ -73,12 +76,12 @@ node src/server/server.mjs
 
 | 数据 | 默认位置 |
 | --- | --- |
-| 联机账号、服务器设置 | `src/server/data/accounts.json`、`src/server/data/server.json` |
-| 岛屿与备份 | `src/server/data/islands/`、`src/server/data/backups/` |
+| 账号、岛屿、服务器设置、素材验收记录 | PostgreSQL（`DATABASE_URL`）的 `users`、`islands`、`settings`、`studio_reviews` 表 |
+| 备份 | `src/server/data/backups/`（`DATA_DIR` 可改） |
 
-**开发期不考虑存档兼容。** 存档格式可以随时改，不写迁移；格式变了就删掉 `src/server/data/` 下的 `accounts.json`、`islands/`、`backups/` 重新开始。正式上线前再定版本和迁移规则，见 [路线图](docs/路线图.md)。
+**开发期不考虑存档兼容。** 存档格式可以随时改，不写迁移；格式变了就清空数据库（`DROP TABLE users, islands, settings, studio_reviews;`）重新开始。正式上线前再定版本和迁移规则，见 [路线图](docs/路线图.md)。
 
-**一个存档目录只能有一个服务器在用。** 服务器启动时会在存档目录写 `server.lock`，每 10 秒更新一次；如果发现另一个服务器（比如另一台电脑通过同步盘用同一个目录）还在运行，就拒绝启动。两个服务器同时写同一份存档会互相覆盖账号，表现为「密码明明对却登录不了」。
+**一个数据库同一时间只能有一个游戏服务器连。** 岛上的实时状态在服务器内存里，两个服务器同时写会互相覆盖。服务器启动时用 PostgreSQL 的 advisory lock 占住数据库，已经被占就拒绝启动；进程退出、连接断开锁就自动释放。想同时开两个服务器，就给它们各配一个数据库。
 
 修改地形算法时，比较相同种子在更新前后的海岸线、出生点和建筑位置。升级前备份并验证恢复，代码回退不会自动回退存档。不要提交 `src/server/.env`、运行数据、玩家凭据或真实备份。
 
@@ -90,6 +93,7 @@ node src/server/server.mjs
 $env:HOST = '127.0.0.1'
 $env:PORT = '18790'
 $env:DATA_DIR = Join-Path ([IO.Path]::GetTempPath()) ("island2d-" + [guid]::NewGuid())
+$env:DATABASE_URL = 'postgres://island:密码@localhost:5432/island2d_test'   # 用单独的测试库
 $env:ENV_FILE = Join-Path $env:DATA_DIR '.env'
 $env:ADMIN_USER = 'admin'
 $env:ADMIN_PASS = [guid]::NewGuid().ToString('N')

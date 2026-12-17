@@ -1,0 +1,15 @@
+{
+  "name": "island2d-server",
+  "private": true,
+  "type": "module",
+  "description": "我们的小岛（2D）联机服务器",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  }
+}

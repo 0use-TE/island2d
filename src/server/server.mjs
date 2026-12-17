@@ -14,6 +14,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { cleanPetAccount, publicPet, cleanPetPos } from './pets.mjs';
+import { openDB } from './db.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // 读 server/.env（KEY=VALUE 一行一个；已经在环境变量里的优先）
@@ -26,48 +27,36 @@ try {
 const PORT = +process.env.PORT || 8790;
 const HOST = process.env.HOST || '0.0.0.0';
 const GAME = path.resolve(process.env.GAME_DIR || path.join(HERE, '..'));
-const DATA = path.resolve(process.env.DATA_DIR || path.join(HERE, 'data'));
+const DATA = path.resolve(process.env.DATA_DIR || path.join(HERE, 'data'));   // 只放备份文件；存档都在 PostgreSQL 里
+const DATABASE_URL = process.env.DATABASE_URL || '';
 const ADMIN_USER = (process.env.ADMIN_USER || 'admin').trim(), ADMIN_PASS = process.env.ADMIN_PASS || '';
 const MAX_ISLANDS = +process.env.MAX_ISLANDS || 1000;   // 服务器上最多几座岛（含个人小岛）
 const MAX_MSG = 256 * 1024;
 const GRACE = 5000;                                     // 断线后等几毫秒才算离开
 const MW = 112, MH = 92;                                // 地图大小（格），和 js/world.js 一致
 const WET = 90000;                                      // 浇一次水管多久，和 js/game.js 一致
-const ISL_DIR = path.join(DATA, 'islands'), BAK_DIR = path.join(DATA, 'backups');
-const SET_F = path.join(DATA, 'server.json'), ACC_F = path.join(DATA, 'accounts.json');
-fs.mkdirSync(ISL_DIR, { recursive: true }); fs.mkdirSync(BAK_DIR, { recursive: true });
+const BAK_DIR = path.join(DATA, 'backups');
+fs.mkdirSync(BAK_DIR, { recursive: true });
 const STARTED = Date.now();
 const log = (...a) => { const d = new Date(), p = n => String(n).padStart(2, '0'); console.log(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`, ...a); };
-// ---------------------------------------------------------------- 一个存档目录只许一个服务器用
-// 两个服务器（比如本机一个、另一台电脑通过同步盘一个）同时写同一个目录，会互相覆盖账号和岛屿，
-// 结果就是「密码明明对却登录不了」。启动时检查 data/server.lock，每 10 秒更新一次心跳。
-const LOCK_F = path.join(DATA, 'server.lock'), LOCK_ID = crypto.randomBytes(8).toString('hex'), LOCK_STALE = 30000;
-{
-  let other = null; try { other = JSON.parse(fs.readFileSync(LOCK_F, 'utf8')); } catch (e) { }
-  if (other && other.id !== LOCK_ID && Date.now() - other.at < LOCK_STALE) {
-    console.error(`\n存档目录 ${DATA} 已经有一个服务器在用（${other.host} 上的进程 ${other.pid}，${Math.round((Date.now() - other.at) / 1000)} 秒前还在运行）。\n` +
-      `两个服务器同时写同一份存档会互相覆盖账号和岛屿。请先关掉那个，或者用 DATA_DIR 换一个存档目录。\n`);
-    process.exit(1);
-  }
-}
-const writeLock = () => {
-  try {
-    const cur = JSON.parse(fs.readFileSync(LOCK_F, 'utf8'));
-    if (cur.id !== LOCK_ID && Date.now() - cur.at < LOCK_STALE) console.error(`警告：${cur.host} 上的进程 ${cur.pid} 也在用这个存档目录，存档会被互相覆盖！`);
-  } catch (e) { }
-  try { fs.writeFileSync(LOCK_F, JSON.stringify({ id: LOCK_ID, host: os.hostname(), pid: process.pid, at: Date.now() })); } catch (e) { }
-};
-writeLock(); setInterval(writeLock, 10000).unref();
-const dropLock = () => { try { if (JSON.parse(fs.readFileSync(LOCK_F, 'utf8')).id === LOCK_ID) fs.unlinkSync(LOCK_F); } catch (e) { } };
-const readJSON = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return d; } };
+// ---------------------------------------------------------------- 数据库（PostgreSQL）
+// 岛上的实时状态在内存里，所以一个数据库同一时间只许一个游戏服务器连，否则会互相覆盖。
+if (!DATABASE_URL) { console.error('\n没有设置 DATABASE_URL：在 server/.env 里写上 PostgreSQL 连接串，比如\nDATABASE_URL=postgres://island:密码@localhost:5432/island2d\n'); process.exit(1); }
+let db;
+try { db = await openDB(DATABASE_URL, log); }
+catch (e) { console.error(`\n连不上数据库：${e.message}\n检查 server/.env 里的 DATABASE_URL，以及 PostgreSQL 有没有开。\n`); process.exit(1); }
+if (!db) { console.error('\n这个数据库已经有一个游戏服务器在用了。两个服务器同时写会互相覆盖账号和岛屿；请先关掉那个，或者换一个数据库。\n'); process.exit(1); }
+// 写数据库排成一队按顺序做：删账号不会被之前排着的保存又写回去；关服时等队伍走完
+let dbQueue = Promise.resolve();
+const dbDo = (what, fn) => (dbQueue = dbQueue.then(fn).catch(e => log(what + '失败', e.message)));
 const writeJSON = (f, o) => { fs.writeFileSync(f + '.tmp', JSON.stringify(o)); fs.renameSync(f + '.tmp', f); };
 const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
 const sameSecret = (a, b) => crypto.timingSafeEqual(Buffer.from(sha(a), 'hex'), Buffer.from(sha(b), 'hex'));
 
-// ---------------------------------------------------------------- 服务器设置（后台面板里改，存在 data/server.json）
+// ---------------------------------------------------------------- 服务器设置（后台面板里改，存在数据库 settings 表）
 const SET_DEF = { register: 'open', regCode: '', homes: true, maxPlayers: +process.env.MAX_PLAYERS || 8, backupDays: 7 };
-const S = Object.assign({}, SET_DEF, readJSON(SET_F, {}));
-const saveSettings = () => writeJSON(SET_F, S);
+const S = Object.assign({}, SET_DEF, await db.loadSettings());
+const saveSettings = () => dbDo('保存服务器设置', () => db.saveSettings(S));
 
 // ---------------------------------------------------------------- 网页与静态文件
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8' };
@@ -135,13 +124,16 @@ const locked = k => { const f = fails.get(k); return f && f.until > Date.now() ?
 function failed(k, max, ms) { const f = fails.get(k) || { n: 0, until: 0 }; if (++f.n >= max) { f.until = Date.now() + ms; f.n = 0; } fails.set(k, f); }
 setInterval(() => { const now = Date.now(); for (const [k, f] of fails) if (f.until < now && !f.n) fails.delete(k); }, 600000).unref();
 
-// ---------------------------------------------------------------- 账号（data/accounts.json）
+// ---------------------------------------------------------------- 账号（数据库 users 表）
 // users[小写账号] = { name(英文账号), nick(昵称), salt, hash, look, created, lastSeen, banned, home, tokens: [{ h, exp }] }
-const ACC = readJSON(ACC_F, { users: {} });
+const ACC = { users: {} };
+for (const u of await db.loadUsers()) ACC.users[u.name.toLowerCase()] = u;
 const tokIdx = new Map();   // 令牌哈希 → 小写名字
 for (const [k, u] of Object.entries(ACC.users)) for (const t of u.tokens || []) tokIdx.set(t.h, k);
-let accTimer = null;
-const saveAcc = (now) => { clearTimeout(accTimer); accTimer = null; if (now) writeJSON(ACC_F, ACC); else accTimer = setTimeout(() => writeJSON(ACC_F, ACC), 800); };
+// 改过的账号先记下来，0.8 秒后一起写；改密码、注册这类要马上写
+const dirtyUsers = new Set(); let accTimer = null;
+const flushUsers = () => { clearTimeout(accTimer); accTimer = null; const list = [...dirtyUsers]; dirtyUsers.clear(); return dbDo('保存账号', () => db.saveUsers(list)); };
+const saveAcc = (u, now) => { dirtyUsers.add(u); if (now) return flushUsers(); if (!accTimer) accTimer = setTimeout(flushUsers, 800); };
 const NAME_RE = /^[A-Za-z][A-Za-z0-9_]{2,15}$/;      // 账号：英文字母开头，3–16 位字母、数字、下划线
 const cleanNick = v => str(v, 40).replace(/[\p{C}<>]/gu, '').trim().slice(0, 12);   // 昵称：随便起，1–12 个字
 const scrypt = (pass, salt) => new Promise((ok, no) => crypto.scrypt(pass, salt, 32, { N: 16384 }, (e, k) => e ? no(e) : ok(k.toString('hex'))));
@@ -151,7 +143,7 @@ function newToken(u) {
   const t = crypto.randomBytes(24).toString('base64url'), h = sha(t), k = u.name.toLowerCase();
   u.tokens = (u.tokens || []).filter(x => x.exp > Date.now()); u.tokens.push({ h, exp: Date.now() + 30 * 86400000 });
   while (u.tokens.length > 10) tokIdx.delete(u.tokens.shift().h);
-  tokIdx.set(h, k); saveAcc(); return t;
+  tokIdx.set(h, k); saveAcc(u); return t;
 }
 function dropTokens(u) { for (const t of u.tokens || []) tokIdx.delete(t.h); u.tokens = []; }
 function userOf(token) {
@@ -163,7 +155,7 @@ function userOf(token) {
 const nickOf = u => u.nick || u.name;
 const pubUser = u => ({ name: u.name, nick: nickOf(u), look: u.look || null, home: u.home || null });
 
-// ---------------------------------------------------------------- 岛屿（data/islands/<id>.json，全部常驻内存）
+// ---------------------------------------------------------------- 岛屿（数据库 islands 表，全部常驻内存）
 // st.meta = { name, kind: 'home' | 'public', owner(小写名字), access: 'open' | 'members' | 'pass', pass, members: [小写名字], max, paused, created }
 const islands = new Map();
 const clockNow = st => (st.clock.min + (Date.now() - st.clock.at) / 1000) % 1440;   // 游戏里 1 分钟 = 现实 1 秒，岛上时间一直在走
@@ -183,7 +175,7 @@ function prune(st) {   // 去掉早已恢复原状的格子，存档不会越滚
   for (const [k, v] of Object.entries(T)) if (v.e && v.e < now) delete T[k];
 }
 function mount(id, st) {
-  const isl = { id, f: path.join(ISL_DIR, id + '.json'), st, clients: new Map(), pos: {}, ghosts: new Map(), boatBy: null, dirty: false, timer: null, petState: new Map(), petPos: new Map() };
+  const isl = { id, st, clients: new Map(), pos: {}, ghosts: new Map(), boatBy: null, dirty: false, timer: null, petState: new Map(), petPos: new Map() };
   islands.set(id, isl); return isl;
 }
 function createIsland(meta) {
@@ -192,27 +184,17 @@ function createIsland(meta) {
   const isl = mount(id, newState(Object.assign({ access: 'members', pass: '', members: [], max: null, paused: false, created: Date.now() }, meta)));
   touch(isl); log('新建岛屿', id, JSON.stringify(meta.name), meta.kind === 'home' ? `（${meta.owner} 的小岛）` : '（公共岛）'); return isl;
 }
-function loadIslands() {
-  // 旧版本的存档：data/ 下直接放着的 <哈希>.json，按岛屿代码进的岛 → 变成公共岛，岛屿代码当口令
-  for (const f of fs.readdirSync(DATA)) {
-    if (!/^[0-9a-f]{24}\.json$/.test(f)) continue;
-    const st = migrate(readJSON(path.join(DATA, f), null)); if (!st) continue;
-    const id = f.slice(0, 10);
-    st.meta = { name: st.name, kind: 'public', owner: null, access: 'pass', pass: String(st.name || '').slice(0, 32), members: Object.keys(st.players || {}).map(n => n.toLowerCase()), max: null, paused: false, created: st.created || Date.now() };
-    writeJSON(path.join(ISL_DIR, id + '.json'), st); fs.renameSync(path.join(DATA, f), path.join(BAK_DIR, 'old-' + f));
-    log(`旧岛「${st.name}」迁移为公共岛 ${id}，口令是原来的岛屿代码`);
-  }
-  for (const f of fs.readdirSync(ISL_DIR)) {
-    const m = /^([0-9a-f]{6,24})\.json$/.exec(f); if (!m) continue;
-    const st = readJSON(path.join(ISL_DIR, f), null); if (!st || !st.meta) { log('读不了岛屿存档', f); continue; }
-    migrate(st); prune(st); mount(m[1], st);
+async function loadIslands() {
+  for (const { id, state: st } of await db.loadIslands()) {
+    if (!st || !st.meta) { log('读不了岛屿存档', id); continue; }
+    migrate(st); prune(st); mount(id, st);
   }
   log(`读入 ${islands.size} 座岛`);
 }
 function touch(isl) { isl.dirty = true; if (!isl.timer) isl.timer = setTimeout(() => flush(isl), 1500); }
 function flush(isl) {
   clearTimeout(isl.timer); isl.timer = null; if (!isl.dirty) return; isl.dirty = false;
-  try { writeJSON(isl.f, isl.st); } catch (e) { log('保存失败', isl.id, e.message); }
+  return dbDo('保存岛屿 ' + isl.id, () => db.saveIsland(isl.id, isl.st));
 }
 setInterval(() => { for (const isl of islands.values()) { const n = Object.keys(isl.st.world.tiles).length; prune(isl.st); if (Object.keys(isl.st.world.tiles).length !== n) touch(isl); } }, 600000).unref();
 const maxOf = isl => { const m = isl.st.meta; return Math.max(1, isl.st.meta.kind === 'home' ? Math.min(m.max || S.maxPlayers, S.maxPlayers) : (m.max || S.maxPlayers)); };
@@ -248,7 +230,7 @@ function ensureHome(u) {
   if (u.home && islands.has(u.home)) return islands.get(u.home);
   if (!S.homes) return null;
   const isl = createIsland({ name: `${nickOf(u)}的小岛`, kind: 'home', owner: u.name.toLowerCase(), access: 'members' });
-  if (isl) { u.home = isl.id; saveAcc(); } return isl;
+  if (isl) { u.home = isl.id; saveAcc(u); } return isl;
 }
 function kickFrom(isl, k, code, msg) {     // 把某个人（小写名字）从岛上请出去
   for (const [n, c] of isl.clients) if (n.toLowerCase() === k) { c.send({ t: 'error', code, msg }); setTimeout(() => c.kill(4001), 200); }
@@ -261,8 +243,8 @@ function resetIsland(isl) {
 }
 function deleteIsland(isl) {
   backup('delete-' + isl.id); kickAll(isl, 'deleted', '这座岛被删除了');
-  clearTimeout(isl.timer); islands.delete(isl.id); try { fs.renameSync(isl.f, path.join(BAK_DIR, `deleted-${isl.id}-${Date.now()}.json`)); } catch (e) { }
-  for (const u of Object.values(ACC.users)) if (u.home === isl.id) { u.home = null; saveAcc(); }
+  clearTimeout(isl.timer); islands.delete(isl.id); dbDo('删除岛屿 ' + isl.id, () => db.deleteIsland(isl.id));
+  for (const u of Object.values(ACC.users)) if (u.home === isl.id) { u.home = null; saveAcc(u); }
   log('删除岛屿', isl.id, JSON.stringify(isl.st.meta.name));
 }
 
@@ -295,10 +277,9 @@ setInterval(() => {
   }
 }, 8000).unref();
 
-// ---------------------------------------------------------------- 备份：每天一次，打成一个 JSON 文件
+// ---------------------------------------------------------------- 备份：每天一次，把内存里的全部存档打成一个 JSON 文件（放在 DATA_DIR/backups）
 function backup(tag = 'auto') {
   try {
-    for (const isl of islands.values()) flush(isl); writeJSON(ACC_F, ACC);
     const d = new Date(), p = n => String(n).padStart(2, '0'), stamp = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
     const f = `${stamp}_${tag}.json`, bundle = { at: Date.now(), settings: S, accounts: ACC, islands: Object.fromEntries([...islands.values()].map(i => [i.id, i.st])) };
     writeJSON(path.join(BAK_DIR, f), bundle);
@@ -311,6 +292,7 @@ const backups = () => fs.readdirSync(BAK_DIR).filter(f => f.endsWith('.json')).m
 setInterval(() => { const today = new Date().toDateString(); const last = backups().find(b => b.f.includes('_auto')); if (!last || new Date(last.at).toDateString() !== today) backup('auto'); }, 3600000).unref();
 
 // ---------------------------------------------------------------- HTTP 接口
+const reviews = await db.loadReviews();   // 素材库验收记录：id → [{ version, status, note, view, at }]
 const adminSessions = new Map();   // 令牌哈希 → 过期时间
 async function api(req, res, p) {
   const ip = req.socket.remoteAddress || '?';
@@ -336,7 +318,7 @@ async function api(req, res, p) {
     const k = name.toLowerCase(); if (ACC.users[k]) return E(409, '这个账号已经有人用了');
     const u = ACC.users[k] = { name, nick, look: null, created: Date.now(), lastSeen: 0, banned: false, home: null, tokens: [] };
     await setPassword(u, pass); failed('reg:' + ip, 5, 60000);
-    ensureHome(u); const t = newToken(u); saveAcc(true); log('新账号', name, JSON.stringify(nick));
+    ensureHome(u); const t = newToken(u); saveAcc(u, true); log('新账号', name, JSON.stringify(nick));
     return J({ token: t, me: pubUser(u), fresh: true });
   }
   if (p === '/api/login' && req.method === 'POST') {
@@ -351,20 +333,20 @@ async function api(req, res, p) {
 
   // ---- 要登录
   const u = userOf(token); if (!u) return E(401, '请先登录', { login: true });
-  if (p === '/api/logout' && req.method === 'POST') { const h = sha(token); u.tokens = u.tokens.filter(x => x.h !== h); tokIdx.delete(h); saveAcc(); return J({ ok: true }); }
+  if (p === '/api/logout' && req.method === 'POST') { const h = sha(token); u.tokens = u.tokens.filter(x => x.h !== h); tokIdx.delete(h); saveAcc(u); return J({ ok: true }); }
   if (p === '/api/me') { ensureHome(u); return J({ me: pubUser(u) }); }
   if (p === '/api/me/nick' && req.method === 'POST') {
     const n = cleanNick(b.nick); if (!n) return E(400, '昵称不能为空');
-    u.nick = n; saveAcc();
+    u.nick = n; saveAcc(u);
     for (const i of islands.values()) { const pl = i.st.players[u.name]; if (pl) { pl.nick = n; touch(i); } if (i.clients.has(u.name)) broadcast(i, { t: 'nick', name: u.name, nick: n }); }
     return J({ ok: true, me: pubUser(u) });
   }
-  if (p === '/api/me/look' && req.method === 'POST') { const l = cleanLook(b.look); if (!l) return E(400, '外观不对'); u.look = l; saveAcc(); return J({ ok: true }); }
+  if (p === '/api/me/look' && req.method === 'POST') { const l = cleanLook(b.look); if (!l) return E(400, '外观不对'); u.look = l; saveAcc(u); return J({ ok: true }); }
   if (p === '/api/me/password' && req.method === 'POST') {
     const w = locked('u:' + u.name.toLowerCase()); if (w) return E(429, `输错太多次了，${w} 秒后再试`);
     if (typeof b.old !== 'string' || !(await checkPassword(u, b.old))) { failed('u:' + u.name.toLowerCase(), 5, 60000); return E(401, '原密码不对'); }
     if (typeof b.pass !== 'string' || b.pass.length < 6 || b.pass.length > 72) return E(400, '新密码至少 6 位');
-    await setPassword(u, b.pass); const t = newToken(u); saveAcc(true); return J({ ok: true, token: t });
+    await setPassword(u, b.pass); const t = newToken(u); saveAcc(u, true); return J({ ok: true, token: t });
   }
   if (p === '/api/islands') { ensureHome(u); return J({ islands: visibleIslands(u), me: pubUser(u) }); }
   if (p === '/api/my-island' && req.method === 'POST') {    // 岛主改自己小岛的设置
@@ -402,8 +384,6 @@ async function adminApi(req, res, p, b, token, ip, J, E) {
   const exp = adminSessions.get(sha(token)); if (!exp || exp < Date.now()) { adminSessions.delete(sha(token)); return E(401, '请先登录后台', { login: true }); }
   if (p === 'logout') { adminSessions.delete(sha(token)); return J({ ok: true }); }
   if (p === 'studio') {
-    const file = path.join(DATA, 'studio-reviews.json');
-    const reviews = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
     if (req.method === 'POST') {
       const { id, version, status, note, previous, view } = b;
       if (typeof id !== 'string' || !/^[a-z]+\.[a-z0-9.]{1,64}$/i.test(id) ||
@@ -414,7 +394,7 @@ async function adminApi(req, res, p, b, token, ip, J, E) {
       const history = reviews[id] ||= [];
       if (history.length !== previous) return E(409, '记录已更新，请复制意见后刷新页面');
       history.push({ version, status, note: note.trim(), view, at: Date.now() });
-      writeJSON(file, reviews);
+      await dbDo('保存验收记录', () => db.saveReview(id, history));
       return J(history);
     }
     return J(reviews);
@@ -458,18 +438,18 @@ async function adminApi(req, res, p, b, token, ip, J, E) {
   const u = typeof b.name === 'string' ? ACC.users[b.name.toLowerCase()] : null;
   if (p === 'user/password' && req.method === 'POST') {
     if (!u) return E(404, '没有这个账号'); if (typeof b.pass !== 'string' || b.pass.length < 6) return E(400, '新密码至少 6 位');
-    await setPassword(u, b.pass); saveAcc(true); kickUser(u.name, 'relogin', '你的密码被管理员重置了，请重新登录'); log('后台重置密码', u.name); return J({ ok: true });
+    await setPassword(u, b.pass); saveAcc(u, true); kickUser(u.name, 'relogin', '你的密码被管理员重置了，请重新登录'); log('后台重置密码', u.name); return J({ ok: true });
   }
   if (p === 'user/ban' && req.method === 'POST') {
     if (!u) return E(404, '没有这个账号'); u.banned = !!b.banned; if (u.banned) { dropTokens(u); kickUser(u.name, 'banned', '你的账号被封禁了'); }
-    saveAcc(true); log(u.banned ? '封禁' : '解封', u.name); return J({ ok: true });
+    saveAcc(u, true); log(u.banned ? '封禁' : '解封', u.name); return J({ ok: true });
   }
   if (p === 'user/delete' && req.method === 'POST') {
     if (!u) return E(404, '没有这个账号'); kickUser(u.name, 'banned', '你的账号被删除了');
     const home = u.home && islands.get(u.home); if (home) deleteIsland(home);
     dropTokens(u); delete ACC.users[u.name.toLowerCase()];
     for (const i of islands.values()) { const m = i.st.meta; if (m.members?.includes(u.name.toLowerCase())) { m.members = m.members.filter(x => x !== u.name.toLowerCase()); touch(i); } }
-    saveAcc(true); log('删除账号', u.name); return J({ ok: true });
+    dirtyUsers.delete(u); dbDo('删除账号', () => db.deleteUser(u.name.toLowerCase())); log('删除账号', u.name); return J({ ok: true });
   }
   if (p === 'kick' && req.method === 'POST') { if (typeof b.name !== 'string') return E(400, '要踢谁？'); return J({ ok: kickUser(b.name, 'kicked', '你被管理员请出了小岛') > 0 }); }
   if (p === 'announce' && req.method === 'POST') {
@@ -631,8 +611,8 @@ function onConnection(ws) {
     if (!cur && I.clients.size >= maxOf(I)) return fail('room_full', `这座岛最多同时 ${maxOf(I)} 人在线`);
     // 同一个账号在别的岛上：先离开那边
     for (const o of islands.values()) if (o !== I && o.clients.has(nm)) { const c = o.clients.get(nm); c.send({ t: 'error', code: 'replaced', msg: '你去了另一座岛' }); c.kill(4000); }
-    isl = I; name = nm; isl.clients.set(name, ws); u.lastSeen = Date.now(); saveAcc();
-    const lk = cleanLook(m.look); if (lk && !u.look) { u.look = lk; saveAcc(); }
+    isl = I; name = nm; isl.clients.set(name, ws); u.lastSeen = Date.now(); saveAcc(u);
+    const lk = cleanLook(m.look); if (lk && !u.look) { u.look = lk; saveAcc(u); }
     const st = isl.st, first = !st.players[name];
     const me = st.players[name] || (st.players[name] = { look: null, inv: null, player: null, first: Date.now(), lastSeen: 0 });
     me.look = u.look || me.look; me.nick = nickOf(u); me.online = Date.now();
@@ -663,7 +643,7 @@ function onConnection(ws) {
     isl.petState.delete(name); isl.petPos.delete(name);
     if (isl.boatBy === name) { isl.boatBy = null; const b = st.world.boat; if (b) broadcast(isl, { t: 'op', by: name, op: { type: 'boat', ...b, by: null } }); }
     broadcast(isl, { t: 'leave', name, lastSeen: Date.now() });
-    const u = ACC.users[name.toLowerCase()]; if (u) { u.lastSeen = Date.now(); saveAcc(); }
+    const u = ACC.users[name.toLowerCase()]; if (u) { u.lastSeen = Date.now(); saveAcc(u); }
     log(`${name} 离开「${st.meta.name}」(在线 ${isl.clients.size})`); touch(isl); if (!isl.clients.size) flush(isl);
   }
   function handle(m) {
@@ -690,7 +670,7 @@ function onConnection(ws) {
         const u = ACC.users[name.toLowerCase()]; if (!u) return;
         const cleaned = cleanPetAccount(m.state);
         if (!cleaned) { ws.send({ t: 'error', msg: '宠物数据格式不对' }); return; }
-        u.pets = cleaned; saveAcc();
+        u.pets = cleaned; saveAcc(u);
         const pub = publicPet(cleaned);
         if (pub) isl.petState.set(name, pub); else isl.petState.delete(name);
         broadcast(isl, { t: 'petState', name, pub }, name);
@@ -702,7 +682,7 @@ function onConnection(ws) {
         broadcast(isl, { t: 'petPos', name, pos }, name);
         break;
       }
-      case 'look': { const l = cleanLook(m.look); if (l) { st.players[name].look = l; const u = ACC.users[name.toLowerCase()]; if (u) { u.look = l; saveAcc(); } broadcast(isl, { t: 'look', name, look: l }, name); touch(isl); } break; }
+      case 'look': { const l = cleanLook(m.look); if (l) { st.players[name].look = l; const u = ACC.users[name.toLowerCase()]; if (u) { u.look = l; saveAcc(u); } broadcast(isl, { t: 'look', name, look: l }, name); touch(isl); } break; }
       case 'chat': { const text = str(m.text, 120).trim(); if (text) broadcast(isl, { t: 'chat', name, text }, name); break; }
       case 'emote': { broadcast(isl, { t: 'emote', name, e: str(m.e, 12) }, name); break; }
       case 'mail': {
@@ -735,11 +715,16 @@ server.on('upgrade', (req, sock) => {
   sock.setNoDelay(true); sock.setKeepAlive(true, 30000);
   onConnection(new Conn(sock));
 });
-loadIslands();
+await loadIslands();
 server.listen(PORT, HOST, () => {
   log(`我们的小岛（2D）联机服务器已启动：http://${HOST === '0.0.0.0' ? '服务器IP' : HOST}:${PORT}`);
-  log(`游戏文件 ${GAME}　存档 ${DATA}`);
+  log(`游戏文件 ${GAME}　存档在 PostgreSQL　备份 ${BAK_DIR}`);
   log(ADMIN_PASS ? `后台面板：/admin（管理员 ${ADMIN_USER}）` : '后台面板没开：在 server/.env 里设置 ADMIN_PASS');
 });
-const bye = () => { log('正在保存所有岛屿……'); for (const isl of islands.values()) flush(isl); try { writeJSON(ACC_F, ACC); } catch (e) { } dropLock(); process.exit(0); };
+let closing = false;
+const bye = async () => {
+  if (closing) return; closing = true; log('正在保存所有岛屿……');
+  for (const isl of islands.values()) flush(isl); flushUsers();
+  await dbQueue; await db.close(); process.exit(0);
+};
 process.on('SIGINT', bye); process.on('SIGTERM', bye);

@@ -19,15 +19,17 @@ island2d/
     render.js       画面：按前后排序、昼夜光照、雨、萤火虫
     net.js          联机：登录、岛屿列表、同步、聊天、信件
   server/
-    server.mjs      联机服务器（零依赖，只用 Node 自带模块）：账号、岛、后台接口
+    server.mjs      联机服务器：账号、岛、后台接口
+    db.mjs          PostgreSQL 存档：建表、读入、写回
+    package.json    服务器依赖（只有 pg）
     .env.example    管理员账号密码模板，复制成 .env
-    data/           存档（运行后自动创建）：server.json 设置、accounts.json 账号、islands/ 每座岛、backups/ 备份
+    data/backups/   每天的备份文件（运行后自动创建）
   admin.html        后台面板（服务器上的 /admin）
 ```
 
 ## 在你的服务器上跑起来
 
-需要 **Node.js 18 或更新版本**（推荐 20 / 22），不需要 `npm install`。
+需要 **Node.js 20 或更新版本** 和 **PostgreSQL**（推荐 17）。
 
 1. 把整个 `island2d` 文件夹传到服务器，比如 `/opt/island2d`。
 2. 设置管理员：
@@ -40,14 +42,26 @@ island2d/
 
    管理员只有一个，就是 `.env` 里的 `ADMIN_USER` / `ADMIN_PASS`，只用来登录后台面板，不进游戏。改密码 = 改 `.env` 再重启。
 
-3. 启动：
+3. 建数据库，把连接串写进 `server/.env`：
+
+   ```bash
+   sudo apt install postgresql
+   sudo -u postgres createuser -P island      # 输入一个数据库密码
+   sudo -u postgres createdb -O island island2d
+   echo 'DATABASE_URL=postgres://island:数据库密码@localhost:5432/island2d' >> server/.env
+   (cd server && npm install)
+   ```
+
+   表在第一次启动时自动建好。
+
+4. 启动：
 
    ```bash
    node server/server.mjs
    ```
 
-4. 服务器防火墙 / 云安全组放行 **8790** 端口（TCP）。
-5. 大家在浏览器里打开 `http://服务器IP:8790`，**注册一个账号**（英文账号 + 昵称 + 密码），第一次登录先捏人，然后：
+5. 服务器防火墙 / 云安全组放行 **8790** 端口（TCP）。
+6. 大家在浏览器里打开 `http://服务器IP:8790`，**注册一个账号**（英文账号 + 昵称 + 密码），第一次登录先捏人，然后：
    - 每个人自动有一座**「我的小岛」**，一个人就能玩；下线了岛照样在跑（时间、庄稼、洒水器、下雨）。
    - 想一起玩：在岛屿列表点「我的小岛」旁的**设置**，填好友的英文账号邀请，或者设一个口令；也可以把设置里的链接发给好友。
    - 管理员在后台建的**公共岛**，所有人都能在列表里看到。
@@ -66,7 +80,7 @@ island2d/
 | 服务器设置 | 注册方式（谁都能注册 / 要注册码 / 关闭）、每座岛同时在线上限、新账号有没有个人小岛、备份保留天数 |
 | 备份 | 立即备份、下载备份 |
 
-后台的设置改了马上生效，存在 `server/data/server.json`。
+后台的设置改了马上生效，存在数据库的 `settings` 表。
 
 ### 启动参数（写在 `server/.env` 或环境变量里）
 
@@ -76,7 +90,8 @@ island2d/
 | `ADMIN_PASS` | （空） | 后台管理员密码；不设的话后台打不开 |
 | `PORT` | `8790` | 端口 |
 | `HOST` | `0.0.0.0` | 只想本机访问（配合 Nginx）就设为 `127.0.0.1` |
-| `DATA_DIR` | `server/data` | 存档目录 |
+| `DATABASE_URL` | （必填） | PostgreSQL 连接串，比如 `postgres://island:密码@localhost:5432/island2d` |
+| `DATA_DIR` | `server/data` | 备份文件放在这里的 `backups/` 下 |
 | `MAX_PLAYERS` | `8` | 第一次启动时「每座岛同时在线上限」的默认值，之后在后台改 |
 | `MAX_ISLANDS` | `1000` | 服务器上最多几座岛（含个人小岛） |
 | `ENV_FILE` | `server/.env` | 换一个 .env 文件 |
@@ -88,7 +103,7 @@ island2d/
 ```ini
 [Unit]
 Description=Our Island game server
-After=network.target
+After=network.target postgresql.service
 
 [Service]
 WorkingDirectory=/opt/island2d
@@ -159,11 +174,11 @@ server {
 
 ## 存档与备份
 
-- 存档都在 `server/data/`：`server.json`（后台设置）、`accounts.json`（账号，密码是加盐哈希）、`islands/<岛ID>.json`（每座岛，里面有每个人的背包）。
-- 所有岛常驻内存，改动后约 1.5 秒内写盘，关服务器（Ctrl+C / systemctl stop）时也会保存。
+- 存档都在 PostgreSQL：`settings`（后台设置）、`users`（账号，密码是加盐哈希）、`islands`（每座岛一行，`state` 里有世界和每个人的背包）、`studio_reviews`（素材验收记录）。
+- 启动时全部读进内存；岛改动后约 1.5 秒内写回，账号约 0.8 秒，关服务器（Ctrl+C / systemctl stop）时会等全部写完再退出。
+- 一个数据库同一时间只许一个游戏服务器连（advisory lock），第二个会拒绝启动。
 - **每天自动备份**一次到 `server/data/backups/`（账号 + 所有岛打成一个文件），保留天数在后台设。重置、删除岛之前也会先备份。后台可以下载。
-- 恢复：停服务器，从备份文件里取出 `accounts` / `islands` 放回对应文件。
-- **旧版本的存档**（按岛屿代码进岛的那种）第一次启动时会自动变成公共岛，原来的岛屿代码就是口令；原来的玩家用**同一个名字注册**，就能领回原来的背包。
+- 恢复：停服务器，从备份文件里取出 `accounts` / `islands` 写回数据库对应的表。也可以直接用 `pg_dump` / `pg_restore` 备份整个库。
 
 ## 安全说明
 
