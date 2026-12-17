@@ -24,6 +24,63 @@ nav a,#primary a{display:flex;align-items:center;white-space:nowrap;text-decorat
 #appearanceTypes [aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}
 #appearanceTypes [aria-pressed=true] small{color:#cff4e6}
 @media(max-width:600px){#appearanceTypes{display:grid;grid-template-columns:repeat(3,1fr)}}
+#petLayout{display:grid;grid-template-columns:1fr 360px;gap:18px;align-items:start}
+#petList{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:10px;margin:14px 0}
+#petList button{padding:5px 2px 11px;background:var(--card);border-color:var(--line);font-weight:bold;border-radius:10px}
+#petList button[aria-pressed=true]{background:#fff1cb;border-color:var(--wood)}
+#petLayout canvas{display:block;image-rendering:pixelated;margin:auto}
+#petList canvas{width:96px;height:96px}
+#petStage{background:linear-gradient(#bbe3ec 0 45%,#98c36c 45% 48%,#83b361 48%);border-radius:8px}
+#petStage canvas{width:192px;height:192px}
+#petInfo{position:sticky;top:10px}
+#petInfo .acts{margin:10px 0}
+#petInfo select{min-width:0;flex:1}
+#petLine{font-size:14px;background:var(--hi);padding:10px;border-radius:8px}
+#petInfo p{margin:8px 0}
+@media(max-width:760px){#petLayout{display:flex;flex-direction:column;align-items:stretch}#petInfo{position:static;order:-1}#petList{grid-template-columns:repeat(auto-fit,minmax(98px,1fr))}}
+
+#t-pets{grid-column:3/-1;--card:white;--wood:#087b64;--line:#dbe6df;--hi:#e2f4ea}
+
+#t-pets #petLayout{grid-template-columns:minmax(0,1fr) minmax(292px,32%);gap:22px}
+#t-pets #petInfo{background:white;border:1px solid var(--line);border-radius:12px;padding:16px}
+#t-pets #petList button{flex-direction:column;gap:0}
+#t-pets #petList button[aria-pressed=true]{background:var(--hi)}
+#t-pets .acts{display:flex;gap:5px}
+#t-pets select,#t-pets button{font-size:13px;padding:7px 4px}
+#t-pets #petCount{font-size:13px;color:var(--muted);font-weight:400}
+#t-pets #petName{margin-bottom:12px}
+
+@media(max-width:900px){#primary{overflow:auto}#primary a{min-width:fit-content}}
+@media(max-width:760px){#t-pets #petInfo{position:static}}
+#story{grid-column:3/-1;--ink:#153f38}
+#story>div{max-width:1120px;margin:auto}
+#story h2{color:var(--ink)}
+#story p{line-height:1.8;color:#49625c;margin:5px 0}
+#story .storyHero{margin:18px 0 24px;background:#143d3d;color:white;border-radius:16px;overflow:hidden;display:flex;align-items:center;justify-content:space-between}
+#story .storyHero div{padding:24px 28px;max-width:620px}
+#story .storyHero canvas{width:35%;max-width:340px;align-self:stretch;object-fit:cover}
+#story .storyHero h2{font-size:24px;color:white;margin-bottom:8px}
+#story .storyHero p{color:#d5ebe3}
+#story .storyHero a{display:inline-block;margin-top:12px;color:#b1f1cc;font-weight:700}
+#story .storyGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0 22px}
+#story article{padding:18px;border-radius:12px;border:1px solid var(--line);background:white;min-width:0}
+#story article h3{margin:9px 0}
+#story article p{font-size:14px}
+#story .storyArt{height:82px;border-radius:9px;background:#edf5eb;display:grid;place-items:center;margin-bottom:14px}
+#story .storyArt canvas{max-height:70px;max-width:90%;object-fit:contain}
+#story small{color:var(--green);font-weight:600}
+#story .draft{background:#f7eacc;color:#875b22;padding:5px 10px;border-radius:6px}
+#story .storyBox{margin:16px 0;padding:20px;border:1px solid var(--line);border-radius:12px;background:white}
+#story .storyTabs{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}
+#story button[aria-pressed=true],#story .storyLink{background:var(--green);color:white;border-color:var(--green)}
+#story .storyLink{display:inline-block;padding:9px 16px;border-radius:8px}
+#story label{display:flex;align-items:baseline;gap:8px;padding:9px 0;cursor:pointer;border-top:1px solid #edf1ef}
+#story input{accent-color:var(--green);flex:none}
+#story progress{width:100%;accent-color:var(--green);height:12px;margin:10px 0}
+#story .done{border-color:#57ae92;background:#f5fff9}
+#story blockquote{background:#edf6f3;border-left:4px solid #449a80;padding:14px 18px;margin:15px 0;line-height:1.9}
+@media(max-width:1120px){#story .storyGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){#story .storyGrid{grid-template-columns:1fr}#story .storyHero canvas{display:none}#story .storyHero div{padding:18px}#story .storyHero h2{font-size:21px}}
 </style></head>
 <body><header><div class="brand"><canvas id="logo" width="38" height="40"></canvas>小岛 <span>Studio</span></div><div class="grow"></div><a href="/" target="_blank">进入游戏 ↗</a><button id="account">退出登录</button></header>
 <main><div id="primary" role="navigation" aria-label="工作区"></div><nav aria-label="二级分类"><h4 id="categoryTitle">素材分类</h4><div id="categories"></div><div class="grow"></div></nav>
@@ -34,15 +91,19 @@ nav a,#primary a{display:flex;align-items:center;white-space:nowrap;text-decorat
 <div id="detail"><div id="stage"><canvas id="scene" width="144" height="104"></canvas><canvas id="sprite"></canvas></div>
 <div class="row" id="controls"><select id="bg" aria-label="背景"><option value="island">海岛</option><option value="check">透明格</option><option value="dark">深色</option></select><select id="zoom" aria-label="缩放"><option value="0">适应</option><option>1×</option><option>2×</option><option>4×</option><option>6×</option><option>8×</option></select><button id="play">▷ 行走</button></div>
 <div id="views"></div><div class="bar"><h2 id="name"></h2></div><p id="meta"></p>
-</div></aside><section id="preview" hidden><div class="bar"><h1 id="previewTitle"></h1><button id="restart">重新预览</button></div><p id="previewHint" class="muted"></p><div id="frame"></div></section></main>
+</div></aside><section id="t-pets" hidden><div id="petLayout">
+      <div><h2>宠物图鉴 <span class="tag" id="petCount"></span></h2>
+        <div id="petList"></div>
+      </div>
+      <div id="petInfo" class="card">
+        <h2 id="petName"></h2>
+        <div id="petStage"><canvas width="32" height="32" id="petSprite"></canvas></div>
+        <div class="acts"><select id="petBreed" aria-label="品种"></select><select id="petDir" aria-label="方向"><option>正面</option><option>左侧</option><option>右侧</option><option>背面</option></select><button id="petWalk">行走</button></div>
+        <div class="acts" id="petWear"></div>
+        <p id="petEffect"></p><p id="petDiet" class="muted"></p>
+        <div class="acts"><select id="petPersona" aria-label="性格"></select><select id="petContext" aria-label="情境"></select><button id="petTalk">换一句</button></div>
+        <div id="petLine"></div>
+      </div>
+    </div></section><section id="story" hidden></section><section id="preview" hidden><div class="bar"><h1 id="previewTitle"></h1><button id="restart">重新预览</button></div><p id="previewHint" class="muted"></p><div id="frame"></div></section></main>
 
 <div id="toast" hidden></div><script type="module" src="/studio/studio.js"></script></body></html>
-
-
-
-
-
-
-
-
-

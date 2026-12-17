@@ -8,6 +8,12 @@ import * as A from './art.js';
 import { openPetPanel } from './panel.js';
 import { personaOf, pickVoiceLine, VOICE_CONTEXTS } from './voice.js';
 
+function advanceStride(r,breed,moved,dt){
+  // Keep animation tied to distance, but don't spin paws during catch-up.
+  const delta=A.hasStride(breed)?Math.min(moved/18,dt*3.75):moved/7;
+  r.anim=(r.anim+delta)%1;
+}
+
 export function installPets(game, saved) {
   const pets = new PetSystem(game, saved);
   game.pets = pets;
@@ -235,10 +241,10 @@ export class PetSystem {
         else if (this.canAt(r.x + vx, r.y)) { r.x += vx; moved = Math.abs(vx); }
         else if (this.canAt(r.x, r.y + vy)) { r.y += vy; moved = Math.abs(vy); }
         r.stuck = moved > step * .12 ? 0 : r.stuck + dt;
-        r.mv = moved / dt; r.anim += moved / 7;
+        r.mv = moved / dt; advanceStride(r,pet.breed,moved,dt);
         r.d = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
       } else { r.mv = 0; r.stuck = 0; }
-      if (p.mv < 1 && dist <= 30) r.d = Math.abs(p.x - r.x) > Math.abs(p.y - r.y) ? (p.x < r.x ? 1 : 2) : (p.y < r.y ? 3 : 0);
+      if (r.mv <= 1 && p.mv < 1 && dist <= 30) r.d = Math.abs(p.x - r.x) > Math.abs(p.y - r.y) ? (p.x < r.x ? 1 : 2) : (p.y < r.y ? 3 : 0);
     }
     // 家里的宠物偶尔转头，看起来别像摆设
     if (!this._turnT || this.g.T0 - this._turnT > 5) {
@@ -589,7 +595,7 @@ export class PetSystem {
       const k = 1 - Math.exp(-dt * 12), x0 = r.x, y0 = r.y;
       r.x += (r.tx - r.x) * k; r.y += (r.ty - r.y) * k;
       const moved = Math.hypot(r.x - x0, r.y - y0);
-      if (r.mv && moved > .15) r.anim += moved / 7; else r.mv = 0;
+      if (r.mv && moved > dt*2) advanceStride(r,r.pub.breed,moved,dt); else r.mv = 0;
     }
   }
 
@@ -616,14 +622,14 @@ export class PetSystem {
     };
     for (const pet of this.state.list) {
       const r = this.rt.get(pet.id); if (!r) continue;
-      const moving = r.mv > 1, frame = moving ? (Math.floor(r.anim * 2) & 1) : 0;
-      add(r.x, r.y, pet.breed, r.d, frame, pet.outfit, { bob: pet.id === this.state.active && !moving, phase: this.state.list.indexOf(pet) * 1.7 });
+      const moving = r.mv > 1, frame = moving ? A.motionFrame(pet.breed,r.anim) : 0;
+      add(r.x, r.y, pet.breed, r.d, frame, pet.outfit, { bob: !A.hasStride(pet.breed) && pet.id === this.state.active && !moving, phase: this.state.list.indexOf(pet) * 1.7 });
     }
     for (const e of this.wild) add(e.x, e.y, e.breed, e.d, 0, null, { bob: true });
     if (this.stray) add(this.stray.x, this.stray.y, this.stray.breed, this.stray.d, 0, null, { bob: true, phase: 3 });
     for (const r of this.remote.values()) if (r.has && r.pub) {
-      const frame = r.mv ? (Math.floor(r.anim * 2) & 1) : 0;
-      add(r.x, r.y, r.pub.breed, r.d, frame, r.pub.outfit, { bob: true, phase: 2 });
+      const frame = r.mv ? A.motionFrame(r.pub.breed,r.anim) : 0;
+      add(r.x, r.y, r.pub.breed, r.d, frame, r.pub.outfit, { bob: !A.hasStride(r.pub.breed), phase: 2 });
     }
   }
 

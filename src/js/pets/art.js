@@ -1,389 +1,357 @@
-// 宠物像素画：全部在 32×32 的小画布上程序化绘制，再交给渲染器/界面使用。
-// 不修改公共 art.js / render.js；装扮按头顶、颈部、背部的锚点叠加。
+// 32 × 32 pet sprites. Feet rest at row 28. Right profiles are mirrored for left.
 import { P } from '../art.js';
 import { BREEDS, OUTFITS, outfitAllowed } from './catalog.js';
 
-const SIZE = 32, OUT = '#2a1c18';
-const cache = new Map();
-const urlCache = new Map();
+const SIZE=32, OUT='#291d30', cream='#fff2d5', white='#fffaf0', rose='#f68883';
+const cache=new Map(), urlCache=new Map();
 
-const tri = (p, cx, top, h, w, c) => { for (let i = 0; i < h; i++) { const s = Math.round(w * i / Math.max(1, h - 1)); p.rect(Math.round(cx - s), top + i, s * 2 + 1, 1, c); } };
-const dot = (p, x, y, c) => p.set(x, y, c);
-const eye = (p, x, y, dark = '#241a16', white = '#fff5dc') => { p.rect(x, y, 2, 2, dark); p.set(x, y, white); };
-
-// ---------------------------------------------------------------- 狗
-function dog(p, b, d, f) {
-  const c = b.colors, pt = b.pattern, main = c.main, dark = c.dark, light = c.light, belly = c.belly;
-  const floppy = pt === 'labrador', step = f ? 1 : 0, pink = '#edb39a';
-  const ear = (cx, top, h, w) => { tri(p, cx, top, h, w, main); tri(p, cx, top + 2, Math.max(2, h - 2), Math.max(1, Math.round(w - 1.3)), pink); };
-  const paw = (x, y, col = belly) => p.ell(x, y, 1.8, 1.25, col);
-
-  if (d === 2) {                      // 朝右的侧面
-    // 尾巴（在身体后面）
-    if (pt === 'corgi') { p.ell(5.8, 17.6, 2.7, 2.3, main); p.ell(5.0, 18.0, 1.5, 1.4, belly); p.set(4, 16, main); }
-    else if (pt === 'shiba') { p.ell(6.2, 14.1, 3.1, 3.4, main); p.ell(6.2, 13.9, 1.25, 1.55, 0); p.ell(5.9, 12.5, 1.0, 1.0, light); p.set(4, 15, dark); }
-    else { p.ell(5.6, 20.0, 3.0, 1.45, main); p.ell(3.7, 18.2, 1.4, 1.4, main); }
-    // 耳朵
-    if (floppy) p.ell(20.8, 14.7, 2.1, 3.8, dark);
-    else { tri(p, 19.6, 8.6, 4.5, 1.8, dark); ear(21.8, 6.2, 6.0, 2.8); }
-    // 远侧腿
-    p.rect(12 + step, 23, 2, 5, dark); p.rect(20 - step, 23, 2, 5, dark);
-    // 身体与肚皮
-    p.ell(14.9, 20.0, 8.0, 5.2, main); p.ell(16.3, 22.7, 5.4, 1.9, belly);
-    if (pt === 'corgi') { p.ell(18.0, 20.1, 3.1, 2.6, main); }
-    // 胸毛
-    p.ell(21.5, 19.4, 3.1, 3.1, belly);
-    // 近侧腿与爪子
-    p.rect(10 - step, 23, 2, 5, main); p.rect(18 + step, 23, 2, 5, main);
-    paw(11 - step, 27.7); paw(19 + step, 27.7);
-    // 头
-    p.ell(23.1, 14.5, 5.5, 5.05, main);
-    if (floppy) { p.ell(20.3, 15.0, 2.0, 3.9, dark); p.ell(20.0, 16.7, 1.4, 1.7, main); }
-    // 斑纹
-    if (pt === 'corgi') { p.ell(23.1, 10.4, 1.4, 2.5, belly); p.rect(20, 16, 2, 2, belly); }
-    if (pt === 'shiba') { p.ell(21.0, 16.7, 2.3, 1.9, light); p.ell(24.3, 15.6, 1.4, 1.4, light); p.set(22, 9, light); }
-    // 吻部
-    p.ell(26.8, 16.6, 3.1, 2.35, belly);
-    if (floppy) p.ell(25.2, 17.3, 2.2, 1.7, light);
-    eye(p, 24, 12, c.eye);
-    p.rect(28, 16, 1, 2, c.nose); p.set(27, 18, dark); p.set(26, 18, dark);
-    p.set(22, 10, light); p.set(23, 10, light);
-    return { head: [22, 7], neck: [20, 18], back: [13, 18] };
+// Shadow, coat, sunlit edge. Cooler shadows keep small shapes readable at 1×.
+const coats={
+  corgi:['#a54e32','#ee933d','#ffc363'],
+  shiba:['#873b32','#d76833','#ffac54'],
+  labrador:['#ad6942','#efbc71','#ffe1a1'],
+  orange:['#b24a27','#fa9834','#ffcc65'],
+  tabby:['#494153','#898998','#b7b6bb'],
+  ragdoll:['#a58ba0','#ecd9cd','#fff8e9'],
+  african:['#50303a','#915642','#d99560'],
+  apricot:['#a05239','#e68e4f','#ffcc85'],
+  budgie:['#177471','#4fc569','#b2eb68'],
+  cockatiel:['#57526b','#9295a3','#c7c6cd'],
+  java:['#41374e','#827685','#c3b4b3'],
+  corn:['#952e34','#eb6231','#ffae48'],
+  ball:['#4b2c38','#946034','#ffd16d'],
+  king:['#29233e','#45405a','#fff0be']
+};
+function oval(p,x,y,w,h,color){p.ell(x+.5,y+.5,w,h,color)}
+function layer(p,fn){
+  const q=new P(SIZE,SIZE);
+  fn(q);
+  p.blit(q.outline(OUT),0,0);
+}
+function bead(p,x,y,iris='#985142',large=true){
+  const h=large?4:3;
+  p.rect(x-1,y-1,3,h,OUT);
+  p.rect(x-1,y+h-2,2,1,iris);
+  p.set(x,y-1,white);
+}
+function stroke(p,points,r,color){
+  for(let i=1;i<points.length;i++){
+    const [x,y]=points[i-1],[u,v]=points[i],steps=Math.max(1,Math.abs(u-x),Math.abs(v-y));
+    for(let j=0;j<=steps;j++)oval(p,Math.round(x+(u-x)*j/steps),Math.round(y+(v-y)*j/steps),r,r,color);
   }
-
-  if (d === 3) {                      // 背面
-    // 尾巴
-    if (pt === 'corgi') { p.ell(16, 21.8, 2.9, 2.5, main); p.ell(16, 22.0, 1.5, 1.4, belly); p.set(14, 20, main); }
-    else if (pt === 'shiba') { p.ell(16, 21.5, 2.6, 2.0, light); p.ell(16, 21.4, 1.1, 0.9, main); }
-    else { p.rect(15, 22, 2, 6, main); p.ell(16, 27.8, 1.7, 1.2, belly); }
-    // 耳朵
-    if (floppy) { p.ell(10.3, 14.4, 2.3, 4.0, dark); p.ell(21.7, 14.4, 2.3, 4.0, dark); }
-    else { tri(p, 11.2, 5.5, 5.5, 2.6, main); tri(p, 20.8, 5.5, 5.5, 2.6, main); }
-    // 后腿
-    p.ell(11.4, 25.4, 2.4, 2.8, main); p.ell(20.6, 25.4, 2.4, 2.8, main);
-    // 身体
-    p.ell(16, 20.6, 6.2, 5.3, main); p.ell(16, 23.0, 4.0, 2.0, belly);
-    p.rect(12, 24, 2, 4, main); p.rect(18, 24, 2, 4, main);
-    paw(13, 27.6); paw(19, 27.6);
-    // 头
-    p.ell(16, 13.3, 5.8, 5.1, main);
-    if (pt === 'corgi') p.rect(15, 9, 2, 5, belly);
-    if (pt === 'shiba') { p.ell(12, 15.6, 2.0, 1.7, light); p.ell(20, 15.6, 2.0, 1.7, light); }
-    if (pt === 'labrador') { p.ell(10.4, 14.4, 2.2, 4.0, dark); p.ell(21.6, 14.4, 2.2, 4.0, dark); }
-    p.set(13, 9, light); p.set(14, 8, light);
-    return { head: [16, 6], neck: [16, 18], back: [16, 20] };
+}
+function tail(p,k,side,f){
+  const [dark,mid,lit]=coats[k];
+  const q=new P(32,32);
+  const x=side?9:17,y=side?20:24,s=side?-1:1;
+  const path=pts=>pts.map(([u,v])=>[x+u*s,y+v]);
+  if(k==='corgi'){
+    oval(q,x+2*s,y-1-f,3,2.5,mid);oval(q,x+3*s,y-2-f,1.6,1.4,cream);
+  }else if(k==='shiba'){
+    const pts=path([[0,0],[5,-1],[6,-5-f],[4,-8-f],[0,-8-f],[-1,-5-f],[1,-4-f]]);
+    stroke(q,pts,1.65,mid);stroke(q,pts.slice(2,5),1.1,lit);
+    stroke(q,pts.slice(5),1.5,cream);
+  }else if(k==='labrador'){
+    stroke(q,path([[0,0],[4,0],[6,-2-f*2]]),1.6,mid);
+    q.set(x+6*s,y-3-f*2,lit);
+  }else{
+    const fluffy=k==='ragdoll',end=side?5:10;
+    const pts=path([[0,0],[end-2,-1],[end,-5],[end,-9-f],[end-2,-11-f],[end-3,-11-f]]);
+    stroke(q,pts,fluffy?2.3:1.6,fluffy?'#786078':mid);
+    stroke(q,pts.slice(3),1.6,dark);
+    for(const j of [3,7])q.rect(x+end*s-1,y-j-f,3,2,fluffy?'#9d8290':dark);
   }
-
-  // 正面（坐姿）
-  // 尾巴
-  if (pt === 'corgi') { p.ell(25.8, 23.1, 2.4, 2.2, main); p.ell(27, 24, 1.4, 1.3, belly); }
-  else if (pt === 'shiba') { p.ell(25.4, 20.2, 2.9, 3.2, main); p.ell(25.6, 20.2, 1.2, 1.5, 0); p.ell(25.5, 18.2, 1.1, 1.1, light); }
-  else { p.ell(25.7, 22.5, 1.8, 3.2, main); p.ell(26.3, 24.4, 1.3, 1.4, light); }
-  // 耳朵（先画，耳根被头盖住）
-  if (floppy) { p.ell(10.3, 14.2, 2.3, 4.0, dark); p.ell(21.7, 14.2, 2.3, 4.0, dark); }
-  else { ear(11.2, 5.4, 5.6, 2.7); ear(20.8, 5.4, 5.6, 2.7); }
-  // 坐着的后腿
-  p.ell(11.3, 23.6, 3.1, 3.6, main); p.ell(20.7, 23.6, 3.1, 3.6, main);
-  // 身体、胸腹
-  p.ell(16, 21.0, 5.9, 4.8, main); p.ell(16, 22.2, 3.5, 3.4, belly);
-  // 前腿与爪子
-  p.rect(12, 23, 3, 4, main); p.rect(17, 23, 3, 4, main);
-  paw(13.5, 27.6 - step * .5); paw(18.5, 27.15 + step * .5);
-  // 头
-  p.ell(16, 12.6, 6.0, 5.3, main);
-  if (pt === 'corgi') p.rect(15, 8, 2, 5, belly);
-  if (pt === 'shiba') { p.ell(11.4, 15.4, 2.0, 1.8, light); p.ell(20.6, 15.4, 2.0, 1.8, light); p.set(12, 10, light); p.set(19, 10, light); }
-  // 吻部
-  p.ell(16, 15.4, 3.5, 2.4, belly);
-  eye(p, 12, 11, c.eye); eye(p, 18, 11, c.eye);
-  p.rect(15, 14, 2, 1, c.nose); p.set(15, 15, dark); p.set(16, 15, dark);
-  p.set(15, 16, dark); p.set(16, 16, dark); p.set(14, 17, dark); p.set(17, 17, dark);
-  p.set(13, 9, light); p.set(14, 8, light);
-  return { head: [16, 7], neck: [16, 18], back: [16, 20] };
+  p.blit(q.outline(OUT),0,0);
+}
+// 0 is a balanced idle pose. 1..8 span one full stride, with opposite paws
+// half a cycle apart. A paw travels back on the ground and lifts on return.
+export function hasStride(id){
+  const species=BREEDS[id]?.species;
+  return species==='dog'||species==='cat';
+}
+export function motionFrame(id,cycles){
+  return hasStride(id)?1+(Math.floor(cycles*8)&7):Math.floor(cycles*2)&1;
+}
+const travel=[3,2,0,-2,-3,-2,0,2],lift=[0,0,0,0,0,1,2,1];
+function petBody(p,b,d,pose){
+  const k=b.pattern,cat=b.species==='cat',side=d===2,back=d===3;
+  const [dark,mid,lit]=coats[k],short=k==='corgi',fluff=k==='ragdoll';
+  const phase=pose-1, rise=pose&&[1,2].includes(phase%4)?1:0;
+  const x=side?14:16,y=(short?23:22)-rise;
+  const wag=pose?[0,1,1,1,0,-1,-1,-1][phase]:0;
+  if(!back)tail(p,k,side,wag);
+  function leg(s,far){
+    const hind=side?s<0:back!==far;
+    const opposite=side?far:s<0;
+    const offset=(hind?(cat?2:3):0)+(opposite?4:0);
+    const t=(phase+offset)&7;
+    const stride=pose?travel[t]:0, height=pose?lift[t]:0;
+    const root=x+s*(side?5:far?2:4);
+    const depth=side?0:Math.round(stride/3)*(back?-1:1);
+    const u=root+(side?stride:0),v=27-height-(far?1:0)+depth;
+    const joint=root+(side?Math.round(stride*.4):0)+(side&&height?(hind?-1:1):0);
+    const coat=far?dark:mid;
+    for(let j=-1;j<=1;j++){
+      p.line(root+j,y,joint+j,v-2,coat);
+      p.line(joint+j,v-2,u+j,v,coat);
+    }
+    oval(p,u,v,cat?1.85:2.1,1.45,far?'#ba8167':cream);
+    p.rect(u-1,v+1,3,1,far?dark:'#dca27a');
+  }
+  for(const s of [-1,1])leg(s,true);
+  oval(p,x,y,side?8.9:6.6,short?4.1:5.3,dark);
+  oval(p,x,y-1,side?8.7:6.4,short?3.6:4.9,mid);
+  if(side){
+    p.rect(9,y-3,7,1,lit);
+    oval(p,18,y+1,4.4,2.3,cream);
+    if(cat&&!fluff)for(const u of [9,12,15])p.rect(u,y-4,2,u===12?4:3,dark);
+  }else if(!back){
+    oval(p,x,y,fluff?5.5:4.1,4.1,cream);
+    p.rect(14,24,4,1,white);
+  }else{
+    if(short)for(const u of [13,19])oval(p,u,24,3,2.2,cream);
+    if(cat&&!fluff)for(const u of [12,15,18])p.rect(u,20,2,3,dark);
+    tail(p,k,false,wag);
+  }
+  for(const s of [-1,1])leg(s,false);
+  return {head:[side?20:16,8],neck:[side?19:16,21-rise],back:[side?11:back?16:21,23-rise]};
+}
+function ears(p,k,x,y,side,back){
+  const [dark,mid,lit]=coats[k],wide=k==='corgi',point=k==='ragdoll';
+  for(const s of [-1,1]){
+    const u=x+s*(side?4:k==='shiba'?5:6),v=y-(wide?11:k==='shiba'?10:9);
+    if(k==='labrador')continue;
+    const ear=wide?['.MMM..','MLLLM.','MLPPMM','MLPPPM','MMPPPM','MMPPPM','MMMMMM','MMMMMM']:
+      k==='shiba'?['.MM...','MLMM..','MLPPM.','MLPPMM','MMPPMM','MMMMMM']:
+      ['M.....','MMM...','MLMM..','MLPPM.','MMPPPM','MMMMMM'];
+    const rows=s<0?ear:ear.map(row=>[...row].reverse().join(''));
+    p.map(rows,u-3,v,{M:point?'#654a59':mid,L:point?'#987687':lit,P:back?dark:'#f58c84'});
+  }
+}
+function mammal(p,b,d,f){
+  const k=b.pattern,cat=b.species==='cat',side=d===2,back=d===3;
+  const [dark,mid,lit]=coats[k],lab=k==='labrador',rag=k==='ragdoll',shiba=k==='shiba';
+  const nod=f&&!cat&&[2,3].includes((f-1)%4)?1:0;
+  const x=side?20:16,y=(k==='corgi'?14:13)-nod;
+  const anchors=petBody(p,b,d,f);
+  layer(p,q=>{
+    ears(q,k,x,y,side,back);
+    oval(q,x,y,side?7.5:9.1,7.35,dark);
+    oval(q,x,y-1,side?7.35:9,6.6,mid);
+    oval(q,x-2,y-5,4.5,1.9,lit);
+    if(cat&&!rag){
+      for(const i of [-1,0,1])q.rect(x+i*3-1,y-(i?6:7),2,i?3:5,dark);
+      for(const s of [-1,1]){
+        q.rect(x+s*(side?6:8)-1,y,3,1,dark);
+        q.rect(x+s*(side?5:7)-1,y+2,3,1,dark);
+      }
+    }
+    if(lab){
+      for(const s of [-1,1]){
+        if(side&&s===1)continue;
+        const u=x+s*(side?5:8);
+        oval(q,u,y,3.4,5.8,dark);oval(q,u-1,y-1,2.3,4.5,'#c88a4b');
+        q.rect(u-2,y-4,2,3,mid);
+      }
+    }
+    if(back)return;
+    if(rag){
+      for(const s of [-1,1])oval(q,x+s*4,y,4.15,4.8,'#806377');
+      oval(q,x,y+2,2.2,4.1,white);
+    }
+    if(k==='corgi'){
+      if(!side){q.rect(x-1,y-7,3,10,cream);q.rect(x-2,y-3,5,6,cream)}
+      else q.rect(x+4,y-5,2,5,cream);
+    }
+    const iris=rag?'#45bafa':k==='tabby'?'#72dba7':cat?'#b87a30':'#815041';
+    if(side){
+      oval(q,x+5,y+3,cat?3.2:4.2,2.65,cream);
+      if(!cat)q.rect(x+1,y+3,6,2,cream);
+      bead(q,x+3,y,iris);
+      q.rect(x+7,y+1,2,2,cat?rose:OUT);
+      q.rect(x+5,y+4,2,1,dark);
+      q.rect(x,y+2,2,1,rose);
+      if(shiba)q.rect(x+2,y-3,3,1,cream);
+      return;
+    }
+    if(!cat||rag){
+      for(const i of [-1,1])oval(q,x+i*4,y+3,3.75,2.75,cream);
+      oval(q,x,y+4,4.6,2.8,cream);
+    }
+    for(const i of [-1,1]){
+      if(shiba||lab)q.rect(x+i*4-1,y-4,3,2,cream);
+      if(cat)oval(q,x+i*2,y+3,2.6,2.1,cream);
+      bead(q,x+i*4,y,iris);
+      q.rect(x+i*6-1,y+3,3,1,rose);
+      if(cat){q.rect(x+i*8-1,y+3,3,1,dark);q.set(x+i*8,y+5,dark)}
+    }
+    if(!cat){
+      oval(q,x,y+3,4.2,2.8,white);
+      q.rect(x-2,y+1,5,1,OUT);q.rect(x-1,y+2,3,2,OUT);
+      q.set(x-1,y+1,'#906060');
+      q.rect(x-2,y+4,5,1,OUT);
+      if(shiba){q.set(x-3,y+3,OUT);q.set(x+3,y+3,OUT)}
+      else q.rect(x-1,y+5,3,2,'#f16a74');
+      return;
+    }
+    q.rect(x-1,y+2,3,1,'#b14d56');q.set(x,y+3,OUT);
+    q.set(x-1,y+4,OUT);q.set(x+1,y+4,OUT);
+  });
+  anchors.head[1]=y-6;
+  return anchors;
 }
 
-// ---------------------------------------------------------------- 猫
-function cat(p, b, d, f) {
-  const c = b.colors, pt = b.pattern, main = c.main, dark = c.dark, light = c.light, belly = c.belly;
-  const rag = pt === 'ragdoll', pink = '#e8aaa8', earC = rag ? c.accent : main;
-  const step = f ? 1 : 0;
+function hedgehog(p,b,d,f){
+  const [dark,mid,lit]=coats[b.pattern],side=d===2,back=d===3;
+  const x=side?14:16,y=18+f;
+  for(const i of [-1,1])oval(p,x+i*5,27-(i===1?f:1-f),2.3,1.4,'#e99479');
+  // Three tiers of quills, each tuft has a lit tip and a dark base.
+  oval(p,x,y,10,9.1,dark);
+  for(let row=0;row<3;row++){
+    const count=13-row*3;
+    for(let j=0;j<count;j++){
+      const a=(j/(count-1)*1.36+.82)*Math.PI;
+      const u=x+Math.round(Math.cos(a)*(10-row*2.5)),v=y+Math.round(Math.sin(a)*(9-row*2.6));
+      const tipX=u+Math.round(Math.cos(a)*2),tipY=v+Math.round(Math.sin(a)*2);
+      oval(p,u,v,2.1,2.4,mid);
+      p.line(u,v,tipX,tipY,lit);p.set(tipX,tipY,cream);
+      p.rect(u-1,v+1,2,1,dark);
+    }
+  }
+  if(back){
+    for(let i=-2;i<=2;i++)p.line(x+i*3-1,y+5-Math.abs(i),x+i*3,y+6-Math.abs(i),lit);
+  }else{
+    const cx=side?20:16,cy=y+2;
+    for(const i of [-1,1]){
+      if(side&&i===1)continue;
+      oval(p,cx+6*i,cy-5,2.6,2.6,dark);
+      oval(p,cx+6*i,cy-5,1.55,1.55,rose);
+    }
+    oval(p,cx,cy+1,7.6,6.1,'#d39167');
+    for(const i of [-1,1])oval(p,cx+3*i,cy,4.5,5.5,cream);
+    oval(p,cx+(side?5:0),cy+2,4.6,3.1,white);
+    for(const i of [-1,1]){
+      if(side&&i<0)continue;
+      bead(p,side?cx+1:cx+i*4,cy-1,'#875035',false);
+      p.rect(side?cx-2:cx+i*5-1,cy+1,3,1,rose);
+    }
+    const nx=side?27:cx;
+    p.rect(nx-1,cy+1,3,2,OUT);p.set(nx-1,cy+1,'#ac7d68');
+    if(!side)for(const i of [-1,1])oval(p,cx+i*4,cy+5,1.55,1.35,'#efb38d');
+  }
+  return {head:[side?19:16,y-9],neck:[side?20:16,y+5],back:[12,17]};
+}
+function bird(p,b,d,f){
+  const k=b.pattern,[dark,mid,lit]=coats[k],side=d===2,back=d===3;
+  const cock=k==='cockatiel',bud=k==='budgie',java=k==='java';
+  const x=side?19:16,y=(cock?13:12)+f,cap=java?'#373047':cock?'#ffdc55':'#faee59';
+  for(const i of [-1,1]){
+    const u=(side?16:16)+i*3,v=28-(i===1?f:1-f);
+    p.rect(u-1,24,2,4,'#d97a51');p.rect(u-1,v,4,1,'#ffac69');
+  }
+  if(side){
+    for(let j=0;j<4;j++)p.line(3+j,25-f,15,19+j,j===0?lit:dark);
+    p.line(5,25-f,14,21,mid);
+  }
+  oval(p,16,20+f,7.5,7.45,dark);
+  oval(p,16,19+f,7.2,7.2,mid);
+  if(!back)oval(p,side?19:16,21+f,5.4,5.2,java?cream:lit);
+  const wing=u=>{
+    oval(p,u,20+f,side?4.9:2.6,4.8,dark);
+    oval(p,u,19+f,side?4.2:2.1,4,mid);
+    for(let h=0;h<3;h++)p.line(u-2,18+h*2+f,u,19+h*2+f,bud?navyBlue:lit);
+    if(cock)p.rect(u-1,19+f,3,3,white);
+  };
+  if(side)wing(13);else{wing(10);wing(22)}
+  if(back){
+    p.rect(14,22,5,7,dark);p.rect(15,23,2,5,mid);
+  }
+  layer(p,q=>{
+    oval(q,x,y,7.8,6.8,java?dark:'#cc8533');
+    oval(q,x,y-1,7.7,6.4,cap);
+    if(cock){
+      for(let i=0;i<3;i++)q.line(x-3+i*2,y-5,x-7+i*2,y-10+i,cap);
+      q.line(x-3,y-6,x-5,y-8,'#f5a638');
+    }
+    if(bud)for(let j=0;j<3;j++){
+      q.rect(x-5+j,y-4+j*2,2,1,'#727f32');
+      if(!side)q.rect(x+4-j,y-4+j*2,2,1,'#727f32');
+    }
+    if(back){
+      oval(q,x,y+2,7.1,4.3,java?cap:mid);
+      if(bud)for(let j=0;j<3;j++)q.rect(x-4,y-4+j*2,9,1,navyBlue);
+      return;
+    }
+    for(const i of [-1,1]){
+      if(side&&i<0)continue;
+      const u=side?x+1:x+i*4;
+      if(java)oval(q,side?u-2:u,y+2,3.25,3,white);
+      if(cock)oval(q,side?u-3:u+i,y+2,2.15,2.1,'#f46328');
+      if(bud)q.rect(side?u-3:u-1,y+3,3,2,'#3555a8');
+      bead(q,u,y-1,'#914b40',false);
+    }
+    const bill=side?x+7:x;
+    oval(q,bill,y+1,java?3:2.3,2,java?'#ee5365':'#ec8428');
+    q.rect(bill-1,y,3,1,java?'#ffaba4':'#ffc755');
+    q.set(bill,y+3,'#bc4931');
+    if(bud)q.rect(bill-1,y-1,3,1,'#77b4dd');
+  });
+  return {head:[x,Math.max(5,y-6)],neck:[x,y+7],back:[side?11:back?16:21,22]};
+}
+const navyBlue='#2b4660';
 
-  if (d === 2) {                      // 朝右的侧面
-    // 尾巴在身后向上卷
-    const tp = [[8.4, 21.2], [6.3, 21.5], [4.5, 19.9], [3.5, 17.5], [4.0, 14.9], [5.6, 12.6], [7.5, 11.8], [9.1, 12.8]];
-    tp.forEach(([x, y], i) => {
-      let col = rag ? c.accent : main;
-      if (!rag && (pt === 'orange' || pt === 'tabby') && i > 1 && i < 6 && i % 2 === 0) col = dark;
-      const r = i >= 6 ? 1.5 : 2.1; p.ell(x, y, r, r, col);
+// The pattern follows the arc of the body, including the raised neck.
+function snake(p,b,d,f){
+  const k=b.pattern,[dark,mid,lit]=coats[k],side=d===2,back=d===3,king=k==='king',ball=k==='ball';
+  const x=side?22:15+f,y=13+f;
+  function coil(points,r){
+    layer(p,q=>{
+      const spine=[];
+      for(let i=1;i<points.length;i++){
+        const [u,v]=points[i-1],[ex,ey]=points[i];
+        const steps=Math.max(Math.abs(ex-u),Math.abs(ey-v));
+        for(let j=0;j<steps;j++)spine.push([u+(ex-u)*j/steps,v+(ey-v)*j/steps]);
+      }
+      // Sample the nearest spine point to keep bands visible at tight bends.
+      for(let v=0;v<SIZE;v++)for(let u=0;u<SIZE;u++){
+        let dist=r*r,index=-1;
+        for(let i=0;i<spine.length;i++){
+          const [sx,sy]=spine[i],dd=(sx-u)**2+(sy-v)**2;
+          if(dd<=dist){dist=dd;index=i}
+        }
+        if(index<0)continue;
+        const band=index%8,dy=v-spine[index][1];
+        let color=mid;
+        if(king)color=band<3?lit:mid;
+        else if(ball)color=band>=5?dark:band===2&&dist<2?dark:lit;
+        else color=band<2?lit:band<6&&dist<3?dark:mid;
+        if(dy>1.3)color=color===lit?mid:dark;
+        q.set(u,v,color);
+      }
     });
-    // 耳朵
-    tri(p, 20.2, 8.2, 5.0, 2.4, earC); tri(p, 24.8, 8.0, 4.6, 2.3, earC);
-    tri(p, 20.4, 10.3, 2.4, 1.2, pink); tri(p, 24.9, 10.1, 2.2, 1.1, pink);
-    // 远侧腿
-    p.rect(12 + step, 23, 2, 5, dark); p.rect(20 - step, 23, 2, 5, dark);
-    // 身体与肚皮
-    p.ell(14.8, 20.1, 7.6, 4.9, main); p.ell(16.2, 22.7, 5.0, 1.8, belly);
-    if (!rag && (pt === 'orange' || pt === 'tabby')) { p.ell(10.6, 19.6, 1.0, 1.7, dark); p.ell(14.0, 18.8, 1.0, 1.7, dark); p.ell(17.6, 19.0, 1.0, 1.6, dark); }
-    // 近侧腿
-    p.rect(10 - step, 23, 2, 5, main); p.rect(18 + step, 23, 2, 5, main);
-    p.ell(11 - step, 27.6, 1.9, 1.2, belly); p.ell(19 + step, 27.6, 1.9, 1.2, belly);
-    // 头
-    p.ell(22.6, 14.5, 5.1, 4.7, main);
-    if (rag) p.ell(23.0, 13.9, 3.6, 2.5, c.accent);
-    // 吻部
-    p.ell(25.8, 16.5, 2.3, 1.9, light);
-    // 眼睛
-    eye(p, 23, 12, c.eye);
-    // 鼻子和嘴
-    p.set(28, 16, c.nose); p.set(27, 17, dark); p.set(27, 18, dark); p.set(26, 18, dark);
-    p.line(27, 17, 30, 16, dark); p.line(27, 18, 30, 19, dark);
-    if (pt === 'tabby') { p.rect(20, 9, 1, 3, dark); p.set(21, 10, dark); p.set(22, 9, dark); }
-    if (pt === 'orange') { p.rect(21, 9, 1, 2, dark); }
-    p.set(20, 11, light); p.set(19, 12, light);
-    return { head: [22, 8], neck: [19, 17], back: [12, 18] };
   }
-
-  if (d === 3) {                      // 背面
-    // 尾巴从右侧卷起
-    const tp = [[22, 24], [25, 23.8], [26.8, 21.7], [27, 19], [25.7, 16.5], [24.4, 15.2]];
-    tp.forEach(([x, y], i) => { const col = rag ? c.accent : main; p.ell(x, y, i === 5 ? 1.5 : 1.8, i === 5 ? 1.5 : 1.8, col); if (!rag && pt === 'tabby' && i % 2 === 1) p.ell(x, y, 1.0, 1.0, dark); });
-    // 耳朵
-    tri(p, 11.2, 6.5, 5.2, 2.7, earC); tri(p, 20.8, 6.5, 5.2, 2.7, earC);
-    tri(p, 11.4, 9.0, 2.2, 1.1, pink); tri(p, 20.6, 9.0, 2.2, 1.1, pink);
-    // 身体与后腿
-    p.ell(16, 20.8, 6.4, 5.1, main); p.ell(16, 22.9, 4.2, 2.2, belly);
-    p.ell(11.4, 25.6, 2.2, 2.6, main); p.ell(20.6, 25.6, 2.2, 2.6, main);
-    p.ell(13, 27.7, 1.8, 1.2, belly); p.ell(19, 27.7, 1.8, 1.2, belly);
-    if (!rag && (pt === 'orange' || pt === 'tabby')) { p.ell(13, 19.0, 1.0, 1.8, dark); p.ell(16, 18.0, 1.0, 2.0, dark); p.ell(19, 19.0, 1.0, 1.8, dark); }
-    // 头
-    p.ell(16, 13.2, 5.6, 4.9, main);
-    if (rag) p.ell(16, 12.5, 4.2, 3.1, c.accent);
-    if (pt === 'tabby') { p.rect(15, 8, 2, 4, dark); p.set(13, 10, dark); p.set(18, 10, dark); }
-    if (pt === 'orange') p.rect(15, 9, 2, 2, dark);
-    return { head: [16, 7], neck: [16, 18], back: [16, 20] };
-  }
-
-  // 正面
-  // 从右侧卷起的尾巴
-  const tp = [[22.2, 23.8], [24.8, 24.3], [26.5, 22.4], [27.0, 19.8], [25.9, 17.3], [24.6, 15.7]];
-  tp.forEach(([x, y], i) => { const col = rag ? c.accent : main; p.ell(x, y, i === 5 ? 1.5 : 1.9, i === 5 ? 1.5 : 1.9, col); if (!rag && pt === 'tabby' && i % 2 === 1) p.ell(x, y, 1.1, 1.1, dark); });
-  // 耳朵
-  tri(p, 11.1, 6.2, 5.3, 2.8, earC); tri(p, 20.9, 6.2, 5.3, 2.8, earC);
-  tri(p, 11.3, 8.8, 2.4, 1.2, pink); tri(p, 20.7, 8.8, 2.4, 1.2, pink);
-  // 身体
-  p.ell(16, 21.5, 5.7, 5.0, main); p.ell(16, 22.8, 3.4, 3.5, belly);
-  // 前腿与爪子
-  p.rect(12, 24, 2, 4, main); p.rect(18, 24, 2, 4, main);
-  p.ell(13, 27.8 - step * .5, 1.9, 1.25, belly); p.ell(19, 27.8 - step * .5, 1.9, 1.25, belly);
-  // 头
-  p.ell(16, 13.2, 5.7, 4.9, main);
-  if (rag) p.ell(16, 13.3, 3.8, 2.4, c.accent);
-  // 额头花纹
-  if (pt === 'tabby') { p.rect(15, 8, 2, 4, dark); p.set(13, 10, dark); p.set(18, 10, dark); }
-  if (pt === 'orange') { p.rect(15, 9, 2, 2, dark); p.set(13, 9, dark); p.set(18, 9, dark); }
-  // 吻部
-  p.ell(16, 15.5, 2.5, 1.8, light);
-  eye(p, 12, 11, c.eye); eye(p, 18, 11, c.eye);
-  if (rag) { p.set(12, 13, '#6ca8d8'); p.set(19, 13, '#6ca8d8'); }
-  p.rect(15, 15, 2, 1, c.nose); p.set(15, 16, dark); p.set(16, 16, dark); p.set(14, 17, dark); p.set(17, 17, dark);
-  p.line(11, 16, 8, 15, dark); p.line(11, 17, 8, 18, dark); p.line(20, 16, 23, 15, dark); p.line(20, 17, 23, 18, dark);
-  p.set(13, 9, light); p.set(14, 8, light);
-  return { head: [16, 7], neck: [16, 18], back: [16, 20] };
-}
-
-// ---------------------------------------------------------------- 刺猬
-function hedgehog(p, b, d, f) {
-  const c = b.colors, main = c.main, dark = c.dark, light = c.light, belly = c.belly, spike = c.accent;
-  const spikes = (cx, cy, rx, ry, n) => { for (let i = 0; i < n; i++) { const a = Math.PI * (1 + i / (n - 1)); const x = cx + Math.cos(a) * rx, y = cy + Math.sin(a) * ry; const c2 = i % 3 === 0 ? light : i % 3 === 1 ? main : dark; p.ell(x, y, 1.3, 1.3, c2); p.set(Math.round(x - 1), Math.round(y - 3), c2); p.set(Math.round(x), Math.round(y - 4), c2); } };
-  if (d === 2) {
-    const step = f ? 1 : 0;
-    p.rect(11 + step, 26, 2, 3, dark); p.rect(18, 26, 2, 3, dark); p.rect(23, 26, 2, 3, dark);
-    p.ell(15, 22, 9, 5.7, main);
-    spikes(14, 22, 8.7, 4.9, 11);
-    p.ell(24.5, 22.5, 4.3, 3.4, light); p.ell(26.5, 23.5, 1.8, 1.6, belly); p.set(29, 23, c.nose);
-    p.rect(25, 21, 2, 2, c.eye); p.set(25, 21, '#fff5dc');
-    p.ell(23, 21.5, 1.1, 1.1, spike);                  // 小耳朵
-    return { head: [24, 18], neck: [22, 22], back: [12, 19] };
-  }
-  if (d === 3) {
-    p.ell(16, 23, 8.5, 5.1, main); spikes(16, 22, 8.4, 4.6, 13);
-    p.ell(16, 25, 2, 1.2, dark);
-    return { head: [16, 17], neck: [16, 22], back: [16, 20] };
-  }
-  p.rect(11 + (f ? 1 : 0), 26, 2, 3, dark); p.rect(19, 26, 2, 3, dark); p.rect(14, 26, 2, 3, main);
-  p.ell(16, 22, 7.5, 5.5, main); spikes(16, 20.5, 7.2, 4.6, 13);
-  p.ell(16, 23.5, 4, 3.2, light); p.ell(16, 25.2, 1.3, 1.1, belly); p.set(16, 25, c.nose);
-  eye(p, 13, 21, c.eye); eye(p, 18, 21, c.eye); p.ell(10, 20, 1.2, 1.2, spike); p.ell(22, 20, 1.2, 1.2, spike);
-  return { head: [16, 14], neck: [16, 21], back: [16, 20] };
-}
-
-// ---------------------------------------------------------------- 鸟
-function bird(p, b, d, f) {
-  const c = b.colors, pt = b.pattern, main = c.main, dark = c.dark, light = c.light, belly = c.belly, accent = c.accent;
-  const bud = pt === 'budgie', cock = pt === 'cockatiel', java = pt === 'java';
-  const headC = bud ? accent : cock ? light : main;
-  const beak = java ? accent : cock ? '#d5a348' : c.nose;
-  const legC = '#c29243', legD = '#8a642c', step = f ? 1 : 0;
-  const crest = () => {
-    if (!cock) return;
-    p.line(21, 9, 18, 4, accent); p.line(22, 8, 21, 3, accent); p.line(23, 9, 25, 4, accent);
-    p.set(20, 5, accent); p.set(22, 4, accent); p.set(24, 5, accent);
-  };
-
-  if (d === 2) {                      // 朝右
-    // 尾羽：从身体后下方斜着伸出
-    const tail = [[12.2, 23.7, 1.9], [10.5, 24.6, 1.85], [8.7, 25.4, 1.7], [6.9, 26.2, 1.55], [5.1, 27.0, 1.35], [3.9, 27.6, 1.1]];
-    tail.forEach(([x, y, r], i) => p.ell(x, y + (f && i > 3 ? 0.6 : 0), r * 1.15, r * .8, i > 2 ? dark : main));
-    if (bud) { p.ell(7.6, 26.8, 3.1, .65, dark); p.ell(8.9, 25.1, 2.6, .65, light); }
-    else if (cock) p.ell(8.3, 25.0, 3.0, .85, main);
-    // 细腿：远侧一条颜色暗一点
-    p.rect(16, 25, 1, 4, legD); p.rect(19, 25, 1, 4, legC);
-    p.rect(16, 28, 2, 1, legC); p.rect(19, 28, 3, 1, legC);
-    p.set(13, 28, legD);
-    // 身体
-    p.ell(14.7, 20.1, 5.3, 5.6, main); p.ell(16.2, 22.2, 3.3, 3.2, belly);
-    if (bud) { p.rect(12, 18, 1, 1, light); p.set(13, 16, light); }
-    // 翅膀
-    p.ell(13.7, 20.5, 3.0, 4.1, dark);
-    p.ell(13.3, 18.7, 1.75, 1.35, bud ? main : cock ? light : main);
-    if (bud) { p.rect(11, 20, 4, 1, main); p.rect(12, 22, 3, 1, main); }
-    else if (cock) p.ell(13.5, 21.7, 1.3, 1.4, main);
-    // 头
-    p.ell(21.5, 13.0, 4.35, 4.15, headC);
-    if (bud) { p.rect(20, 10, 2, 1, dark); p.rect(22, 12, 1, 1, dark); p.set(19, 15, '#69a4dd'); p.set(20, 15, '#69a4dd'); }
-    if (cock) { p.ell(21.5, 15.4, 1.45, 1.2, '#e58a3e'); crest(); }
-    if (java) { p.ell(22.1, 15.2, 1.5, 1.25, belly); p.rect(19, 9, 2, 1, dark); }
-    // 喙
-    p.ell(25.7, 13.6, 1.8, 1.25, beak);
-    p.set(27, 13, beak); p.set(27, 14, dark);
-    // 眼睛
-    eye(p, 22, 11, c.eye);
-    p.set(20, 10, light);
-    return { head: [21, 8], neck: [19, 17], back: [13, 18] };
-  }
-
-  if (d === 3) {                      // 背面
-    // 尾羽
-    p.rect(15, 23, 2, 6, dark); p.rect(18, 24, 2, 4, main); p.set(15, 29, dark);
-    // 腿
-    p.rect(14, 26, 1, 4, legC); p.rect(18, 26, 1, 4, legC); p.rect(13, 29, 2, 1, legC); p.rect(17, 29, 3, 1, legC);
-    // 身体与翅膀
-    p.ell(16, 20.7, 5.4, 5.5, main); p.ell(16, 22.1, 3.2, 3.0, belly);
-    p.ell(10.8, 20.5, 2.0, 3.4, dark); p.ell(21.2, 20.5, 2.0, 3.4, dark);
-    if (bud) { p.rect(10, 20, 3, 1, main); p.rect(20, 20, 2, 1, main); p.rect(15, 11, 2, 2, dark); }
-    if (cock) { p.ell(11.0, 19.7, 1.3, 1.7, light); p.ell(21.0, 19.7, 1.3, 1.7, light); }
-    // 头
-    p.ell(16, 12.3, 4.4, 4.1, headC);
-    if (cock) { crest(); p.ell(16, 11.2, 1.4, 1.2, light); }
-    if (bud) { p.rect(15, 9, 2, 2, dark); }
-    if (java) p.rect(15, 9, 2, 1, dark);
-    return { head: [16, 7], neck: [16, 17], back: [16, 20] };
-  }
-
-  // 正面
-  // 尾羽从身体后面露出来
-  p.rect(15, 24, 2, 6, dark); p.rect(18, 25, 2, 4, main); p.set(15, 29, dark);
-  // 腿和脚
-  p.rect(14, 26, 1, 4, legC); p.rect(18, 26, 1, 4, legC);
-  p.rect(13, 29, 3, 1, legC); p.rect(17, 29, 3, 1, legC);
-  // 身体、肚皮
-  p.ell(16, 20.5, 5.3, 5.5, main); p.ell(16, 22.0, 3.3, 3.4, belly);
-  // 两侧翅膀
-  p.ell(10.8, 20.4, 2.0, 3.4, dark); p.ell(21.2, 20.4, 2.0, 3.4, dark);
-  p.ell(11.0, 19.7, 1.35, 1.65, bud ? main : cock ? light : main);
-  p.ell(21.0, 19.7, 1.35, 1.65, bud ? main : cock ? light : main);
-  if (bud) { p.rect(10, 21, 3, 1, main); p.rect(20, 21, 3, 1, main); }
-  // 头
-  p.ell(16, 12.2, 4.5, 4.2, headC);
-  if (cock) {
-    crest(); p.ell(12.1, 15, 1.4, 1.2, '#e58a3e'); p.ell(20.1, 15, 1.4, 1.2, '#e58a3e');
-  }
-  if (bud) { p.rect(14, 9, 2, 1, dark); p.rect(18, 9, 2, 1, dark); p.rect(12, 14, 2, 1, '#5a7d3d'); p.rect(18, 14, 2, 1, '#5a7d3d'); p.set(12, 15, '#69a4dd'); p.set(21, 15, '#69a4dd'); }
-  if (java) { p.ell(12.0, 14.9, 1.4, 1.3, belly); p.ell(20.0, 14.9, 1.4, 1.3, belly); }
-  // 喙
-  p.ell(16, 14.3, 1.6, 1.35, beak); p.set(16, 15, dark);
-  // 眼睛
-  eye(p, 12, 11, c.eye); eye(p, 18, 11, c.eye);
-  p.set(14, 9, light); p.set(13, 10, light);
-  return { head: [16, 7], neck: [16, 17], back: [16, 20] };
-}
-
-// ---------------------------------------------------------------- 蛇
-function snake(p, b, d, f) {
-  const c = b.colors, pt = b.pattern, main = c.main, dark = c.dark, light = c.light, belly = c.belly, accent = c.accent;
-  const phase = f ? 1.1 : 0;
-  const patternColor = t => {
-    if (pt === 'corn') { const s = Math.sin(t * Math.PI * 6.6 + 0.35); return s > 0.66 ? accent : s > 0.48 ? dark : main; }
-    if (pt === 'ball') { const s = Math.sin(t * Math.PI * 5.4 + 0.2); return s > 0.7 ? light : s > 0.18 ? dark : main; }
-    if (pt === 'king') { const s = Math.sin(t * Math.PI * 12 + 0.2); return s > 0.15 ? accent : main; }
-    return main;
-  };
-
-  if (d === 2) {                      // 朝右：细长的波浪形蛇身
-    let hx = 23, hy = 21;
-    for (let i = 0; i <= 120; i++) {
-      const t = i / 120, x = 4 + t * 18.7, y = 21.1 + Math.sin(t * Math.PI * 2 + phase) * 2.2 + t * 1.0;
-      const r = 1.05 + t * 1.45;
-      p.ell(x, y, r, r, patternColor(t));
-      // 腹部的浅色线只在下缘点一点，不盖掉花纹
-      if (i % 2 === 0) p.set(Math.round(x), Math.round(y + r - 0.35), belly);
-      if (i > 50 && i < 62) p.set(Math.round(x), Math.round(y - r + 0.5), light);
-      hx = x; hy = y;
+  stroke(p,[[20,26],[26,27],[28,24+f]],1.4,mid);
+  coil([[8,24],[11,21],[20,20],[24,23],[21,26],[11,26],[7,24],[9,22],[15,22]],ball?3.1:2.7);
+  coil([[14,23],[18,21],[19+f,18],[x,y+1]],2.6);
+  layer(p,q=>{
+    oval(q,x,y,6.5,5.2,dark);oval(q,x,y-1,6.4,4.7,mid);
+    oval(q,x-1,y-4,3.4,1.3,lit);
+    if(back){q.rect(x-2,y,5,2,lit);return}
+    oval(q,x+(side?2:0),y+2,side?4.6:5.3,2.15,cream);
+    for(const i of [-1,1]){
+      if(side&&i<0)continue;
+      const u=side?x+1:x+i*4;
+      q.rect(u-1,y-3,3,1,lit);
+      bead(q,u,y-1,king?'#96c9ed':'#ffc256');
+      q.set(side?x+5:x+i,y+1,dark);
     }
-    // 蛇头：圆润的三角卵形，比颈略宽
-    const h = hy - 0.25;
-    p.ell(hx + 2.2, h, 4.15, 2.9, main);
-    p.ell(hx + 2.7, h + 0.8, 3.1, 1.65, main);
-    p.ell(hx + 3.0, h + 1.25, 2.4, 0.85, belly);
-    eye(p, Math.round(hx + 2.8), Math.round(h - 1.7), c.eye);
-    p.set(Math.round(hx + 5.2), Math.round(h - 0.2), c.nose);
-    p.line(Math.round(hx + 4.5), Math.round(h + 1.05), Math.round(hx + 5.8), Math.round(h + 1.3), dark);
-    p.line(Math.round(hx + 5.6), Math.round(h + 0.7), 31, Math.round(h + 0.3), '#d8524a');
-    p.set(30, Math.round(h - 0.7), '#d8524a');
-    p.set(Math.round(hx - 0.2), Math.round(h - 2.0), light); p.set(Math.round(hx + 0.5), Math.round(h - 2.2), light);
-    return { head: [Math.round(hx + 2), Math.round(h - 4)], neck: [Math.round(hx - 3), Math.round(h + 1)], back: [11, Math.round(h)] };
+    q.rect(side?x+4:x-1,y+3,3,1,dark);
+  });
+  if(!back&&!f){
+    const a=side?x+5:x;
+    p.rect(a,y+4,1,3,'#d93257');p.set(a-1,y+6,rose);p.set(a+1,y+6,rose);
   }
-
-  // 正面 / 背面：下方盘成一圈，脖子抬起，头枕在上面
-  const up = d === 3;
-  // 从盘绕尾巴右侧伸出的小尾巴尖
-  p.ell(24.0, 27.4, 2.0, 1.25, main); p.ell(26.1, 28.0, 1.55, 1.0, dark); p.ell(27.8, 28.5, 1.1, 0.75, main);
-  // 外圈：沿椭圆边缘逐点盖章（花纹随角度做连续重复）
-  const CX = 16, CY = 24.4, RX = 8.25, RY = 4.0;
-  for (let i = 0; i < 180; i++) {
-    const a = i / 180 * Math.PI * 2;
-    const x = CX + Math.cos(a) * RX, y = CY + Math.sin(a) * RY;
-    p.ell(x, y, 2.0, 2.0, patternColor(a / (Math.PI * 2)));
-  }
-  p.set(10, 21, light); p.set(11, 21, light);
-  // 内圈与中心（留出一条深色描边缝，看起来像盘起来的身体）
-  p.ell(CX, CY, 3.8, 1.45, main);
-  p.ell(CX, CY + 0.1, 2.4, 0.7, dark);
-  p.ell(CX, CY + 0.15, 1.25, 0.35, light);
-  // 脖子：从圈里向右上抬起，再弯向正面的头
-  const neck = [[18.3, 22.0, 2.15], [19.2, 20.2, 2.1], [19.6, 18.5, 2.05], [19.0, 16.9, 2.0], [17.7, 15.5, 2.0], [16.8, 14.5, 2.0]];
-  for (let k = 0; k < neck.length - 1; k++) {
-    const [x0, y0, r0] = neck[k], [x1, y1, r1] = neck[k + 1];
-    for (let j = 0; j < 8; j++) {
-      const t = j / 8, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t, r = r0 + (r1 - r0) * t;
-      p.ell(x, y, r, r, patternColor(0.35 + 0.55 * (k + t) / (neck.length - 1)));
-    }
-  }
-  // 头
-  const HX = 16, HY = 12.0;
-  p.ell(HX, HY, 4.5, 3.55, main);
-  p.ell(HX, HY + 1.0, 3.9, 2.4, main);
-  p.ell(HX, HY + 1.4, 2.8, 1.25, belly);
-  if (!up) {
-    eye(p, 12, 10, c.eye); eye(p, 18, 10, c.eye);
-    p.rect(15, 12, 2, 1, c.nose);
-    p.set(14, 13, dark); p.set(17, 13, dark); p.set(15, 14, dark); p.set(16, 14, dark);
-    p.line(16, 15, 16, 17, '#d8524a'); p.set(15, 17, '#d8524a'); p.set(17, 17, '#d8524a');
-    p.set(13, 9, light); p.set(14, 8, light);
-  } else {
-    p.ell(HX, HY - 0.5, 2.7, 1.5, light); p.ell(HX, HY + 0.8, 2.4, 1.4, main);
-  }
-  return { head: [16, 8], neck: [17, 15], back: [16, 21] };
+  return {head:[x,y-5],neck:[side?21:17,y+7],back:[15,23]};
 }
 
 // ---------------------------------------------------------------- 装扮叠加
@@ -392,7 +360,7 @@ function drawOutfit(p, o, a, d) {
   switch (o.style) {
     case 'collar': p.rect(x - 3, y, 7, 2, c); p.set(x - 3, y + 1, '#9b2c21'); p.set(x + 3, y + 1, '#9b2c21'); break;
     case 'bell': p.rect(x - 3, y, 7, 1, '#9b4e2f'); p.rect(x - 1, y + 1, 3, 2, c); p.set(x, y + 2, '#8a621d'); break;
-    case 'scarf': p.rect(x - 4, y, 9, 2, c); p.rect(x + 2, y + 2, 2, 4, '#3f7e35'); p.rect(x + 3, y + 5, 2, 2, '#3f7e35'); p.set(x - 3, y + 1, '#7dbb59'); break;
+    case 'scarf': p.rect(x - 4, y, 9, 2, c); p.rect(x + 2, y + 2, 2, 3, '#3f7e35'); p.rect(x + 3, y + 4, 2, 2, '#3f7e35'); p.set(x - 3, y + 1, '#7dbb59'); break;
     case 'straw': p.rect(x - 5, y - 1, 11, 1, '#f5e0a0'); p.rect(x - 3, y - 4, 7, 3, c); p.rect(x - 3, y - 2, 7, 1, '#9b7439'); p.set(x, y - 3, '#d5524a'); break;
     case 'bow': p.rect(x - 3, y - 2, 3, 2, c); p.rect(x + 1, y - 2, 3, 2, c); p.rect(x, y - 1, 1, 1, '#c94e73'); break;
     case 'wreath': { const cs = ['#ffd85a', '#f57f91', '#ffffff', '#f6a649']; for (let i = -4; i <= 4; i++) { p.set(x + i, y - 1 - Math.round(Math.cos(i / 4 * 1.4) * 2), cs[(i + 4) % cs.length]); if (i % 2 === 0) p.set(x + i, y - Math.round(Math.cos(i / 4 * 1.4) * 2), '#5da449'); } break; }
@@ -400,15 +368,16 @@ function drawOutfit(p, o, a, d) {
   }
 }
 
-const DRAW = { dog, cat, hedgehog, bird, snake };
+const DRAW = { dog: mammal, cat: mammal, hedgehog, bird, snake };
 
 export function spriteFor(breedId, dir = 0, frame = 0, outfit = null) {
   const b = BREEDS[breedId]; if (!b) return null;
-  const key = breedId + '|' + dir + '|' + (frame ? 1 : 0) + '|' + JSON.stringify(outfit || {});
+  const pose=hasStride(breedId)?Math.max(0,Math.min(8,frame|0)):Number(!!frame);
+  const key = breedId + '|' + dir + '|' + pose + '|' + JSON.stringify(outfit || {});
   let cv = cache.get(key); if (cv) return cv;
   let d = dir; const flip = dir === 1; if (flip) d = 2;
   const p = new P(SIZE, SIZE);
-  const anchors = DRAW[b.species](p, b, d, frame ? 1 : 0);
+  const anchors = DRAW[b.species](p, b, d, pose);
   if (outfit) for (const slot of ['back', 'neck', 'head']) {
     const o = OUTFITS[outfit[slot]]; if (!o || o.slot !== slot || !outfitAllowed(o, b.species)) continue;
     drawOutfit(p, o, anchors[slot], d);

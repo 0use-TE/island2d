@@ -56,11 +56,13 @@ node src/server/server.mjs
 | --- | --- |
 | 素材 | [全部素材](http://localhost:8790/studio?view=assets&category=all) · [自然](http://localhost:8790/studio?view=assets&category=nature) · [作物](http://localhost:8790/studio?view=assets&category=crops) · [建筑](http://localhost:8790/studio?view=assets&category=buildings) · [工具](http://localhost:8790/studio?view=assets&category=tools) · [物品](http://localhost:8790/studio?view=assets&category=items) |
 | 角色 | [角色编辑器](http://localhost:8790/studio?view=characters&category=creator) · [外观图鉴](http://localhost:8790/studio?view=characters&category=gallery) |
-| 剧情 | [开场剧情](http://localhost:8790/studio?view=story&category=intro) |
+| 宠物 | [全部宠物](http://localhost:8790/studio?view=pets&category=all) · [狗](http://localhost:8790/studio?view=pets&category=dog) · [猫](http://localhost:8790/studio?view=pets&category=cat) · [刺猬](http://localhost:8790/studio?view=pets&category=hedgehog) · [鸟](http://localhost:8790/studio?view=pets&category=bird) · [蛇](http://localhost:8790/studio?view=pets&category=snake) |
+| 剧情 | [主线总览](http://localhost:8790/studio?view=story&category=overview) · [开场剧情](http://localhost:8790/studio?view=story&category=intro) · [求救进度](http://localhost:8790/studio?view=story&category=rescue) · [循环线索](http://localhost:8790/studio?view=story&category=loops) |
 | UI | [游戏主界面](http://localhost:8790/studio?view=ui&category=hud) · [建造面板](http://localhost:8790/studio?view=ui&category=build) |
 
 - `view` 和 `category` 控制导航，`type`、`q`、`asset`、`variant` 分别对应分类、搜索、选中项和变体。新增页面时更新 studio.js 的 modules 与 routes，检查刷新、前进、后退和登录后返回。
 - 素材库供开发者直接浏览，不展示审批状态。角色单独管理。UI 预览使用示例数据，不应启动游戏循环或写入玩家存档。
+- 剧情中的开场动画可播放。主线总览、求救条件和循环线索是 [游玩设计草案](src/游玩设计.md) 的交互原型，数据在 studio.js 的 chapters、objectives 和 clues 中。模拟进度仅存在当前页面内存，刷新即重置，不写入游戏。
 - Studio 页面和专用脚本由服务器校验登录。新增预览资源时沿用受保护的路由，避免将配置和存档目录作为静态目录公开。
 
 ## 存档与升级风险
