@@ -57,7 +57,7 @@ function ensureStyle() {
 .pet-section-head{display:flex;align-items:center;justify-content:space-between;margin:14px 0 4px;border-bottom:2px solid #d9b880;padding-bottom:2px}
 .pet-section-head h3{margin:0}
 .pet-codex-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:6px}
-.pet-sel{font:14px/1.3 inherit;padding:5px 8px;border-radius:6px;border:2px solid #b8955e;background:#fffaf0;color:var(--ink);max-width:100%}
+.pet-sel{font:14px/1.3 inherit;padding:5px 8px;border-radius:6px;border:2px solid #b8955e;background-color:#fffaf0;color:var(--ink);max-width:100%}select.pet-sel{padding-right:28px;min-height:32px;font-size:14px}
 .pet-feedrow button{min-height:30px}
 .pet-shop-card .pet-actions{margin-top:4px}
 @media(max-width:560px){.pet-codex-grid{grid-template-columns:1fr}.pet-codex-card{flex-direction:column}.pet-card{flex-wrap:wrap}.pet-pic.big{width:72px;height:72px}}

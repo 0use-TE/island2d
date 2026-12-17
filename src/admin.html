@@ -10,13 +10,29 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif}
-header{background:var(--wood2);color:#fff3d6;padding:10px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-header h1{margin:0;font-size:19px;letter-spacing:.05em}
-header nav{display:flex;gap:4px;flex-wrap:wrap;flex:1}
-header nav button{background:transparent;color:#fff3d6;border:0;border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}
-header nav button[aria-selected=true]{background:#fff3d6;color:var(--wood2);font-weight:700}
-header .who{font-size:13px;opacity:.85}
-main{max-width:1080px;margin:0 auto;padding:18px 16px 60px}
+/* 左侧导航 + 右侧内容 */
+#app:not([hidden]){display:grid;grid-template-columns:200px 1fr;min-height:100vh}
+.side{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:14px;background:var(--wood2);color:#fff3d6;padding:18px 12px}
+.side h1{margin:0 8px 6px;font-size:19px;letter-spacing:.05em}
+.side nav{display:flex;flex-direction:column;gap:2px;flex:1}
+.side nav button{text-align:left;background:transparent;color:#fff3d6;border:0;border-radius:7px;padding:9px 12px;font:inherit;cursor:pointer;min-height:0}
+.side nav button:hover{background:rgba(255,243,214,.12)}
+.side nav button[aria-selected=true]{background:#fff3d6;color:var(--wood2);font-weight:700}
+.side-foot{display:flex;flex-direction:column;gap:8px;padding:12px 8px 0;border-top:1px solid rgba(255,243,214,.2);font-size:13px}
+.side-foot a{color:#fff3d6}.side .who{opacity:.8}
+.side-foot button{background:transparent;color:#fff3d6;border-color:rgba(255,243,214,.5)}
+.side-foot button:hover{background:rgba(255,243,214,.12)}
+main{min-width:0;width:100%;max-width:1080px;padding:22px 24px 60px}
+@media(max-width:760px){
+  #app:not([hidden]){grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  .side{position:sticky;height:auto;flex-direction:row;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 12px;z-index:5}
+  .side h1{margin:0;font-size:16px}
+  .side nav{flex-direction:row;overflow-x:auto;flex:1 1 100%;order:3}
+  .side nav button{white-space:nowrap;padding:6px 10px}
+  .side-foot{flex-direction:row;align-items:center;border:0;padding:0;margin-left:auto}
+  .side .who{display:none}
+  main{padding:16px 12px 60px}
+}
 section{display:none}section.on{display:block}
 h2{font-size:17px;margin:20px 0 10px;color:var(--wood2)}h2:first-child{margin-top:0}
 .card{background:var(--card);border:2px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:12px}
@@ -38,6 +54,7 @@ button:disabled{opacity:.5;cursor:default}
 .acts{display:flex;gap:6px;flex-wrap:wrap}
 label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700;color:var(--muted)}
 input,select,textarea{font:inherit;padding:6px 10px;border-radius:6px;border:2px solid #b8955e;background:#fff;color:var(--ink);min-height:38px}
+select{-webkit-appearance:none;appearance:none;cursor:pointer;padding-right:32px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h10v2H8v2H6v2H4V4H2V2H0z' fill='%235a3518'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:10px 6px}select:hover{border-color:#8a5a2b}
 .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:end}
 .check{flex-direction:row;align-items:center;gap:8px;color:var(--ink)}
 .check input{min-height:0;width:18px;height:18px}
@@ -66,9 +83,9 @@ dialog .acts{justify-content:flex-end;margin-top:14px}
 </div>
 
 <div id="app" hidden>
-<header>
+<aside class="side">
   <h1>小岛后台</h1>
-  <nav role="tablist" aria-label="后台页签">
+  <nav role="tablist" aria-label="后台页签" aria-orientation="vertical">
     <button role="tab" data-t="home" aria-selected="true">概览</button>
     <button role="tab" data-t="islands">岛</button>
     <button role="tab" data-t="users">账号</button>
@@ -76,8 +93,8 @@ dialog .acts{justify-content:flex-end;margin-top:14px}
     <button role="tab" data-t="settings">服务器设置</button>
     <button role="tab" data-t="backups">备份</button>
   </nav>
-  <span class="who" id="who"></span><a href="/studio" style="color:inherit">素材库</a><button type="button" id="logout">退出</button>
-</header>
+  <div class="side-foot"><a href="/studio">素材库 ↗</a><span class="who" id="who"></span><button type="button" id="logout">退出登录</button></div>
+</aside>
 <main>
   <section id="t-home" class="on">
     <div class="stats" id="stats"></div>
@@ -117,7 +134,6 @@ dialog .acts{justify-content:flex-end;margin-top:14px}
         <label>自动备份保留几天<input id="sDays" type="number" min="1" max="365"></label>
         <label class="check"><input type="checkbox" id="sHomes">新账号自动有一座「我的小岛」</label>
       </div>
-      <p class="muted">改了马上生效，不用重启。管理员账号密码只能改 server/.env 再重启。</p>
       <button type="button" class="pri" id="sGo">保存设置</button>
     </div>
   </section>

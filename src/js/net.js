@@ -97,14 +97,14 @@ export function joinIsland(ui) {
     function screenLogin(mode) {
       const reg = mode === 'reg', closed = info.register === 'closed';
       const $ = view(`<h2>${reg ? '注册账号' : '登录'}</h2>
-        <label>账号<input id="jName" maxlength="16" autocomplete="username" autocapitalize="off" spellcheck="false" inputmode="latin" placeholder="${reg ? '英文字母开头，3–16 位字母、数字或下划线' : '注册时填的英文账号'}"></label>
-        ${reg ? '<label>昵称<input id="jNick" maxlength="12" autocomplete="nickname" placeholder="随便起，游戏里大家看到的就是它"></label>' : ''}
+        <label>账号<input id="jName" maxlength="16" autocomplete="username" autocapitalize="off" spellcheck="false" inputmode="latin" placeholder="${reg ? '字母开头，3–16 位字母、数字、下划线' : ''}"></label>
+        ${reg ? '<label>昵称<input id="jNick" maxlength="12" autocomplete="nickname"></label>' : ''}
         <label>密码<input id="jPass" type="password" maxlength="72" autocomplete="${reg ? 'new-password' : 'current-password'}" placeholder="${reg ? '至少 6 位' : ''}"></label>
         ${reg ? '<label>再输一次密码<input id="jPass2" type="password" maxlength="72" autocomplete="new-password"></label>' : ''}
-        ${reg && info.register === 'code' ? '<label>注册码<input id="jCode" maxlength="32" autocomplete="off" placeholder="找管理员要"></label>' : ''}
+        ${reg && info.register === 'code' ? '<label>注册码<input id="jCode" maxlength="32" autocomplete="off" ></label>' : ''}
         <p id="jErr" role="alert"></p>
         <div class="row"><button type="button" id="jSwap">${reg ? '已有账号，去登录' : closed ? '' : '没有账号？注册'}</button><button type="button" id="jGo" class="pri">${reg ? '注册并上岛' : '登录'}</button></div>
-        <p class="fine">${reg ? '没有邮箱找回：忘了密码只能找管理员重置。' + (info.homes ? '注册后你会自动有一座自己的小岛。' : '') : closed ? '服务器暂时不开放注册，找管理员开账号。' : ''}</p>`);
+        ${!reg && closed ? '<p class="fine">服务器暂时不开放注册，找管理员开账号。</p>' : ''}`);
       const err = errOf($); $('jName').value = c.name || '';
       if (!$('jSwap').textContent) $('jSwap').remove(); else $('jSwap').onclick = () => screenLogin(reg ? 'login' : 'reg');
       $('jName').oninput = () => { const v = $('jName').value, f = v.replace(/[^A-Za-z0-9_]/g, ''); if (v !== f) { $('jName').value = f; err('账号只能用英文字母、数字和下划线'); } };
@@ -179,7 +179,6 @@ export function joinIsland(ui) {
           r.prepend(act); r.prepend(r.querySelector('.jl-n')); r.prepend(el('span', 'jl-ic ' + (i.kind === 'public' ? 'pub' : 'home'))); L.append(r);
         }
       }
-      if (!list.some(i => !i.mine)) L.append(el('p', 'jl-hint', '想和朋友一起玩？点自己小岛的「设置」，填朋友的英文账号邀请，或者把链接发给 TA。朋友邀请你之后，TA 的岛也会出现在这里。'));
     }
 
     // ---- 我的小岛设置
@@ -189,11 +188,11 @@ export function joinIsland(ui) {
       const $ = view(`<h2>我的小岛 · 设置</h2>
         <label>岛名<input id="mName" maxlength="20"></label>
         <label>谁能上岛<select id="mAcc"><option value="members">只有我邀请的好友</option><option value="pass">好友，再加上知道口令的人</option></select></label>
-        <label id="mPassL">口令<input id="mPass" maxlength="32" autocomplete="off" placeholder="告诉朋友这个口令"></label>
+        <label id="mPassL">口令<input id="mPass" maxlength="32" autocomplete="off" ></label>
         <label>同时在线最多<select id="mMax">${opts}</select></label>
         <div><b class="fine">好友</b><div id="mMem" class="jl-mem"></div>
-          <div class="jl-add"><input id="mAdd" maxlength="16" autocapitalize="off" spellcheck="false" placeholder="好友的英文账号（对方要先注册）" aria-label="好友的账号"><button type="button" id="mAddB">邀请</button></div></div>
-        <p class="fine">把链接发给好友，登录后就直接进你的岛：<br><code id="mLink"></code> <button type="button" id="mCopy">复制</button></p>
+          <div class="jl-add"><input id="mAdd" maxlength="16" autocapitalize="off" spellcheck="false" placeholder="好友的账号" aria-label="好友的账号"><button type="button" id="mAddB">邀请</button></div></div>
+        <p class="fine">邀请链接：<code id="mLink"></code> <button type="button" id="mCopy">复制</button></p>
         <p id="jErr" role="alert"></p>
         <div class="row"><button type="button" id="mReset" class="danger">重置小岛</button><button type="button" id="mBack">返回</button><button type="button" id="mSave" class="pri">保存</button></div>`);
       const err = errOf($);
@@ -215,8 +214,7 @@ export function joinIsland(ui) {
 
     // ---- 改昵称
     function screenNick() {
-      const $ = view(`<h2>改昵称</h2><label>昵称<input id="nNick" maxlength="12" autocomplete="nickname" placeholder="随便起，游戏里大家看到的就是它"></label>
-        <p class="fine">账号 ${esc(me.name)} 不能改，登录和邀请好友用账号。</p>
+      const $ = view(`<h2>改昵称</h2><label>昵称<input id="nNick" maxlength="12" autocomplete="nickname"></label>
         <p id="jErr" role="alert"></p><div class="row"><button type="button" id="nBack">返回</button><button type="button" id="nGo" class="pri">保存</button></div>`);
       const err = errOf($); $('nNick').value = me.nick || ''; $('nBack').onclick = () => screenList();
       const go = () => busyBtn($('nGo'), async () => { try { const r = await API('/me/nick', { nick: $('nNick').value }); me = r.me; screenList('昵称改好了'); } catch (e) { err(e.message); } });
