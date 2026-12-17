@@ -50,7 +50,7 @@ export function joinIsland(ui) {
     const c = loadCred(); let me = null, info = { register: 'open', homes: true, maxPlayers: 8 };
     let hashId = ''; try { hashId = decodeURIComponent(location.hash.slice(1)); } catch (e) { }
     const box = el('div', 'glass'); box.id = 'join'; document.getElementById('loading').append(box);
-    const view = html => { box.innerHTML = html; box.scrollTop = 0; return id => box.querySelector('#' + id); };
+    const view = html => { box.innerHTML = '<div class="jb">' + html + '</div>'; box.firstChild.scrollTop = 0; return id => box.querySelector('#' + id); };   // 外框不动，里层 .jb 滚动
     const errOf = $ => t => { const e = $('jErr'); if (e) e.textContent = t || ''; };
     const busyBtn = async (b, fn) => { if (b.disabled) return; b.disabled = true; try { await fn(); } finally { b.disabled = false; } };
 
