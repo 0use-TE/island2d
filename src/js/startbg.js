@@ -1,6 +1,6 @@
-// 开始界面的动画背景：像素风的海边。天空、太阳、飘动的云、远处小岛、闪光的海面、
-// 一涨一退的浪花、沙滩、摇晃的椰子树、飞过的海鸥。全部用代码画，进岛后自动停止。
-// 画在低分辨率画布上再放大（image-rendering: pixelated），保证像素感、也省电。
+// 开始界面的动画背景：从海上看小岛。天空、太阳、飘动的云、远处带灯塔和小房子的绿岛、
+// 礁石小岛、一条慢慢驶过的帆船、太阳在海面上的碎光、一排排涌过来的海浪、飞过的海鸥。
+// 全部用代码画在低分辨率画布上再放大（image-rendering: pixelated），保证像素感、也省电。进岛后自动停止。
 
 const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
@@ -8,11 +8,13 @@ const C = {
   sky: ['#5eb2e2', '#72bfe8', '#88cdee', '#a2daf2', '#bde6f6', '#d6f0f8'],
   sun: '#fff6c8', sunRim: '#ffe48a', glow: 'rgba(255,240,190,.35)',
   cloud: '#ffffff', cloudSh: '#dcecf6',
-  far: '#5b9c86', farSh: '#477f6c',
-  sea: ['#7fd0e2', '#5ec0da', '#47acd0', '#3a9cc6', '#44aecb', '#5ac4cc'],
-  shine: '#d9f4fa', foam: '#ffffff', foam2: '#e8f8fb',
-  wet: '#cfb47a', sand: '#ecd59d', sand2: '#e2c78e', dot: '#d6b97e', shell: '#f6d2c4',
-  trunk: '#9a6a36', trunk2: '#6b4220', trunkHi: '#b8864c', leaf: '#6cbf4c', leaf2: '#3f8a34', leaf3: '#2f6a2a', rib: '#2c5e24', coco: '#6b4a24', cocoHi: '#9a7040',
+  sea: ['#8ad3e4', '#74c8df', '#5fbcd9', '#4fb0d2', '#44a3ca', '#3b96c1', '#348ab8', '#2f80b0'],
+  crest: '#d4f2f8', crestSh: '#2a74a0', glit: '#fff4c4', reflect: '#3d8fa0',
+  grass: '#5fae4a', grassHi: '#7cc75c', grassSh: '#3f8a34', tree: '#2f7a2e', treeHi: '#4a9a3a',
+  sand: '#ecd59d', foam: '#ffffff', rock: '#8a8f96', rockSh: '#62676e',
+  wall: '#f4ead8', roof: ['#c8503a', '#3f6fa8', '#d08a3a'], door: '#6b4220',
+  tower: '#f6f1e6', band: '#c8503a', cap: '#3a3a44', lamp: '#ffe27a', lampGlow: 'rgba(255,226,122,.45)',
+  hull: '#7a4a24', hullHi: '#a06a38', sail: '#ffffff', sailSh: '#dfe8ee', flag: '#d8502a',
   gull: '#ffffff', gullSh: '#5a6670',
 };
 
@@ -30,8 +32,8 @@ export function startBackground(host) {
     W = Math.ceil(w / px); H = Math.ceil(h / px); cv.width = W; cv.height = H;
     draw(performance.now() / 1000 * (calm ? .5 : 1));
   };
-  const rect = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x | 0, y | 0, w, h); };
-  const disc = (cx, cy, r, c) => { g.fillStyle = c; for (let dy = -r; dy <= r; dy++) { const w = Math.floor(Math.sqrt(r * r - dy * dy)); g.fillRect((cx - w) | 0, (cy + dy) | 0, w * 2 + 1, 1); } };
+  const rect = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+  const disc = (cx, cy, r, c) => { g.fillStyle = c; for (let dy = -Math.floor(r); dy <= r; dy++) { const w = Math.floor(Math.sqrt(r * r - dy * dy)); g.fillRect(Math.round(cx) - w, Math.round(cy) + dy, w * 2 + 1, 1); } };
 
   function cloud(x, y, s) {      // 几个圆叠在一起，底部一条阴影
     const r = 4 * s;
@@ -39,37 +41,68 @@ export function startBackground(host) {
     disc(x, y, r, C.cloud); disc(x + r * 1.3, y - r * .25, r * 1.25, C.cloud); disc(x + r * 2.7, y + r * .1, r * .95, C.cloud);
     rect(x - r, y + r * .3, r * 4.6, Math.max(1, r * .5), C.cloud);
   }
-  function palm(bx, by, h, t, flip) {      // 一节一节的树干 + 羽状叶子（中脉两边排满小叶，向下垂）+ 一串椰子
-    const lean = flip ? -1 : 1, sway = Math.sin(t * .9 + bx) * 1.2;
-    let x = bx, y = by;
-    for (let i = 0; i < h; i++) {
-      const k = i / h, w = k < .5 ? 4 : 3;
-      x = bx + lean * (k * k * h * .3) + sway * k * k; y = by - i;
-      const ring = i % 4 === 0;
-      rect(x - w / 2, y, w, 1, ring ? C.trunk2 : C.trunk);
-      if (!ring) { rect(x - w / 2, y, 1, 1, C.trunkHi); rect(x + w / 2 - 1, y, 1, 1, C.trunk2); }
+
+  // 主岛：两座小山包，左边山顶有灯塔，右边山坡上有几间小房子，山上点缀树丛
+  function island(cx, hz, iw, ih, t) {
+    const hump = u => Math.max(0, 1 - ((u + .38) / .5) ** 2) * 1 + Math.max(0, 1 - ((u - .3) / .55) ** 2) * .62 + Math.max(0, 1 - u * u) * .22;
+    const top = u => hz - Math.round(Math.min(1, hump(u)) * ih);
+    const x0 = Math.round(cx - iw / 2), x1 = Math.round(cx + iw / 2);
+    // 倒影
+    for (let r = 2; r < ih * .45; r += 2) {
+      const k = 1 - r / (ih * .45), sh = Math.round(Math.sin(t * 1.4 + r) * 1.2);
+      rect(cx - iw * k * .42 + sh, hz + r, iw * k * .84, 1, C.reflect);
     }
-    const tx = Math.round(x), ty = Math.round(y), L = Math.max(10, h * .5);
-    // 叶子：先画后面（深色）的，再画前面的
-    const fronds = [[-120, .75, 1], [-60, .75, 1], [-165, 1, 0], [-15, 1, 0], [-140, .95, 0], [-40, .95, 0], [-95, .6, 0]];
-    for (const [deg, len, back] of fronds) {
-      const a = (deg + Math.sin(t * 1.1 + deg) * 3) * Math.PI / 180, n = Math.round(L * len), dark = back ? C.leaf3 : C.leaf2, light = back ? C.leaf2 : C.leaf;
-      let px0 = tx, py0 = ty;
-      for (let i = 1; i <= n; i++) {
-        const k = i / n, px = tx + Math.cos(a) * i, py = ty + Math.sin(a) * i + k * k * n * .55;
-        let dx = px - px0, dy = py - py0; const m = Math.hypot(dx, dy) || 1; dx /= m; dy /= m; px0 = px; py0 = py;
-        const ll = Math.max(1, Math.round((1 - k * .75) * Math.min(5, n / 6)));
-        for (const side of [1, -1]) {      // 两边的小叶，向后斜、往下垂
-          const nx = -dy * side, ny = dx * side, up = ny < 0;
-          for (let j = 1; j <= ll; j++) rect(px + nx * j - dx * j * .6, py + ny * j - dy * j * .6 + j * .35, 1, 1, up ? light : dark);
-        }
-        rect(px, py, 1, 1, C.rib);
-      }
+    // 山体：按坡度上色，朝右下的坡暗一点
+    for (let x = x0; x <= x1; x++) {
+      const u = (x - cx) / (iw / 2), y = top(u), slope = top(u + .04) - top(u - .04);
+      if (y >= hz - 1) continue;
+      rect(x, y, 1, hz - 1 - y, slope > 0 ? C.grassSh : C.grass);
+      rect(x, y, 1, 1, slope > 0 ? C.grass : C.grassHi);
+      if (hash(x, 3) < .25 && hz - y > 4) rect(x, y + 2 + ((hash(x, 4) * (hz - y - 4)) | 0), 1, 1, slope > 0 ? C.grass : C.grassSh);
     }
-    // 椰子
-    disc(tx - 2, ty + 2, 1.6, C.coco); disc(tx + 2, ty + 2, 1.6, C.coco); disc(tx, ty + 3, 1.6, C.coco);
-    rect(tx - 3, ty + 1, 1, 1, C.cocoHi); rect(tx + 1, ty + 1, 1, 1, C.cocoHi);
+    // 沙滩边 + 浪花
+    for (let x = x0 - 2; x <= x1 + 2; x++) {
+      const u = (x - cx) / (iw / 2); if (hump(u) <= .02 && Math.abs(u) > 1.02) continue;
+      rect(x, hz - 1, 1, 1, C.sand);
+      if ((x + ((t * 3) | 0)) % 7 < 3) rect(x, hz, 1, 1, C.foam);
+    }
+    // 树丛
+    for (let i = 0; i < 9; i++) {
+      const u = -.9 + hash(i, 21) * 1.8; if (u > -.5 && u < -.25) continue;      // 灯塔附近留空
+      const x = cx + u * iw / 2, y = top(u) + 1, r = 1.5 + hash(i, 22) * 1.2;
+      if (hz - y < 3) continue;
+      disc(x, y, r, C.tree); rect(x - 1, y - r + 1, 1, 1, C.treeHi);
+    }
+    // 小房子
+    [.12, .32, .5].forEach((u, i) => {
+      const x = Math.round(cx + u * iw / 2), y = top(u) + 2; if (hz - y < 5) return;
+      rect(x - 2, y, 5, 3, C.wall); rect(x, y + 1, 1, 2, C.door);
+      rect(x - 3, y - 1, 7, 1, C.roof[i]); rect(x - 2, y - 2, 5, 1, C.roof[i]); rect(x - 1, y - 3, 3, 1, C.roof[i]);
+    });
+    // 灯塔：白塔红环，顶上的灯一闪一闪
+    const lx = Math.round(cx - .38 * iw / 2), base = top(-.38) + 2, th = Math.max(10, Math.round(ih * .85));
+    for (let i = 0; i < th; i++) { const w = i < th * .4 ? 4 : 3; rect(lx - (w >> 1), base - i, w, 1, (i >> 1) % 3 === 1 ? C.band : C.tower); }
+    const ty = base - th;
+    rect(lx - 2, ty, 5, 1, C.cap); rect(lx - 1, ty - 2, 3, 2, C.lamp); rect(lx - 1, ty - 3, 3, 1, C.cap); rect(lx, ty - 4, 1, 1, C.cap);
+    if (Math.sin(t * 2.2) > 0) disc(lx, ty - 1, 3, C.lampGlow);
   }
+
+  function rockIslet(cx, hz, w) {
+    for (let x = -w; x <= w; x++) { const h = Math.round((1 - (x / w) ** 2) * w * .55); if (h > 0) { rect(cx + x, hz - h, 1, h, x > w * .2 ? C.rockSh : C.rock); } }
+    for (let x = -w * .5; x <= w * .3; x++) rect(cx + x, hz - Math.round((1 - (x / w) ** 2) * w * .55), 1, 1, C.grass);
+    rect(cx - w, hz, w * 2, 1, C.foam);
+  }
+
+  function boat(x, y, t) {      // 小帆船：船身、桅杆、白帆、小红旗
+    const b = Math.round(Math.sin(t * 2) * .8), yy = Math.round(y) + b;
+    rect(x - 5, yy, 11, 1, C.hullHi); rect(x - 4, yy + 1, 9, 1, C.hull); rect(x - 3, yy + 2, 7, 1, C.hull);
+    rect(x, yy - 10, 1, 10, C.hull);
+    for (let i = 0; i < 8; i++) { rect(x + 1, yy - 9 + i, Math.round(i * .7) + 1, 1, i > 5 ? C.sailSh : C.sail); }
+    for (let i = 0; i < 6; i++) rect(x - 1 - Math.round(i * .5), yy - 7 + i, Math.round(i * .5) + 1, 1, C.sailSh);
+    rect(x + 1, yy - 11, 2, 1, C.flag);
+    rect(x - 6 + (((t * 4) | 0) % 3), yy + 3, 13, 1, C.crest);
+  }
+
   function gull(x, y, t, s) {
     const up = Math.sin(t * 7 + s * 10) > 0;
     rect(x, y, 1, 1, C.gullSh);
@@ -78,7 +111,7 @@ export function startBackground(host) {
   }
 
   function draw(t) {
-    const hz = Math.round(H * .56), shore = Math.round(H * .74);
+    const tall = H > W * 1.3, hz = Math.round(H * (tall ? .86 : .5));     // 竖屏（手机）：海平面放低，岛露在面板下面
     // 天空：一条条色带，交界处用棋盘格过渡
     const n = C.sky.length;
     for (let i = 0; i < n; i++) {
@@ -87,7 +120,7 @@ export function startBackground(host) {
       if (i > 0) { g.fillStyle = C.sky[i - 1]; for (let x = (y0 & 1); x < W; x += 2) g.fillRect(x, y0, 1, 1); }
     }
     // 太阳
-    const sx = Math.round(W * .8), sy = Math.round(hz * .32), pulse = Math.sin(t * .8) * .6;
+    const sx = Math.round(W * .72), sy = Math.round(hz * (tall ? .12 : .3)), pulse = Math.sin(t * .8) * .6;
     disc(sx, sy, 15 + pulse, C.glow); disc(sx, sy, 10, C.sunRim); disc(sx, sy, 9, C.sun);
     // 云：两层，远的慢、近的快
     for (let i = 0; i < 7; i++) {
@@ -95,37 +128,40 @@ export function startBackground(host) {
       const span = W + 60, x = ((hash(i, 1) * span + t * sp) % span) - 30, y = hz * (near ? .12 + hash(i, 3) * .3 : .06 + hash(i, 3) * .22);
       cloud(x, y, s);
     }
-    // 远处的小岛
-    const ix = Math.round(W * .28), iw = Math.max(24, W * .12);
-    for (let dx = -iw / 2; dx <= iw / 2; dx++) { const k = 1 - (2 * dx / iw) ** 2, hgt = Math.round(k * 6); rect(ix + dx, hz - hgt, 1, hgt, dx > iw / 6 ? C.farSh : C.far); }
-    rect(ix - 2, hz - 12, 1, 6, C.farSh); for (let f = -3; f <= 3; f++) rect(ix - 2 + f, hz - 12 - (3 - Math.abs(f)) / 2, 1, 1, C.farSh);
-    // 海：色带 + 一闪一闪的波光
+    // 海：越近越深，色带之间棋盘格过渡
     const sea = C.sea.length;
-    for (let i = 0; i < sea; i++) { const y0 = hz + Math.round((shore - hz) * i / sea), y1 = hz + Math.round((shore - hz) * (i + 1) / sea); rect(0, y0, W, y1 - y0, C.sea[i]); }
-    for (let j = 0; j < 90; j++) {
-      const yy = hz + 2 + hash(j, 5) * (shore - hz - 6), depth = (yy - hz) / (shore - hz);
-      const len = 2 + Math.round(depth * 5), x = ((hash(j, 6) * (W + 20) + t * (3 + depth * 4) * (j % 2 ? 1 : -1)) % (W + 20) + W + 20) % (W + 20) - 10;
-      if (Math.sin(t * 2 + j) > -.3) rect(x, yy, len, 1, C.shine);
+    for (let i = 0; i < sea; i++) {
+      const y0 = hz + Math.round((H - hz) * (i / sea) ** 1.3), y1 = hz + Math.round((H - hz) * ((i + 1) / sea) ** 1.3);
+      rect(0, y0, W, y1 - y0, C.sea[i]);
+      if (i > 0) { g.fillStyle = C.sea[i - 1]; for (let x = (y0 & 1); x < W; x += 2) g.fillRect(x, y0, 1, 1); }
     }
-    // 沙滩
-    rect(0, shore, W, H - shore, C.sand);
-    rect(0, Math.round(shore + (H - shore) * .55), W, H, C.sand2);
-    for (let j = 0; j < 140; j++) { const x = hash(j, 8) * W, y = shore + 3 + hash(j, 9) * (H - shore); rect(x, y, 1, 1, j % 23 === 0 ? C.shell : C.dot); }
-    // 浪：湿沙 + 白色浪花线，一涨一退
-    const tide = Math.sin(t * .7) * 3 + 1;
-    for (let x = 0; x < W; x++) {
-      const y = Math.round(shore + tide + Math.sin(x * .07 + t * 1.1) * 1.5 + Math.sin(x * .023 - t * .6) * 1.5);
-      rect(x, shore - 2, 1, y - shore + 2, C.sea[sea - 1]);
-      rect(x, y, 1, 3 + Math.round(tide), C.wet);
-      rect(x, y, 1, 1, C.foam); if ((x + (t * 6 | 0)) % 5 < 2) rect(x, y - 1, 1, 1, C.foam2);
+    // 太阳在海面上的碎光
+    for (let r = 1; r < (H - hz) * .7; r += 2) {
+      const d = r / (H - hz), spread = 3 + d * 30, k = (t * 4) | 0;
+      for (let j = 0; j < 3; j++) if (hash(r * 7 + j, k + j) < .55) rect(sx + (hash(r, j + k) - .5) * spread * 2, hz + r, 1 + Math.round(d * 4), 1, C.glit);
     }
-    // 椰子树：左边两棵，右边一棵
-    palm(Math.round(W * .07), H - 4, Math.round(H * .34), t, false);
-    palm(Math.round(W * .17), H - 2, Math.round(H * .22), t + 1.3, false);
-    palm(Math.round(W * .93), H - 3, Math.round(H * .3), t + 2.1, true);
+    // 岛
+    const iw = Math.max(64, W * (tall ? .62 : .34)), ih = Math.max(14, iw * .2);
+    island(Math.round(W * (tall ? .42 : .26)), hz, iw, ih, t);
+    rockIslet(Math.round(W * .9), hz, Math.max(5, W * .025));
+    // 海浪：近大远小，一排排向左涌
+    const rows = 16;
+    for (let i = 1; i <= rows; i++) {
+      const d = i / rows, y = hz + Math.round((H - hz) * d ** 1.6) + Math.round(Math.sin(t * 1.3 + i) * d * 1.5);
+      const len = 2 + Math.round(d * 12), gap = 8 + Math.round(d * 26), sp = 1.5 + d * 9, off = (hash(i, 31) * (len + gap) + t * sp) % (len + gap);
+      for (let x = -off, c = 0; x < W; x += len + gap, c++) {      // 每段浪花长短不一，有的空着，看起来不像格子
+        const cell = c + Math.floor((hash(i, 31) * (len + gap) + t * sp) / (len + gap)), hv = hash(i * 131 + cell, 41);   // 跟着浪一起走的编号
+        if (hv < .3) continue;
+        const L = Math.max(2, Math.round(len * (.5 + hash(i * 131 + cell, 42)))), dx = Math.round((hash(i * 131 + cell, 43) - .5) * gap * .8);
+        rect(x + dx, y, L, 1, C.crest);
+        if (d > .35) { rect(x + dx + 1, y - 1, Math.max(1, L - 3), 1, C.crest); rect(x + dx - 1, y + 1, L + 2, 1, C.crestSh); }
+      }
+      // 帆船夹在中远处的浪之间
+      if (i === 4) { const span = W + 30, bx = ((t * 2.5 + W * .4) % span) - 15; boat(Math.round(bx), hz + (H - hz) * .2, t); }
+    }
     // 海鸥
     for (let i = 0; i < 4; i++) {
-      const span = W + 40, x = span - ((hash(i, 11) * span + t * (6 + i * 1.5)) % span) - 20, y = hz * (.2 + hash(i, 12) * .45) + Math.sin(t * .9 + i) * 3;
+      const span = W + 40, x = span - ((hash(i, 11) * span + t * (6 + i * 1.5)) % span) - 20, y = hz * (.2 + hash(i, 12) * .5) + Math.sin(t * .9 + i) * 3;
       gull(Math.round(x), Math.round(y), t, i);
     }
   }
