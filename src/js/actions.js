@@ -39,6 +39,7 @@ export const fmtCost = c => Object.entries(c || {}).map(([k, n]) => `${ITEMS[k]?
 
 export const actions = {
   act(dur, tool, fn, at = .5, frame) { this.p.act = { t: 0, dur, tool, fn, at, fired: false, frame }; },
+  gather(k, n) { return this.give(k, this.pets ? this.pets.bonusGather(k, n) : n); },   // 采集结算：随行宠物加成在这里统一生效
 
   primary() {
     if (this.ui.modalOpen || this.chatOpen) return;
@@ -64,6 +65,7 @@ export const actions = {
       case 'land': return this.land(t);
       case 'friend': return this.wave(t.o);
       case 'npc': return this.talkNpc(t.o);
+      case 'pet': return this.pets.interact(t);
       case 'struct': return this.useStruct(t.s);
     }
   },
@@ -80,15 +82,15 @@ export const actions = {
     this.setTile(t.i, v);
     this.falls.push({ i: t.i, v: ti.v, seed: o.n ? o.n.s : 7, x: cx, y: t.ty * TILE + 15, t: 0, dir: this.p.x < cx ? 1 : -1, fruit: ti.fruit });
     setTimeout(() => { SFX.fell(); this.burst(cx + (this.p.x < cx ? 24 : -24), cy - 4, 'leaf', 14); }, 550);
-    this.give('wood', ti.v === 'apple' ? 3 : R(4, 6));
-    if (ti.fruit) this.give(ti.fruitKind, ti.fruitKind === 'apple' ? R(1, 2) : 1);
+    this.gather('wood', ti.v === 'apple' ? 3 : R(4, 6));
+    if (ti.fruit) this.gather(ti.fruitKind, ti.fruitKind === 'apple' ? R(1, 2) : 1);
   },
   shakeTree(t) {
     const o = this.obj(t.i); if (!o) return; const ti = this.treeInfo(o); if (!ti.fruit) return;
     const now = Date.now(), v = { ...(o.s || {}), fa: now + 180000 }; if (o.n) v.e = Math.max(v.fa, v.rg || 0, v.hd || 0);
     this.setTile(t.i, v); this.shake.set(t.i, this.T0); SFX.pick();
     this.burst(t.tx * TILE + 8, t.ty * TILE - 16, 'leaf', 8);
-    this.give(ti.fruitKind, ti.fruitKind === 'apple' ? R(2, 3) : R(1, 2));
+    this.gather(ti.fruitKind, ti.fruitKind === 'apple' ? R(2, 3) : R(1, 2));
   },
   hitRock(t) {
     const o = this.obj(t.i); if (!o || o.k !== 'rock') return;
@@ -96,21 +98,21 @@ export const actions = {
     SFX.mine(); this.shake.set(t.i, this.T0); this.burst(cx, cy, 'stone', 6);
     if (hp > 0) return this.setTile(t.i, { hp, hd: now + 120000, e: now + 120000 });
     this.setTile(t.i, { s: 'gone', e: now + 300000 });
-    this.burst(cx, cy, 'stone', 12); this.give('stone', R(2, 3));
-    if (ore && Math.random() < .55) this.give('gem', 1);
-    else if (Math.random() < .06) this.give('fossil', 1);
+    this.burst(cx, cy, 'stone', 12); this.gather('stone', R(2, 3));
+    if (ore && Math.random() < .55) this.gather('gem', 1);
+    else if (Math.random() < .06) this.gather('fossil', 1);
   },
   digUp(t) {
     const o = this.obj(t.i); if (!o || o.k !== 'dig') return;
     this.setTile(t.i, o.n ? { s: 'gone' } : null);
     SFX.dig(); this.burst(t.tx * TILE + 8, t.ty * TILE + 10, 'dirt', 12);
     const isl = this.where() === '遗迹岛', r = Math.random();
-    if (r < .32) this.give('coin', R(40, 120));
-    else if (r < .52) this.give('fossil', 1);
-    else if (r < (isl ? .8 : .62)) this.give('relic', 1);
-    else if (r < .7 || isl) this.give('gem', 1);
-    else if (r < .88) this.give('shell', R(1, 2));
-    else this.give(['radishseed', 'berryseed', 'pumpkinseed', 'carrotseed', 'tomatoseed', 'cornseed'][R(0, 5)], 3);
+    if (r < .32) this.gather('coin', R(40, 120));
+    else if (r < .52) this.gather('fossil', 1);
+    else if (r < (isl ? .8 : .62)) this.gather('relic', 1);
+    else if (r < .7 || isl) this.gather('gem', 1);
+    else if (r < .88) this.gather('shell', R(1, 2));
+    else this.gather(['radishseed', 'berryseed', 'pumpkinseed', 'carrotseed', 'tomatoseed', 'cornseed'][R(0, 5)], 3);
     this.spawnDig();
   },
   spawnDig() {
@@ -140,18 +142,18 @@ export const actions = {
     const o = this.obj(t.i); if (!o || o.k !== 'soil' || !o.s.c) return;
     const c = CROPS[o.s.c]; this.setTile(t.i, { k: 'soil', e: Date.now() + 480000 }, `收获了${c.n}`);
     SFX.pick(); this.burst(t.tx * TILE + 8, t.ty * TILE + 8, 'leaf', 8);
-    this.give(c.item, c.item === 'berry' ? R(2, 3) : c.item === 'tomato' ? R(3, 4) : c.item === 'radish' || c.item === 'carrot' ? R(1, 2) : 1);
-    if (Math.random() < .25) this.give(c.seed, 1);
+    this.gather(c.item, c.item === 'berry' ? R(2, 3) : c.item === 'tomato' ? R(3, 4) : c.item === 'radish' || c.item === 'carrot' ? R(1, 2) : 1);
+    if (Math.random() < .25) this.gather(c.seed, 1);
   },
   cutGrass(t) {
     const o = this.obj(t.i); if (!o || o.k !== 'tuft') return;
     this.setTile(t.i, { s: 'gone', e: Date.now() + 300000 }); this.burst(t.tx * TILE + 8, t.ty * TILE + 10, 'leaf', 7); SFX.pick();
-    if (Math.random() < .08) { const s = ['radishseed', 'carrotseed', 'berryseed'][R(0, 2)]; this.give(s, 1); this.ui.toast(`草丛里有一包${ITEMS[s].n}！`); }
+    if (Math.random() < .08) { const s = ['radishseed', 'carrotseed', 'berryseed'][R(0, 2)]; this.gather(s, 1); this.ui.toast(`草丛里有一包${ITEMS[s].n}！`); }
   },
   pickUp(t) {
     const o = this.obj(t.i); if (!o) return; const now = Date.now();
-    if (o.k === 'flower') { this.setTile(t.i, { s: 'gone', e: now + 200000 }); this.give('flower', 1); this.burst(t.tx * TILE + 8, t.ty * TILE + 8, 'petal', 6); }
-    else if (o.k === 'shell') { this.setTile(t.i, { s: 'gone', e: now + 300000 }); this.give('shell', 1); }
+    if (o.k === 'flower') { this.setTile(t.i, { s: 'gone', e: now + 200000 }); this.gather('flower', 1); this.burst(t.tx * TILE + 8, t.ty * TILE + 8, 'petal', 6); }
+    else if (o.k === 'shell') { this.setTile(t.i, { s: 'gone', e: now + 300000 }); this.gather('shell', 1); }
     SFX.pick();
   },
 
@@ -173,7 +175,7 @@ export const actions = {
     else if (f.boat) k = r < .45 ? 'bigfish' : r < .9 ? 'fish' : r < .95 ? 'relic' : 'gem';
     else k = r < .68 ? 'fish' : r < .9 ? 'bigfish' : 'shell';
     this.burst(f.x, f.y, 'water', 10); SFX.splash(); setTimeout(() => SFX.coin(), 120);
-    this.give(k, 1); this.ui.toast(`钓到了${ITEMS[k].n}！`); this.stopFishing();
+    this.gather(k, 1); this.ui.toast(`钓到了${ITEMS[k].n}！`); this.stopFishing();
   },
   stopFishing() { this.fishing = null; },
 
@@ -183,12 +185,14 @@ export const actions = {
     b.on = true; this.p.x = b.x; this.p.y = b.y; this.p.sit = null; SFX.place();
     this.emit({ type: 'boat', on: 1, x: b.x, y: b.y, d: b.d });
     this.ui.toast('划船：方向键移动，对着岸边按 E 上岸。东北边有座遗迹岛');
+    this.pets?.sayActive?.('boat');
   },
   land(t) {
     const b = this.boat, sp = this.landSpot(t.tx, t.ty);
     if (!sp) return this.ui.toast('这里上不了岸');
     b.on = false; this.p.x = sp.x; this.p.y = sp.y; SFX.place();
     this.emit({ type: 'boat', on: 0, x: b.x, y: b.y, d: b.d });
+    this.pets?.sayActive?.('land');
   },
 
   // ---------------------------------------------------------- 建筑的用途

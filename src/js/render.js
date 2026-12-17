@@ -172,6 +172,7 @@ export class Renderer {
       b.drawImage(AR.sh.s, Math.round(n.x - 5 - cx), Math.round(n.y - 3 - cy));
       E.push({ y: n.y, f: () => this.person(sh, n.x, n.y, n.d, n.mv > 1 ? [1, 0, 3, 0][Math.floor(n.anim) & 3] : 0, null, null, 0) });
     }
+    G.pets?.drawWorld(this, E);
     E.sort((a, c) => a.y - c.y);
     for (const e of E) e.f();
     // 倒下的树
@@ -323,6 +324,7 @@ export class Renderer {
       if (n.s.say && n.s.say.until > t) add('n' + n.s.id, n.s.say.text, n.x, n.y - 34, 'bub'); else if (d < 70 && this.showNames) add('n' + n.s.id, n.name, n.x, n.y - 32, 'tag');
     }
     for (const s of G.structs) if (s.k === 'sign' && s.text) { const x = (s.x + .5) * TILE, y = s.y * TILE; if (Math.hypot(x - px, y - py) < 90) add('s' + s.id, s.text.length > 16 ? s.text.slice(0, 16) + '…' : s.text, x, y - 12, 'bub sign'); }
+    G.pets?.bubbles(add, t);
     G.ui.bubbles(list);
   }
   minimap() {
@@ -337,4 +339,3 @@ export class Renderer {
     g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1; g.strokeRect(this.cx * sx / TILE + .5, this.cy * sy / TILE + .5, this.bw * sx / TILE, this.bh * sy / TILE);
   }
 }
-

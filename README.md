@@ -39,6 +39,7 @@ node src/server/server.mjs
 | 登录、进岛、重连、同步 | [net.js](src/js/net.js)、[server.mjs](src/server/server.mjs) | welcomeToSave、netActions、消息收发、持久化、两名玩家的观察结果 |
 | Studio 导航、图鉴、预览 | [studio.html](src/studio.html)、[studio.js](src/js/studio.js)、[studio-assets.js](src/js/studio-assets.js)、[studio-ui.js](src/js/studio-ui.js) | [登录页](src/studio-login.html)、服务端资源白名单和登录检查 |
 | 运营管理 | [admin.html](src/admin.html)、[server.mjs](src/server/server.mjs) | /api/admin/、管理员会话、备份范围 |
+| 宠物系统 | [pets/README.md](src/js/pets/README.md)、[pets/index.js](src/js/pets/index.js)、[server/pets.mjs](src/server/pets.mjs) | 在游戏里按 P 打开；接入点见宠物模块说明 |
 
 ### 角色与美术约定
 

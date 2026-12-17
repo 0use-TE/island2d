@@ -74,6 +74,7 @@ export class Game {
   update(dt) {
     this.T0 += dt;
     if (this.net) this.netUpdate(dt); else this.clock = (this.clock + dt) % 1440;
+    this.pets?.update(dt);
     this.updatePlayer(dt);
     this.updateFishing(dt);
     this.npcs = this.calcNpcs();
@@ -124,6 +125,7 @@ export class Game {
       else if (c === 'Escape') { if (this.build) this.stopBuild(); else if (this.fishing) this.stopFishing(); else this.openMenu(); }
       else if (c === 'KeyI' && !e.repeat) this.openBag();
       else if (c === 'KeyC' && !e.repeat) this.openDex();
+      else if (c === 'KeyP' && !e.repeat) this.pets?.openPanel();
       else if (c === 'KeyQ' && !e.repeat) this.cycleSeed();
       else if (/^Digit[0-9]$/.test(c) && !e.repeat) { const k = this.ui.shown?.[(+c[5] + 9) % 10]; if (k) this.select(k); }
       else if (c === 'KeyK' && !e.repeat) this.openCraft();
@@ -160,6 +162,7 @@ export class Game {
     item('背包', 'I', () => this.openBag());
     item('制作', 'K', () => this.openCraft());
     item('图鉴', 'C', () => this.openDex());
+    item('宠物', 'P', () => this.pets?.openPanel());
     if (this.net) item('聊天', 'Enter', () => { this.ui.closeModal(); this.openChat(); });
     item('玩法', '', () => this.openHelp());
     item('玩法大全（新页面）', '', () => open('guide.html', '_blank'));
@@ -231,7 +234,7 @@ export class Game {
     if (len > .15) {
       if (p.sit) { const st = p.sit; p.sit = null; p.y = (st.y + st.h) * TILE + 9; if (!this.free(p.x, p.y)) p.y += 8; }
       if (this.fishing) this.stopFishing();
-      const sp = (this.boat.on ? 92 : 80) * (p.run ? 1.5 : 1) * Math.min(1, len), vx = ix / len * sp * dt, vy = iy / len * sp * dt;
+      const sp = (this.boat.on ? 92 : 80) * (p.run ? 1.5 : 1) * Math.min(1, len) * (this.boat.on ? 1 : (this.pets?.speedMul() ?? 1)), vx = ix / len * sp * dt, vy = iy / len * sp * dt;
       const oct = Math.round(Math.atan2(iy, ix) / (Math.PI / 4)), fx = Math.round(Math.cos(oct * Math.PI / 4)), fy = Math.round(Math.sin(oct * Math.PI / 4));
       // 8 方向。松开斜向的两个键总有先后，短暂变成正方向时先等一下，免得停下来总是朝正方向
       if (p.fx && p.fy && !(fx && fy)) { p.pend = (p.pend || 0) + dt; if (p.pend > .09) this.face(fx, fy); } else { p.pend = 0; this.face(fx, fy); }
@@ -373,6 +376,7 @@ export class Game {
       if (this.W.sea(tx, ty)) return set('fish', '钓鱼');
       return null;
     }
+    const petTarget = this.pets?.target(wx, wy); if (petTarget) return Object.assign(t, petTarget);
     for (const r of this.others.values()) if (r.online && r.has && !r.boat && Math.abs(r.x - wx) < 13 && Math.abs(r.y - 6 - wy) < 14) return set('friend', `向${r.name}挥手`, { o: r });
     for (const n of this.npcs) if (n.out && Math.abs(n.x - wx) < 13 && Math.abs(n.y - 6 - wy) < 14) return set('npc', `和${n.name}聊天`, { o: n });
     const s = this.structAt(tx, ty);
@@ -429,7 +433,7 @@ export class Game {
     const now = Date.now(), tiles = {};
     for (const [k, v] of this.ts) if (!(v.e && v.e < now)) tiles[k] = v;
     const b = this.boat;
-    const data = { v: 2, seed: this.W.seed, look: this.look, inv: this.inv, clock: this.clock, tiles, chests: this.chests, ng: this.npcGift,
+    const data = { v: 2, seed: this.W.seed, look: this.look, inv: this.inv, clock: this.clock, tiles, chests: this.chests, ng: this.npcGift, pets: this.pets?.save(),
       player: b.on ? { x: b.x, y: b.y, d: this.p.d, boat: 1 } : { x: this.p.x, y: this.p.y, d: this.p.d }, boat: { x: b.x, y: b.y, d: b.d },
       structs: this.structs.filter(s => !s.fixed).map(s => ({ id: s.id, k: s.k, x: s.x, y: s.y, by: s.by || undefined, text: s.text || undefined, npc: s.npc || undefined, roof: s.roof || undefined, v: s.v || undefined })) };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch (e) { }

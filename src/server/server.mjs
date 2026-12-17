@@ -12,6 +12,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cleanPetAccount, publicPet, cleanPetPos } from './pets.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // 读 server/.env（KEY=VALUE 一行一个；已经在环境变量里的优先）
@@ -101,7 +102,7 @@ async function handleHttp(req, res) {
   }
   if (p === '/admin' || p === '/admin.html') return sendFile(res, path.join(GAME, 'admin.html'), 'no-cache');
   if (p === '/health') return send(res, 200, 'ok', 'text/plain');
-  const m = /^\/js\/([a-z0-9_-]+\.js)$/i.exec(p);
+  const m = /^\/js\/([a-z0-9_-]+(?:\/[a-z0-9_-]+)*\.js)$/i.exec(p);
   if (m && !/^studio/i.test(m[1])) return sendFile(res, path.join(GAME, 'js', m[1]), 'no-cache');
   send(res, 404, 'not found', 'text/plain');
 }
@@ -158,7 +159,7 @@ function prune(st) {   // 去掉早已恢复原状的格子，存档不会越滚
   for (const [k, v] of Object.entries(T)) if (v.e && v.e < now) delete T[k];
 }
 function mount(id, st) {
-  const isl = { id, f: path.join(ISL_DIR, id + '.json'), st, clients: new Map(), pos: {}, ghosts: new Map(), boatBy: null, dirty: false, timer: null };
+  const isl = { id, f: path.join(ISL_DIR, id + '.json'), st, clients: new Map(), pos: {}, ghosts: new Map(), boatBy: null, dirty: false, timer: null, petState: new Map(), petPos: new Map() };
   islands.set(id, isl); return isl;
 }
 function createIsland(meta) {
@@ -606,9 +607,15 @@ function onConnection(ws) {
     me.look = u.look || me.look; me.online = Date.now();
     const since = me.lastSeen || 0;
     prune(st);
+    const myPets = cleanPetAccount(u.pets);
+    if (myPets) u.pets = myPets;
+    if (myPets && publicPet(myPets)) isl.petState.set(name, publicPet(myPets)); else isl.petState.delete(name);
+    isl.petPos.delete(name);
+    const otherPets = [...isl.clients.keys()].filter(n => n !== name).map(n => ({ name: n, pub: isl.petState.get(n) || null, pos: isl.petPos.get(n) || null })).filter(o => o.pub);
     ws.send({
       t: 'welcome', you: name, island: st.meta.name, islandId: isl.id, kind: st.meta.kind, owner: st.meta.owner ? displayName(st.meta.owner) : null, seed: st.seed, clock: clockNow(st), now: Date.now(), first, since,
       world: st.world, boatBy: isl.boatBy, me: first ? null : { inv: me.inv, player: me.player },
+      pets: { mine: myPets, others: otherPets },
       others: Object.entries(st.players).filter(([n]) => n !== name).map(([n, p]) => ({ name: n, look: p.look, online: isl.clients.has(n), lastSeen: p.lastSeen, pos: isl.clients.has(n) ? isl.pos[n] || null : null })),
       mail: st.mail.slice(-80), log: re ? [] : st.log.filter(e => e.at > since && e.by !== name).slice(-40),
     });
@@ -622,6 +629,7 @@ function onConnection(ws) {
   function gone(isl, name) {
     const st = isl.st, p = st.players[name];
     delete isl.pos[name]; if (p) p.lastSeen = Date.now();
+    isl.petState.delete(name); isl.petPos.delete(name);
     if (isl.boatBy === name) { isl.boatBy = null; const b = st.world.boat; if (b) broadcast(isl, { t: 'op', by: name, op: { type: 'boat', ...b, by: null } }); }
     broadcast(isl, { t: 'leave', name, lastSeen: Date.now() });
     const u = ACC.users[name.toLowerCase()]; if (u) { u.lastSeen = Date.now(); saveAcc(); }
@@ -645,6 +653,22 @@ function onConnection(ws) {
         const r = applyOp(isl, m.op, name);
         if (r) { broadcast(isl, { t: 'op', by: name, op: r }, name); touch(isl); }
         else if (m.op?.type === 'boat' && m.op.on) ws.send({ t: 'op', by: isl.boatBy, op: { type: 'boat', ...st.world.boat, by: isl.boatBy } });   // 船被别人抢先了
+        break;
+      }
+      case 'petState': {
+        const u = ACC.users[name.toLowerCase()]; if (!u) return;
+        const cleaned = cleanPetAccount(m.state);
+        if (!cleaned) { ws.send({ t: 'error', msg: '宠物数据格式不对' }); return; }
+        u.pets = cleaned; saveAcc();
+        const pub = publicPet(cleaned);
+        if (pub) isl.petState.set(name, pub); else isl.petState.delete(name);
+        broadcast(isl, { t: 'petState', name, pub }, name);
+        break;
+      }
+      case 'petPos': {
+        const pos = cleanPetPos(m.pos); if (!pos) return;
+        isl.petPos.set(name, pos);
+        broadcast(isl, { t: 'petPos', name, pos }, name);
         break;
       }
       case 'look': { const l = cleanLook(m.look); if (l) { st.players[name].look = l; const u = ACC.users[name.toLowerCase()]; if (u) { u.look = l; saveAcc(); } broadcast(isl, { t: 'look', name, look: l }, name); touch(isl); } break; }

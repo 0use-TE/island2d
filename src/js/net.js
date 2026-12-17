@@ -254,6 +254,8 @@ export const netActions = {
       look: m => { const r = this.others.get(m.name); if (r) this.addOther({ name: m.name, look: m.look, online: r.online }); },
       chat: m => { this.notify(`${m.name}：${m.text}`); this.chatLine(m.name, m.text); const r = this.others.get(m.name); if (r) { r.say = m.text; r.sayT = 7; } SFX.pop(); },
       emote: m => { const r = this.others.get(m.name); if (r) { r.waveT = 1.6; r.say = '（挥手）'; r.sayT = 2; } this.ui.toast(`${m.name} 向你挥手`); },
+      petState: m => this.pets?.onNet(m),
+      petPos: m => this.pets?.onNet(m),
       mail: m => this.onMail(m.m),
       mailUpd: m => { const x = this.mail.find(q => q.id === m.id); if (x) x.claimed = m.claimed; if (this.mailVisible()) this.openNetMail(); },
       claimed: m => this.onClaimed(m),
@@ -291,6 +293,7 @@ export const netActions = {
   netSave() {
     const b = this.boat, p = this.p;
     this.net.send({ t: 'me', inv: this.inv, player: b.on ? { x: b.x, y: b.y, d: p.d, boat: 1 } : { x: p.x, y: p.y, d: p.d }, boat: b.on ? { x: b.x, y: b.y, d: b.d } : null });
+    this.pets?.syncNow?.();
   },
 
   // ---- 朋友的角色 ----

@@ -4,6 +4,7 @@ import { Game, loadSave } from './game.js';
 import { UI } from './ui.js';
 import { joinIsland, welcomeToSave, netActions } from './net.js';
 import { playIntro } from './intro.js';
+import { installPets } from './pets/index.js';
 
 Object.assign(Game.prototype, netActions);
 const ui = new UI();
@@ -16,7 +17,8 @@ try {
   const world = new World(seed);
   await world.paint(p => ui.status(`正在画小岛…… ${Math.round(p * 100)}%`));
   const game = new Game({ world, ui, save, look: join?.look || window.__soloLook, canvas: document.getElementById('cv') });
-  if (join) game.attachNet(join.net, join.w, join.name);
+  installPets(game, join ? join.w.pets?.mine : save?.pets);
+  if (join) { game.attachNet(join.net, join.w, join.name); game.pets.onNetReady(join.w); }
   window.__game = game;
   ui.loaded();
   if (join ? join.w.first : !save) await playIntro(game.look);      // 第一次进岛：先看开场
