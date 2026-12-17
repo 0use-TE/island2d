@@ -322,11 +322,8 @@ export function playIntro(look = {}) {
     const g = cv.getContext('2d'), imA = new ImageData(new Uint8ClampedArray(fb.buffer), W, H), imB = new ImageData(new Uint8ClampedArray(fo.buffer), W, H);
     const txt = document.createElement('div'); txt.className = 'glass';
     txt.style.cssText = 'position:absolute;left:50%;bottom:7vh;transform:translateX(-50%);max-width:86vw;padding:10px 22px 11px;font:700 clamp(15px,2.4vw,22px)/1.5 "PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;color:#3b2612;letter-spacing:.06em;white-space:nowrap;opacity:0;transition:opacity .3s';
-    const skip = document.createElement('button'); skip.type = 'button'; skip.textContent = '跳过 ▸▸';
-    skip.style.cssText = 'position:absolute;right:16px;top:14px;opacity:.85';
-    const hint = document.createElement('div'); hint.textContent = '点击继续';
-    hint.style.cssText = 'position:absolute;left:50%;bottom:2.4vh;transform:translateX(-50%);color:#c8b890;font-size:12px;opacity:.6;letter-spacing:.2em';
-    box.append(cv, txt, skip, hint); document.body.append(box);
+    // 画面上不放「跳过」「点击继续」之类的字，免得出戏；点击画面 / 空格 / 回车进下一镜，Esc 整段跳过
+    box.append(cv, txt); document.body.append(box);
 
     let i = -1, t0 = 0, raf = 0, done = false;
     const go = n => {
@@ -341,7 +338,6 @@ export function playIntro(look = {}) {
     };
     const key = e => { e.stopPropagation(); if (e.code === 'Escape') finish(); else if (e.code === 'Space' || e.code === 'Enter') go(i + 1); };
     addEventListener('keydown', key, true);
-    skip.onclick = e => { e.stopPropagation(); finish(); };
     box.onclick = () => go(i + 1);
     const loop = now => {
       if (done) return;
