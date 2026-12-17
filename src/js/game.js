@@ -11,8 +11,6 @@ import { Renderer } from './render.js';
 import { Ambience } from './ambience.js';
 
 export const DX = [0, -1, 1, 0], DY = [1, 0, 0, -1];      // 方向：0 下 1 左 2 右 3 上
-export const SAVE_KEY = 'our-island-2d';
-export function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); return s && s.v === 2 ? s : null; } catch (e) { return null; } }
 export const NPC_NAMES = ['小满', '阿禾', '豆豆', '糯米', '阿树', '栗子', '小葵', '团子', '阿岚', '青青', '果果', '阿麦', '小舟', '柚子', '南南', '阿竹', '米粒', '阿桃'];
 export const LOOKS = { shirt: ['#3d6fa8', '#a8473a', '#3f7a54', '#c9a24a', '#7a4f9e', '#e0d8c8', '#2c2c30', '#d0708a', '#4aa0a0'], hair: ['#3a2617', '#1a1a1a', '#8a5a2a', '#d8b070', '#b84a2a', '#e8e0d0'], skin: ['#f0c8a8', '#e0b090', '#c08a62', '#8a5a3a'], pants: ['#4a4438', '#3a4a6a', '#5a4a3a', '#6a5a4a'] };
 const WET = 90000;
@@ -377,7 +375,7 @@ export class Game {
       return null;
     }
     const petTarget = this.pets?.target(wx, wy); if (petTarget) return Object.assign(t, petTarget);
-    for (const r of this.others.values()) if (r.online && r.has && !r.boat && Math.abs(r.x - wx) < 13 && Math.abs(r.y - 6 - wy) < 14) return set('friend', `向${r.name}挥手`, { o: r });
+    for (const r of this.others.values()) if (r.online && r.has && !r.boat && Math.abs(r.x - wx) < 13 && Math.abs(r.y - 6 - wy) < 14) return set('friend', `向${r.nick || r.name}挥手`, { o: r });
     for (const n of this.npcs) if (n.out && Math.abs(n.x - wx) < 13 && Math.abs(n.y - 6 - wy) < 14) return set('npc', `和${n.name}聊天`, { o: n });
     const s = this.structAt(tx, ty);
     if (s) { const l = this.structLabel(s); return l ? set('struct', l, { s, none: l.none }) : null; }
@@ -428,15 +426,6 @@ export class Game {
   }
 
   // ------------------------------------------------------------ 存档
-  save() {
-    if (this.net) return this.netSave?.();
-    const now = Date.now(), tiles = {};
-    for (const [k, v] of this.ts) if (!(v.e && v.e < now)) tiles[k] = v;
-    const b = this.boat;
-    const data = { v: 2, seed: this.W.seed, look: this.look, inv: this.inv, clock: this.clock, tiles, chests: this.chests, ng: this.npcGift, pets: this.pets?.save(),
-      player: b.on ? { x: b.x, y: b.y, d: this.p.d, boat: 1 } : { x: this.p.x, y: this.p.y, d: this.p.d }, boat: { x: b.x, y: b.y, d: b.d },
-      structs: this.structs.filter(s => !s.fixed).map(s => ({ id: s.id, k: s.k, x: s.x, y: s.y, by: s.by || undefined, text: s.text || undefined, npc: s.npc || undefined, roof: s.roof || undefined, v: s.v || undefined })) };
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch (e) { }
-  }
+  save() { this.netSave?.(); }      // 只存到服务器（没有离线模式）
 }
 Object.assign(Game.prototype, actions);

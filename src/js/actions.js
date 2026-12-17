@@ -267,7 +267,7 @@ export const actions = {
   },
   readSign(s) {
     const box = el('div'), d = el('div', 'letter', s.text || '空白的木牌'); box.append(d);
-    if (s.by) box.append(el('p', 'by', '—— ' + (s.by === this.me ? '你' : s.by)));
+    if (s.by) box.append(el('p', 'by', '—— ' + (s.by === this.me ? '你' : this.nk ? this.nk(s.by) : s.by)));
     this.ui.openModal('留言牌', box, [{ label: '好', pri: 1, fn: () => this.ui.closeModal() }]);
   },
   writeSign(b) {
@@ -518,7 +518,7 @@ export const actions = {
     const s = this.structAt(tx, ty) || this.floor.get(ty * MW + tx);
     if (!s) return this.ui.toast('这里没有可以拆的东西');
     if (s.fixed) return this.ui.toast('这是岛上原有的，拆不了');
-    if (this.net && s.by && s.by !== this.me) return this.ui.toast(`这是${s.by}盖的，留给 TA 自己拆吧`);
+    if (this.net && s.by && s.by !== this.me) return this.ui.toast(`这是${this.nk ? this.nk(s.by) : s.by}盖的，留给 TA 自己拆吧`);
     const d = DEFS[s.k]; for (const [k, n] of Object.entries(d.cost || {})) this.give(k, Math.floor(n / 2), true);
     this.removeStruct(s); this.emit({ type: 'struct-', id: s.id, log: d.w * d.h >= 4 ? `拆掉了${d.n}` : null });
     SFX.dig(); this.burst((s.x + s.w / 2) * TILE, (s.y + s.h) * TILE, 'wood', 10); this.save();

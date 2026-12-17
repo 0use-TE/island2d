@@ -317,7 +317,7 @@ export class Renderer {
     else if (G.say.t > 0) add('me', G.say.text, px, py - 34, 'bub mine');
     for (const r of G.others.values()) {
       if (!r.online || !r.has) continue; const x = r.boat ? r.bx : r.x, y = r.boat ? r.by - 8 : r.y;
-      if (r.sayT > 0) add('p' + r.name, r.say, x, y - 34, 'bub'); else if (this.showNames) add('p' + r.name, r.name, x, y - 32, 'tag friend');
+      if (r.sayT > 0) add('p' + r.name, r.say, x, y - 34, 'bub'); else if (this.showNames) add('p' + r.name, r.nick || r.name, x, y - 32, 'tag friend');
     }
     for (const n of G.npcs) {
       if (!n.out) continue; const d = Math.hypot(n.x - px, n.y - py);

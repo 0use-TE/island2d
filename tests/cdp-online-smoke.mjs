@@ -39,7 +39,7 @@ class CDP {
 async function main() {
   fs.mkdirSync(SHOTS, { recursive: true });
   try { fs.rmSync(PROFILE, { recursive: true, force: true }); } catch (e) { }
-  const A = { name: ('联A' + tag).slice(0, 12), pass: 'pet-pass-123' }, B = { name: ('联B' + tag).slice(0, 12), pass: 'pet-pass-123' };
+  const A = { name: ('netA' + tag).slice(0, 16), nick: '联A', pass: 'pet-pass-123' }, B = { name: ('netB' + tag).slice(0, 16), nick: '联B', pass: 'pet-pass-123' };
   const ra = await api('/register', null, A); A.token = ra.token;
   const rb = await api('/register', null, B); B.token = rb.token;
   await api('/me/look', A.token, { look });

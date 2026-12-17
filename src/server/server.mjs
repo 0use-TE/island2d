@@ -114,13 +114,14 @@ function failed(k, max, ms) { const f = fails.get(k) || { n: 0, until: 0 }; if (
 setInterval(() => { const now = Date.now(); for (const [k, f] of fails) if (f.until < now && !f.n) fails.delete(k); }, 600000).unref();
 
 // ---------------------------------------------------------------- 账号（data/accounts.json）
-// users[小写名字] = { name, salt, hash, look, created, lastSeen, banned, home, tokens: [{ h, exp }] }
+// users[小写账号] = { name(英文账号), nick(昵称), salt, hash, look, created, lastSeen, banned, home, tokens: [{ h, exp }] }
 const ACC = readJSON(ACC_F, { users: {} });
 const tokIdx = new Map();   // 令牌哈希 → 小写名字
 for (const [k, u] of Object.entries(ACC.users)) for (const t of u.tokens || []) tokIdx.set(t.h, k);
 let accTimer = null;
 const saveAcc = (now) => { clearTimeout(accTimer); accTimer = null; if (now) writeJSON(ACC_F, ACC); else accTimer = setTimeout(() => writeJSON(ACC_F, ACC), 800); };
-const NAME_RE = /^[\p{L}\p{N}_]{2,12}$/u;
+const NAME_RE = /^[A-Za-z][A-Za-z0-9_]{2,15}$/;      // 账号：英文字母开头，3–16 位字母、数字、下划线
+const cleanNick = v => str(v, 40).replace(/[\p{C}<>]/gu, '').trim().slice(0, 12);   // 昵称：随便起，1–12 个字
 const scrypt = (pass, salt) => new Promise((ok, no) => crypto.scrypt(pass, salt, 32, { N: 16384 }, (e, k) => e ? no(e) : ok(k.toString('hex'))));
 async function setPassword(u, pass) { u.salt = crypto.randomBytes(16).toString('hex'); u.hash = await scrypt(pass, u.salt); dropTokens(u); }
 async function checkPassword(u, pass) { const h = await scrypt(pass, u.salt); return crypto.timingSafeEqual(Buffer.from(h, 'hex'), Buffer.from(u.hash, 'hex')); }
@@ -137,7 +138,8 @@ function userOf(token) {
   const t = u.tokens.find(x => x.h === h); if (!t || t.exp < Date.now() || u.banned) return null;
   return u;
 }
-const pubUser = u => ({ name: u.name, look: u.look || null, home: u.home || null });
+const nickOf = u => u.nick || u.name;
+const pubUser = u => ({ name: u.name, nick: nickOf(u), look: u.look || null, home: u.home || null });
 
 // ---------------------------------------------------------------- 岛屿（data/islands/<id>.json，全部常驻内存）
 // st.meta = { name, kind: 'home' | 'public', owner(小写名字), access: 'open' | 'members' | 'pass', pass, members: [小写名字], max, paused, created }
@@ -192,7 +194,7 @@ function flush(isl) {
 }
 setInterval(() => { for (const isl of islands.values()) { const n = Object.keys(isl.st.world.tiles).length; prune(isl.st); if (Object.keys(isl.st.world.tiles).length !== n) touch(isl); } }, 600000).unref();
 const maxOf = isl => { const m = isl.st.meta; return Math.max(1, isl.st.meta.kind === 'home' ? Math.min(m.max || S.maxPlayers, S.maxPlayers) : (m.max || S.maxPlayers)); };
-const displayName = k => ACC.users[k]?.name || k;
+const displayName = k => ACC.users[k] ? nickOf(ACC.users[k]) : k;
 // 这个账号能不能进这座岛：'' = 能进；否则是原因
 function canEnter(u, isl, pass) {
   const m = isl.st.meta, k = u.name.toLowerCase();
@@ -207,7 +209,7 @@ function canEnter(u, isl, pass) {
 }
 function islandInfo(isl, u) {
   const m = isl.st.meta, k = u ? u.name.toLowerCase() : null, mine = !!k && m.owner === k;
-  const o = { id: isl.id, name: m.name, kind: m.kind, owner: m.owner ? displayName(m.owner) : null, mine, online: [...isl.clients.keys()], max: maxOf(isl), access: m.access, paused: !!m.paused, created: m.created };
+  const o = { id: isl.id, name: m.name, kind: m.kind, owner: m.owner ? displayName(m.owner) : null, mine, online: [...isl.clients.keys()], onlineNick: [...isl.clients.keys()].map(n => displayName(n.toLowerCase())), max: maxOf(isl), access: m.access, paused: !!m.paused, created: m.created };
   if (u) { o.need = canEnterDry(u, isl); const p = isl.st.players[u.name]; o.lastSeen = p ? p.lastSeen || p.first || 0 : 0; }
   if (mine || !u) { o.pass = m.pass || ''; o.members = (m.members || []).map(displayName); o.ownerMax = m.max || S.maxPlayers; }
   return o;
@@ -223,7 +225,7 @@ function visibleIslands(u) {
 function ensureHome(u) {
   if (u.home && islands.has(u.home)) return islands.get(u.home);
   if (!S.homes) return null;
-  const isl = createIsland({ name: `${u.name}的小岛`, kind: 'home', owner: u.name.toLowerCase(), access: 'members' });
+  const isl = createIsland({ name: `${nickOf(u)}的小岛`, kind: 'home', owner: u.name.toLowerCase(), access: 'members' });
   if (isl) { u.home = isl.id; saveAcc(); } return isl;
 }
 function kickFrom(isl, k, code, msg) {     // 把某个人（小写名字）从岛上请出去
@@ -304,21 +306,22 @@ async function api(req, res, p) {
     if (S.register === 'closed') return E(403, '服务器暂时不开放注册，找管理员开账号');
     if (S.register === 'code' && !(typeof b.code === 'string' && S.regCode && sameSecret(b.code.trim(), S.regCode))) return E(403, '注册码不对');
     if (locked('reg:' + ip)) return E(429, '注册太频繁了，等一会儿再试');
-    const name = str(b.name, 12).trim(), pass = typeof b.pass === 'string' ? b.pass : '';
-    if (!NAME_RE.test(name)) return E(400, '名字要 2–12 个字，只能用中文、字母、数字和下划线');
-    if (name.toLowerCase() === ADMIN_USER.toLowerCase()) return E(400, '这个名字不能用');
+    const name = str(b.name, 16).trim(), nick = cleanNick(b.nick), pass = typeof b.pass === 'string' ? b.pass : '';
+    if (!NAME_RE.test(name)) return E(400, '账号要 3–16 位，只能用英文字母、数字和下划线，并以字母开头');
+    if (name.toLowerCase() === ADMIN_USER.toLowerCase()) return E(400, '这个账号不能用');
+    if (!nick) return E(400, '起一个昵称吧');
     if (pass.length < 6 || pass.length > 72) return E(400, '密码至少 6 位');
-    const k = name.toLowerCase(); if (ACC.users[k]) return E(409, '这个名字已经有人用了');
-    const u = ACC.users[k] = { name, look: null, created: Date.now(), lastSeen: 0, banned: false, home: null, tokens: [] };
+    const k = name.toLowerCase(); if (ACC.users[k]) return E(409, '这个账号已经有人用了');
+    const u = ACC.users[k] = { name, nick, look: null, created: Date.now(), lastSeen: 0, banned: false, home: null, tokens: [] };
     await setPassword(u, pass); failed('reg:' + ip, 5, 60000);
-    ensureHome(u); const t = newToken(u); saveAcc(true); log('新账号', name);
+    ensureHome(u); const t = newToken(u); saveAcc(true); log('新账号', name, JSON.stringify(nick));
     return J({ token: t, me: pubUser(u), fresh: true });
   }
   if (p === '/api/login' && req.method === 'POST') {
-    const name = str(b.name, 12).trim(), k = name.toLowerCase(), pass = typeof b.pass === 'string' ? b.pass : '';
+    const name = str(b.name, 16).trim(), k = name.toLowerCase(), pass = typeof b.pass === 'string' ? b.pass : '';
     const w = locked('ip:' + ip) || locked('u:' + k); if (w) return E(429, `输错太多次了，${w} 秒后再试`);
     const u = ACC.users[k];
-    if (!u || !(await checkPassword(u, pass))) { failed('ip:' + ip, 10, 60000); failed('u:' + k, 5, 60000); return E(401, '名字或密码不对'); }
+    if (!u || !(await checkPassword(u, pass))) { failed('ip:' + ip, 10, 60000); failed('u:' + k, 5, 60000); return E(401, '账号或密码不对'); }
     if (u.banned) return E(403, '这个账号被封禁了，找管理员');
     fails.delete('u:' + k); ensureHome(u);
     return J({ token: newToken(u), me: pubUser(u), fresh: !u.look });
@@ -328,6 +331,12 @@ async function api(req, res, p) {
   const u = userOf(token); if (!u) return E(401, '请先登录', { login: true });
   if (p === '/api/logout' && req.method === 'POST') { const h = sha(token); u.tokens = u.tokens.filter(x => x.h !== h); tokIdx.delete(h); saveAcc(); return J({ ok: true }); }
   if (p === '/api/me') { ensureHome(u); return J({ me: pubUser(u) }); }
+  if (p === '/api/me/nick' && req.method === 'POST') {
+    const n = cleanNick(b.nick); if (!n) return E(400, '昵称不能为空');
+    u.nick = n; saveAcc();
+    for (const i of islands.values()) { const pl = i.st.players[u.name]; if (pl) { pl.nick = n; touch(i); } if (i.clients.has(u.name)) broadcast(i, { t: 'nick', name: u.name, nick: n }); }
+    return J({ ok: true, me: pubUser(u) });
+  }
   if (p === '/api/me/look' && req.method === 'POST') { const l = cleanLook(b.look); if (!l) return E(400, '外观不对'); u.look = l; saveAcc(); return J({ ok: true }); }
   if (p === '/api/me/password' && req.method === 'POST') {
     const w = locked('u:' + u.name.toLowerCase()); if (w) return E(429, `输错太多次了，${w} 秒后再试`);
@@ -389,7 +398,7 @@ async function adminApi(req, res, p, b, token, ip, J, E) {
     return J(reviews);
   }
   if (p === 'state') {
-    const users = Object.values(ACC.users).map(u => ({ name: u.name, created: u.created, lastSeen: u.lastSeen || 0, banned: !!u.banned, home: u.home || null, online: onlineWhere(u.name) }));
+    const users = Object.values(ACC.users).map(u => ({ name: u.name, nick: nickOf(u), created: u.created, lastSeen: u.lastSeen || 0, banned: !!u.banned, home: u.home || null, online: onlineWhere(u.name) }));
     const mem = process.memoryUsage();
     return J({
       uptime: Date.now() - STARTED, mem: mem.rss, node: process.version, settings: S, adminUser: ADMIN_USER,
@@ -604,7 +613,7 @@ function onConnection(ws) {
     const lk = cleanLook(m.look); if (lk && !u.look) { u.look = lk; saveAcc(); }
     const st = isl.st, first = !st.players[name];
     const me = st.players[name] || (st.players[name] = { look: null, inv: null, player: null, first: Date.now(), lastSeen: 0 });
-    me.look = u.look || me.look; me.online = Date.now();
+    me.look = u.look || me.look; me.nick = nickOf(u); me.online = Date.now();
     const since = me.lastSeen || 0;
     prune(st);
     const myPets = cleanPetAccount(u.pets);
@@ -613,13 +622,13 @@ function onConnection(ws) {
     isl.petPos.delete(name);
     const otherPets = [...isl.clients.keys()].filter(n => n !== name).map(n => ({ name: n, pub: isl.petState.get(n) || null, pos: isl.petPos.get(n) || null })).filter(o => o.pub);
     ws.send({
-      t: 'welcome', you: name, island: st.meta.name, islandId: isl.id, kind: st.meta.kind, owner: st.meta.owner ? displayName(st.meta.owner) : null, seed: st.seed, clock: clockNow(st), now: Date.now(), first, since,
+      t: 'welcome', you: name, youNick: nickOf(u), island: st.meta.name, islandId: isl.id, kind: st.meta.kind, owner: st.meta.owner ? displayName(st.meta.owner) : null, seed: st.seed, clock: clockNow(st), now: Date.now(), first, since,
       world: st.world, boatBy: isl.boatBy, me: first ? null : { inv: me.inv, player: me.player },
       pets: { mine: myPets, others: otherPets },
-      others: Object.entries(st.players).filter(([n]) => n !== name).map(([n, p]) => ({ name: n, look: p.look, online: isl.clients.has(n), lastSeen: p.lastSeen, pos: isl.clients.has(n) ? isl.pos[n] || null : null })),
+      others: Object.entries(st.players).filter(([n]) => n !== name).map(([n, p]) => ({ name: n, nick: p.nick || displayName(n.toLowerCase()), look: p.look, online: isl.clients.has(n), lastSeen: p.lastSeen, pos: isl.clients.has(n) ? isl.pos[n] || null : null })),
       mail: st.mail.slice(-80), log: re ? [] : st.log.filter(e => e.at > since && e.by !== name).slice(-40),
     });
-    broadcast(isl, { t: 'join', name, look: me.look, re: re ? 1 : 0 }, name);
+    broadcast(isl, { t: 'join', name, nick: me.nick, look: me.look, re: re ? 1 : 0 }, name);
     log(`${name} ${re ? '重新连上' : '进入'}「${st.meta.name}」(在线 ${isl.clients.size})`); touch(isl);
   }
   function leave() {     // 先留 5 秒：刷新页面、切网络马上回来的话，别人看不到"离开/上岛"刷屏

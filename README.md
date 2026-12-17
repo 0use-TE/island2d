@@ -2,7 +2,7 @@
 
 [MIT License](LICENSE) · Copyright © 2026 0use-TE
 
-一款支持单人离线和多人联机的 2D 像素沙盒游戏。玩家乘坐「海鸥号」遭遇暴风雨，醒来后在岛上采集、种植、建造和探索。美术由 JavaScript 绘制，客户端使用 Canvas 2D，服务端使用 Node.js 内置模块。
+一款必须登录游玩的 2D 像素沙盒游戏，一个人在自己的小岛上玩，也可以多人联机。玩家乘坐「海鸥号」遭遇暴风雨，醒来后在岛上采集、种植、建造和探索。美术由 JavaScript 绘制，客户端使用 Canvas 2D，服务端使用 Node.js 内置模块。
 
 **给接手项目的人和 AI**　仓库根目录下的 `src/` 是应用目录。先读本页，再按任务定位源码。当前重点是角色编辑器、外观图鉴和开场剧情。其他玩法已有部分实现，不能仅凭代码存在就认定体验已经过开发者确认。
 
@@ -22,7 +22,7 @@ node src/server/server.mjs
 
 | 入口 | 使用场景 |
 | --- | --- |
-| [游戏首页](http://localhost:8790/) | 玩家登录、选岛、离线游玩 |
+| [游戏首页](http://localhost:8790/) | 玩家登录、选岛（没有离线模式） |
 | [开发者工作台](http://localhost:8790/studio) | 登录后浏览素材、试穿、播放剧情、预览 UI |
 | [运营后台](http://localhost:8790/admin) | 管理账号、岛屿、服务器设置和备份 |
 
@@ -30,13 +30,13 @@ node src/server/server.mjs
 
 ## 先找对要改的地方
 
-[服务端入口](src/server/server.mjs) 提供 HTTP 页面、API 和 WebSocket `/ws`，在游戏首页注入 `window.ISLAND_NET`。[客户端入口](src/js/main.js) 选择联机数据或离线存档，按种子生成世界，创建 Game，在首次进岛时播放开场，随后启动游戏循环。
+[服务端入口](src/server/server.mjs) 提供 HTTP 页面、API 和 WebSocket `/ws`，在游戏首页注入 `window.ISLAND_NET`。[客户端入口](src/js/main.js) 先登录进岛，按服务器发来的种子生成世界，创建 Game，在首次进岛时播放开场，随后启动游戏循环。
 
 | 开发任务 | 先读这些文件 | 需要一起检查的地方 |
 | --- | --- | --- |
 | 发型、衣服、脸部、动作 | [farmer.js](src/js/farmer.js)、[creator.js](src/js/creator.js) | [art.js](src/js/art.js) 中的 LOOK_OPTS、LOOK_DEF，服务端 cleanLook，图鉴和实际角色 |
 | 树木、建筑、作物、道具 | [art.js](src/js/art.js)、[render.js](src/js/render.js) | [world.js](src/js/world.js) 的 DEFS、[ui.js](src/js/ui.js) 的 ITEMS、图鉴变体 |
-| 地图、移动、碰撞、存档 | [world.js](src/js/world.js)、[game.js](src/js/game.js) | 岛屿种子、已有建筑坐标、离线与联机读写 |
+| 地图、移动、碰撞、存档 | [world.js](src/js/world.js)、[game.js](src/js/game.js) | 岛屿种子、已有建筑坐标、服务器存档读写 |
 | 采集、制作、建造、经营 | [actions.js](src/js/actions.js) | 物品定义、背包、网络同步和服务器校验 |
 | 开场分镜、字幕、声音 | [intro.js](src/js/intro.js)、[intro.html](src/intro.html) | playIntro、shots、LINES，第二镜头的邮轮客房由 cabinWall 绘制 |
 | 游戏界面、设置 | [index.html](src/index.html)、[ui.js](src/js/ui.js)、[settings.js](src/js/settings.js) | 游戏样式在 HTML 内，检查窄屏、滚动和触摸操作 |
@@ -73,11 +73,10 @@ node src/server/server.mjs
 
 | 数据 | 默认位置 |
 | --- | --- |
-| 离线进度 | 浏览器 localStorage 的 `our-island-2d`，按协议、主机和端口隔离 |
 | 联机账号、服务器设置 | `src/server/data/accounts.json`、`src/server/data/server.json` |
 | 岛屿与备份 | `src/server/data/islands/`、`src/server/data/backups/` |
 
-**开发期不考虑存档兼容。** 存档格式可以随时改，不写迁移；格式变了就删掉 `src/server/data/` 和浏览器里的 `our-island-2d` 重新开始。正式上线前再定版本和迁移规则，见 [路线图](docs/路线图.md)。
+**开发期不考虑存档兼容。** 存档格式可以随时改，不写迁移；格式变了就删掉 `src/server/data/` 下的 `accounts.json`、`islands/`、`backups/` 重新开始。正式上线前再定版本和迁移规则，见 [路线图](docs/路线图.md)。
 
 修改地形算法时，比较相同种子在更新前后的海岸线、出生点和建筑位置。升级前备份并验证恢复，代码回退不会自动回退存档。不要提交 `src/server/.env`、运行数据、玩家凭据或真实备份。
 

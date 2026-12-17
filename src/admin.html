@@ -223,10 +223,10 @@ function renderIslands() {
 }
 function renderUsers() {
   const q = $('uSearch').value.trim().toLowerCase();
-  const list = D.users.filter(u => !q || u.name.toLowerCase().includes(q));
+  const list = D.users.filter(u => !q || u.name.toLowerCase().includes(q) || (u.nick || '').toLowerCase().includes(q));
   if (!list.length) { $('users').innerHTML = '<div class="card empty">还没有账号</div>'; return; }
-  $('users').innerHTML = table(['名字', '注册', '上次在线', '状态', ''], list.map(u => [
-    `<b>${esc(u.name)}</b>`, `<span class="muted">${new Date(u.created).toLocaleDateString()}</span>`, u.online ? `<span class="tag on">在「${esc(u.online)}」</span>` : ago(u.lastSeen),
+  $('users').innerHTML = table(['账号 / 昵称', '注册', '上次在线', '状态', ''], list.map(u => [
+    `<b>${esc(u.name)}</b>${u.nick && u.nick !== u.name ? `<br><span class="muted">${esc(u.nick)}</span>` : ''}`, `<span class="muted">${new Date(u.created).toLocaleDateString()}</span>`, u.online ? `<span class="tag on">在「${esc(u.online)}」</span>` : ago(u.lastSeen),
     u.banned ? '<span class="tag bad">封禁</span>' : '正常',
     `<div class="acts"><button data-u="pw" data-n="${esc(u.name)}">重置密码</button><button data-u="ban" data-n="${esc(u.name)}">${u.banned ? '解封' : '封禁'}</button><button class="danger" data-u="del" data-n="${esc(u.name)}">删除</button></div>`,
   ]), ['', 'hide', '', '', '']);

@@ -52,7 +52,6 @@ export function joinIsland(ui) {
     const box = el('div', 'glass'); box.id = 'join'; document.getElementById('loading').append(box);
     const view = html => { box.innerHTML = html; box.scrollTop = 0; return id => box.querySelector('#' + id); };
     const errOf = $ => t => { const e = $('jErr'); if (e) e.textContent = t || ''; };
-    const offline = () => { window.__soloLook = c.look || randomLook(); box.remove(); resolve(null); };
     const busyBtn = async (b, fn) => { if (b.disabled) return; b.disabled = true; try { await fn(); } finally { b.disabled = false; } };
 
     start();
@@ -67,32 +66,34 @@ export function joinIsland(ui) {
     }
     function screenDown(msg) {
       const $ = view(`<h2>连不上服务器</h2><p class="fine">${esc(msg)}。确认服务器开着、地址没错。</p>
-        <div class="row"><button type="button" id="jOff">先一个人离线玩</button><button type="button" id="jRetry" class="pri">再试一次</button></div>`);
-      $('jRetry').onclick = start; $('jOff').onclick = offline;
+        <div class="row"><button type="button" id="jRetry" class="pri">再试一次</button></div>`);
+      $('jRetry').onclick = start;
     }
 
     // ---- 登录 / 注册
     function screenLogin(mode) {
       const reg = mode === 'reg', closed = info.register === 'closed';
       const $ = view(`<h2>${reg ? '注册账号' : '登录'}</h2>
-        <label>名字<input id="jName" maxlength="12" autocomplete="username" placeholder="2–12 个字，游戏里大家看到的就是它"></label>
+        <label>账号<input id="jName" maxlength="16" autocomplete="username" autocapitalize="off" spellcheck="false" inputmode="latin" placeholder="${reg ? '英文字母开头，3–16 位字母、数字或下划线' : '注册时填的英文账号'}"></label>
+        ${reg ? '<label>昵称<input id="jNick" maxlength="12" autocomplete="nickname" placeholder="随便起，游戏里大家看到的就是它"></label>' : ''}
         <label>密码<input id="jPass" type="password" maxlength="72" autocomplete="${reg ? 'new-password' : 'current-password'}" placeholder="${reg ? '至少 6 位' : ''}"></label>
         ${reg ? '<label>再输一次密码<input id="jPass2" type="password" maxlength="72" autocomplete="new-password"></label>' : ''}
         ${reg && info.register === 'code' ? '<label>注册码<input id="jCode" maxlength="32" autocomplete="off" placeholder="找管理员要"></label>' : ''}
         <p id="jErr" role="alert"></p>
         <div class="row"><button type="button" id="jSwap">${reg ? '已有账号，去登录' : closed ? '' : '没有账号？注册'}</button><button type="button" id="jGo" class="pri">${reg ? '注册并上岛' : '登录'}</button></div>
-        <p class="fine">${reg ? '没有邮箱找回：忘了密码只能找管理员重置。' + (info.homes ? '注册后你会自动有一座自己的小岛。' : '') : closed ? '服务器暂时不开放注册，找管理员开账号。' : ''}
-          <a href="#" id="jOff">不登录，离线一个人玩</a></p>`);
+        <p class="fine">${reg ? '没有邮箱找回：忘了密码只能找管理员重置。' + (info.homes ? '注册后你会自动有一座自己的小岛。' : '') : closed ? '服务器暂时不开放注册，找管理员开账号。' : ''}</p>`);
       const err = errOf($); $('jName').value = c.name || '';
       if (!$('jSwap').textContent) $('jSwap').remove(); else $('jSwap').onclick = () => screenLogin(reg ? 'login' : 'reg');
-      $('jOff').onclick = e => { e.preventDefault(); offline(); };
+      $('jName').oninput = () => { const v = $('jName').value, f = v.replace(/[^A-Za-z0-9_]/g, ''); if (v !== f) { $('jName').value = f; err('账号只能用英文字母、数字和下划线'); } };
       const go = () => busyBtn($('jGo'), async () => {
-        const name = $('jName').value.trim(), pass = $('jPass').value;
-        if (!name || !pass) return err('名字和密码都要填');
+        const name = $('jName').value.trim(), pass = $('jPass').value, nick = $('jNick')?.value.trim() || '';
+        if (!name || !pass) return err('账号和密码都要填');
+        if (reg && !/^[A-Za-z][A-Za-z0-9_]{2,15}$/.test(name)) return err('账号要 3–16 位，英文字母开头，只能用字母、数字和下划线');
+        if (reg && !nick) return err('起一个昵称吧');
         if (reg && pass !== $('jPass2').value) return err('两次密码不一样');
         err(''); ui.status(reg ? '正在注册……' : '正在登录……');
         try {
-          const r = await API(reg ? '/register' : '/login', { name, pass, code: $('jCode')?.value || '' });
+          const r = await API(reg ? '/register' : '/login', { name, nick, pass, code: $('jCode')?.value || '' });
           Object.assign(c, { token: r.token, name: r.me.name }); saveCred(c); me = r.me; ui.status(''); afterLogin();
         } catch (e) { ui.status(''); err(e.message); }
       });
@@ -123,12 +124,11 @@ export function joinIsland(ui) {
 
     // ---- 岛屿列表
     async function screenList(msg, passFor) {
-      const $ = view(`<div class="jl-top"><h2>你好，${esc(me.name)}</h2><span><button type="button" id="jLk">外观</button><button type="button" id="jPw">改密码</button><button type="button" id="jOut">退出登录</button></span></div>
-        <p id="jErr" role="alert"></p><div id="jList" class="jl"><p class="fine">正在读岛屿列表……</p></div><p class="fine"><a href="#" id="jOff">离线一个人玩（存在这台设备上）</a></p>`);
+      const $ = view(`<div class="jl-top"><h2>你好，${esc(me.nick || me.name)}</h2><span><button type="button" id="jNk">昵称</button><button type="button" id="jLk">外观</button><button type="button" id="jPw">改密码</button><button type="button" id="jOut">退出登录</button></span></div>
+        <p id="jErr" role="alert"></p><div id="jList" class="jl"><p class="fine">正在读岛屿列表……</p></div><p class="fine">账号：${esc(me.name)}</p>`);
       const err = errOf($); err(msg);
-      $('jLk').onclick = () => screenLook(false); $('jPw').onclick = screenPassword;
+      $('jLk').onclick = () => screenLook(false); $('jPw').onclick = screenPassword; $('jNk').onclick = screenNick;
       $('jOut').onclick = async () => { try { await API('/logout', {}); } catch (e) { } c.token = ''; c.island = ''; saveCred(c); me = null; screenLogin('login'); };
-      $('jOff').onclick = e => { e.preventDefault(); offline(); };
       let list; try { const r = await API('/islands'); list = r.islands; me = r.me; } catch (e) { if (e.login) { c.token = ''; saveCred(c); return screenLogin('login'); } return err(e.message); }
       const L = $('jList'); L.innerHTML = '';
       const groups = [['我的小岛', i => i.mine], ['好友的小岛', i => !i.mine && i.kind === 'home'], ['公共岛', i => i.kind === 'public']];
@@ -138,7 +138,7 @@ export function joinIsland(ui) {
         if (!items.length) { L.append(el('p', 'fine', info.homes ? '还没有，刷新一下试试' : '服务器关掉了个人小岛，去公共岛玩吧')); continue; }
         for (const i of items) {
           const r = el('div', 'jl-row');
-          const who = i.online.length ? `${i.online.length}/${i.max} 在线：${i.online.join('、')}` : `0/${i.max} 在线`;
+          const who = i.online.length ? `${i.online.length}/${i.max} 在线：${(i.onlineNick || i.online).join('、')}` : `0/${i.max} 在线`;
           r.innerHTML = `<div class="jl-n"><b>${esc(i.name)}</b><small>${i.kind === 'home' && !i.mine ? esc(i.owner) + ' 的岛 · ' : ''}${esc(who)}${i.lastSeen ? ' · 上次来是' + ago(i.lastSeen) : ''}</small></div>`;
           const act = el('div', 'jl-a');
           if (i.need) act.append(el('span', 'jl-tag', NEED[i.need] || i.need));
@@ -164,7 +164,7 @@ export function joinIsland(ui) {
         <label id="mPassL">口令<input id="mPass" maxlength="32" autocomplete="off" placeholder="告诉朋友这个口令"></label>
         <label>同时在线最多<select id="mMax">${opts}</select></label>
         <div><b class="fine">好友</b><div id="mMem" class="jl-mem"></div>
-          <div class="jl-add"><input id="mAdd" maxlength="12" placeholder="好友的名字（对方要先注册）" aria-label="好友的名字"><button type="button" id="mAddB">邀请</button></div></div>
+          <div class="jl-add"><input id="mAdd" maxlength="16" autocapitalize="off" spellcheck="false" placeholder="好友的英文账号（对方要先注册）" aria-label="好友的账号"><button type="button" id="mAddB">邀请</button></div></div>
         <p class="fine">把链接发给好友，登录后就直接进你的岛：<br><code id="mLink"></code> <button type="button" id="mCopy">复制</button></p>
         <p id="jErr" role="alert"></p>
         <div class="row"><button type="button" id="mReset" class="danger">重置小岛</button><button type="button" id="mBack">返回</button><button type="button" id="mSave" class="pri">保存</button></div>`);
@@ -183,6 +183,17 @@ export function joinIsland(ui) {
         if (!confirm('重置后整座岛会换成一张新地图，建筑、田地、所有人的背包都清空（服务器会先备份）。确定吗？')) return;
         busyBtn($('mReset'), async () => { try { await API('/my-island/reset', {}); screenList('小岛已经重置'); } catch (e) { err(e.message); } });
       };
+    }
+
+    // ---- 改昵称
+    function screenNick() {
+      const $ = view(`<h2>改昵称</h2><label>昵称<input id="nNick" maxlength="12" autocomplete="nickname" placeholder="随便起，游戏里大家看到的就是它"></label>
+        <p class="fine">账号 ${esc(me.name)} 不能改，登录和邀请好友用账号。</p>
+        <p id="jErr" role="alert"></p><div class="row"><button type="button" id="nBack">返回</button><button type="button" id="nGo" class="pri">保存</button></div>`);
+      const err = errOf($); $('nNick').value = me.nick || ''; $('nBack').onclick = () => screenList();
+      const go = () => busyBtn($('nGo'), async () => { try { const r = await API('/me/nick', { nick: $('nNick').value }); me = r.me; screenList('昵称改好了'); } catch (e) { err(e.message); } });
+      $('nGo').onclick = go; $('nNick').onkeydown = e => { if (e.key === 'Enter') go(); };
+      setTimeout(() => $('nNick').focus(), 50);
     }
 
     // ---- 改密码
@@ -236,7 +247,7 @@ export function welcomeToSave(w) {
 // ---------------------------------------------------------------- 游戏里的联机部分（混入 Game）
 export const netActions = {
   attachNet(net, w, name) {
-    Object.assign(this, { net, me: name, island: w.island, mail: w.mail || [], ac: 0, _pa: null, _posT: 0, _posLast: '', _posIdle: 0 });
+    Object.assign(this, { net, me: name, myNick: w.youNick || name, island: w.island, mail: w.mail || [], ac: 0, _pa: null, _posT: 0, _posLast: '', _posIdle: 0 });
     this.others = new Map();
     this._ck = { at: performance.now(), min: w.clock }; this._ckLast = this.clock = w.clock;
     document.body.classList.add('net');
@@ -249,11 +260,12 @@ export const netActions = {
     const H = {
       pos: m => this.onPos(m),
       op: m => this.applyOp(m.op, m.by),
-      join: m => { const r = this.addOther({ name: m.name, look: m.look, online: true }); r.has = false; this._posLast = ''; if (!m.re) { this.notify(`${m.name} 上岛了`); this.ui.toast(`${m.name} 上岛了`); this.chatLine(null, `${m.name} 上岛了`); SFX.open(); } this.netStatus(); },
-      leave: m => { const r = this.others.get(m.name); if (r) { r.online = false; r.has = false; r.lastSeen = m.lastSeen; } this.chatLine(null, `${m.name} 离开了小岛`); this.netStatus(); },
+      join: m => { const r = this.addOther({ name: m.name, nick: m.nick, look: m.look, online: true }); r.has = false; this._posLast = ''; if (!m.re) { this.notify(`${this.nk(m.name)} 上岛了`); this.ui.toast(`${this.nk(m.name)} 上岛了`); this.chatLine(null, `${this.nk(m.name)} 上岛了`); SFX.open(); } this.netStatus(); },
+      leave: m => { const r = this.others.get(m.name); if (r) { r.online = false; r.has = false; r.lastSeen = m.lastSeen; } this.chatLine(null, `${this.nk(m.name)} 离开了小岛`); this.netStatus(); },
       look: m => { const r = this.others.get(m.name); if (r) this.addOther({ name: m.name, look: m.look, online: r.online }); },
-      chat: m => { this.notify(`${m.name}：${m.text}`); this.chatLine(m.name, m.text); const r = this.others.get(m.name); if (r) { r.say = m.text; r.sayT = 7; } SFX.pop(); },
-      emote: m => { const r = this.others.get(m.name); if (r) { r.waveT = 1.6; r.say = '（挥手）'; r.sayT = 2; } this.ui.toast(`${m.name} 向你挥手`); },
+      chat: m => { this.notify(`${this.nk(m.name)}：${m.text}`); this.chatLine(m.name, m.text); const r = this.others.get(m.name); if (r) { r.say = m.text; r.sayT = 7; } SFX.pop(); },
+      emote: m => { const r = this.others.get(m.name); if (r) { r.waveT = 1.6; r.say = '（挥手）'; r.sayT = 2; } this.ui.toast(`${this.nk(m.name)} 向你挥手`); },
+      nick: m => { if (m.name === this.me) this.myNick = m.nick; else { const r = this.others.get(m.name); if (r) r.nick = m.nick; } this.netStatus(); },
       petState: m => this.pets?.onNet(m),
       petPos: m => this.pets?.onNet(m),
       mail: m => this.onMail(m.m),
@@ -297,11 +309,12 @@ export const netActions = {
   },
 
   // ---- 朋友的角色 ----
+  nk(n) { return n === this.me ? this.myNick || n : this.others?.get(n)?.nick || n; },   // 账号 → 昵称
   addOther(o) {
     let r = this.others.get(o.name); const key = JSON.stringify(o.look || {});
     if (!r) { r = { name: o.name, x: 0, y: 0, tx: 0, ty: 0, d: 0, mv: 0, anim: 0, ac: 0, act: null, has: false, say: '', sayT: 0, waveT: 0, look: null, boat: false }; this.others.set(o.name, r); }
     if (!r.sheet || (o.look && r.lookKey !== key)) { r.look = o.look || r.look || {}; r.sheet = charSheet(r.look); r.lookKey = key; }
-    r.online = !!o.online; if (o.lastSeen) r.lastSeen = o.lastSeen;
+    if (o.nick) r.nick = o.nick; r.online = !!o.online; if (o.lastSeen) r.lastSeen = o.lastSeen;
     if (!r.online) r.has = false;
     if (o.pos) this.onPos({ ...o.pos, name: o.name });
     return r;
@@ -332,9 +345,9 @@ export const netActions = {
   },
   netStatus() {
     const s = document.querySelector('#title small'); if (!s || !this.others) return;
-    const fr = [...this.others.values()], on = fr.filter(r => r.online).map(r => r.name);
+    const fr = [...this.others.values()], on = fr.filter(r => r.online).map(r => r.nick || r.name);
     const last = fr.filter(r => !r.online && r.lastSeen).sort((a, b) => b.lastSeen - a.lastSeen)[0];
-    s.textContent = `「${this.island}」· ` + (on.length ? on.join('、') + ' 在线' : last ? `${last.name} ${ago(last.lastSeen)}来过` : '等朋友上岛');
+    s.textContent = `「${this.island}」· ` + (on.length ? on.join('、') + ' 在线' : last ? `${last.nick || last.name} ${ago(last.lastSeen)}来过` : '等朋友上岛');
   },
 
   // ---- 世界变化（别人做的） ----
@@ -343,8 +356,8 @@ export const netActions = {
     switch (o.type) {
       case 'struct+': if (DEFS[o.k] && !DEFS[o.k].fixed && !this.structs.some(s => s.id === o.id)) {
         const s = this.addStruct(o.k, o.x, o.y, { id: o.id, by: o.by || by, npc: o.npc, roof: o.roof, text: o.text });
-        if (o.k === 'house') this.chatLine(null, s.npc ? `${by} 盖了一间小木屋，${s.npc.name} 搬了进来` : `${by} 盖了一间小木屋`);
-        if (o.k === 'sign') this.chatLine(null, `${by} 立了一块留言牌`);
+        if (o.k === 'house') this.chatLine(null, s.npc ? `${this.nk(by)} 盖了一间小木屋，${s.npc.name} 搬了进来` : `${this.nk(by)} 盖了一间小木屋`);
+        if (o.k === 'sign') this.chatLine(null, `${this.nk(by)} 立了一块留言牌`);
       } break;
       case 'struct-': { const s = this.structs.find(q => q.id === o.id); if (s) this.removeStruct(s); break; }
       case 'tile': {
@@ -387,7 +400,7 @@ export const netActions = {
   chatLine(name, text) {
     if (!this.chatEl) return;
     const d = el('div', 'cl' + (name ? '' : ' sys'));
-    if (name) d.append(el('b', '', name + '：'));
+    if (name) d.append(el('b', '', this.nk(name) + '：'));
     d.append(document.createTextNode(text)); this.chatEl.append(d);
     while (this.chatEl.children.length > 30) this.chatEl.firstChild.remove();
     setTimeout(() => d.classList.add('old'), 15000);
@@ -399,8 +412,8 @@ export const netActions = {
     if (this.mail.some(x => x.id === m.id)) return;
     this.mail.push(m);
     if (m.from !== this.me) {
-      this.unread++; this.notify(`${m.from} 寄来一封信`); this.ui.toast(`${m.from} 给你寄了一封信${m.gift ? '，还附了礼物' : ''}`);
-      this.chatLine(null, `${m.from} 寄来一封信，去村口的信箱看看`); SFX.open();
+      this.unread++; this.notify(`${this.nk(m.from)} 寄来一封信`); this.ui.toast(`${this.nk(m.from)} 给你寄了一封信${m.gift ? '，还附了礼物' : ''}`);
+      this.chatLine(null, `${this.nk(m.from)} 寄来一封信，去村口的信箱看看`); SFX.open();
     }
     if (this.mailVisible()) this.openNetMail();
   },
@@ -416,10 +429,10 @@ export const netActions = {
     if (!list.length) box.append(el('p', '', '信箱还是空的。给朋友写第一封信吧，还可以附上礼物。'));
     for (const m of list) {
       const mine = m.from === this.me, d = el('div', 'letter' + (mine ? ' mine' : ''));
-      d.append(el('div', 'lh', mine ? `你寄出的 · ${ago(m.at)}` : `${m.from} 寄来 · ${ago(m.at)}`));
+      d.append(el('div', 'lh', mine ? `你寄出的 · ${ago(m.at)}` : `${this.nk(m.from)} 寄来 · ${ago(m.at)}`));
       if (m.text) d.append(el('div', '', m.text));
       if (m.gift) {
-        const st = m.claimed ? (m.claimed === this.me ? '（你已收下）' : `（${m.claimed} 收下了）`) : mine ? '（对方还没收）' : '';
+        const st = m.claimed ? (m.claimed === this.me ? '（你已收下）' : `（${this.nk(m.claimed)} 收下了）`) : mine ? '（对方还没收）' : '';
         d.append(el('div', 'gift', '礼物：' + fmtG(m.gift) + st));
         if (!mine && !m.claimed) { const b = el('button', 'pri', '收下礼物'); b.onclick = () => { b.disabled = true; this.net.send({ t: 'claim', id: m.id }); }; d.append(b); }
       }

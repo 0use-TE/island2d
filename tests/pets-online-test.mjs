@@ -33,8 +33,8 @@ class Client {
 
 async function main() {
   if (typeof WebSocket === 'undefined') throw new Error('Node 25 应有全局 WebSocket');
-  const A = { name: ('宠A' + tag).slice(0, 12), pass: 'pet-pass-123' };
-  const B = { name: ('宠B' + tag).slice(0, 12), pass: 'pet-pass-123' };
+  const A = { name: ('petA' + tag).slice(0, 16), nick: '宠A', pass: 'pet-pass-123' };
+  const B = { name: ('petB' + tag).slice(0, 16), nick: '宠B', pass: 'pet-pass-123' };
   const ra = await api('/register', null, A); A.token = ra.token;
   const rb = await api('/register', null, B); B.token = rb.token;
   const Aislands = (await api('/islands', A.token)).islands;
