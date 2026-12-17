@@ -48,6 +48,14 @@ function heroCanvas(look) {
   draw(); return cv;
 }
 
+// 密码框右边加一个「显示 / 隐藏」按钮
+function pwToggle(inp) {
+  const wrap = el('span', 'pw'), b = el('button', 'pw-eye', '显示'); b.type = 'button'; b.setAttribute('aria-label', '显示密码'); b.setAttribute('aria-pressed', 'false');
+  inp.replaceWith(wrap); wrap.append(inp, b);
+  b.onmousedown = e => e.preventDefault();      // 点按钮时光标留在输入框里
+  b.onclick = () => { const show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; b.textContent = show ? '隐藏' : '显示'; b.setAttribute('aria-label', show ? '隐藏密码' : '显示密码'); b.setAttribute('aria-pressed', String(show)); };
+}
+
 // ---------------------------------------------------------------- 账号接口
 async function API(p, body) {
   const c = loadCred(), h = { 'Content-Type': 'application/json' }; if (c.token) h.Authorization = 'Bearer ' + c.token;
@@ -65,7 +73,7 @@ export function joinIsland(ui) {
     const c = loadCred(); let me = null, info = { register: 'open', homes: true, maxPlayers: 8 };
     let hashId = ''; try { hashId = decodeURIComponent(location.hash.slice(1)); } catch (e) { }
     const box = el('div', 'glass'); box.id = 'join'; document.getElementById('loading').append(box);
-    const view = html => { box.innerHTML = '<div class="jb">' + html + '</div>'; box.firstChild.scrollTop = 0; return id => box.querySelector('#' + id); };   // 外框不动，里层 .jb 滚动
+    const view = html => { box.innerHTML = '<div class="jb">' + html + '</div>'; box.firstChild.scrollTop = 0; box.querySelectorAll('input[type=password]').forEach(pwToggle); return id => box.querySelector('#' + id); };   // 外框不动，里层 .jb 滚动
     const errOf = $ => t => { const e = $('jErr'); if (e) e.textContent = t || ''; };
     const busyBtn = async (b, fn) => { if (b.disabled) return; b.disabled = true; try { await fn(); } finally { b.disabled = false; } };
 

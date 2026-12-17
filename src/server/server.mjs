@@ -11,6 +11,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { cleanPetAccount, publicPet, cleanPetPos } from './pets.mjs';
 
@@ -37,6 +38,27 @@ const SET_F = path.join(DATA, 'server.json'), ACC_F = path.join(DATA, 'accounts.
 fs.mkdirSync(ISL_DIR, { recursive: true }); fs.mkdirSync(BAK_DIR, { recursive: true });
 const STARTED = Date.now();
 const log = (...a) => { const d = new Date(), p = n => String(n).padStart(2, '0'); console.log(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`, ...a); };
+// ---------------------------------------------------------------- 一个存档目录只许一个服务器用
+// 两个服务器（比如本机一个、另一台电脑通过同步盘一个）同时写同一个目录，会互相覆盖账号和岛屿，
+// 结果就是「密码明明对却登录不了」。启动时检查 data/server.lock，每 10 秒更新一次心跳。
+const LOCK_F = path.join(DATA, 'server.lock'), LOCK_ID = crypto.randomBytes(8).toString('hex'), LOCK_STALE = 30000;
+{
+  let other = null; try { other = JSON.parse(fs.readFileSync(LOCK_F, 'utf8')); } catch (e) { }
+  if (other && other.id !== LOCK_ID && Date.now() - other.at < LOCK_STALE) {
+    console.error(`\n存档目录 ${DATA} 已经有一个服务器在用（${other.host} 上的进程 ${other.pid}，${Math.round((Date.now() - other.at) / 1000)} 秒前还在运行）。\n` +
+      `两个服务器同时写同一份存档会互相覆盖账号和岛屿。请先关掉那个，或者用 DATA_DIR 换一个存档目录。\n`);
+    process.exit(1);
+  }
+}
+const writeLock = () => {
+  try {
+    const cur = JSON.parse(fs.readFileSync(LOCK_F, 'utf8'));
+    if (cur.id !== LOCK_ID && Date.now() - cur.at < LOCK_STALE) console.error(`警告：${cur.host} 上的进程 ${cur.pid} 也在用这个存档目录，存档会被互相覆盖！`);
+  } catch (e) { }
+  try { fs.writeFileSync(LOCK_F, JSON.stringify({ id: LOCK_ID, host: os.hostname(), pid: process.pid, at: Date.now() })); } catch (e) { }
+};
+writeLock(); setInterval(writeLock, 10000).unref();
+const dropLock = () => { try { if (JSON.parse(fs.readFileSync(LOCK_F, 'utf8')).id === LOCK_ID) fs.unlinkSync(LOCK_F); } catch (e) { } };
 const readJSON = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return d; } };
 const writeJSON = (f, o) => { fs.writeFileSync(f + '.tmp', JSON.stringify(o)); fs.renameSync(f + '.tmp', f); };
 const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
@@ -719,5 +741,5 @@ server.listen(PORT, HOST, () => {
   log(`游戏文件 ${GAME}　存档 ${DATA}`);
   log(ADMIN_PASS ? `后台面板：/admin（管理员 ${ADMIN_USER}）` : '后台面板没开：在 server/.env 里设置 ADMIN_PASS');
 });
-const bye = () => { log('正在保存所有岛屿……'); for (const isl of islands.values()) flush(isl); try { writeJSON(ACC_F, ACC); } catch (e) { } process.exit(0); };
+const bye = () => { log('正在保存所有岛屿……'); for (const isl of islands.values()) flush(isl); try { writeJSON(ACC_F, ACC); } catch (e) { } dropLock(); process.exit(0); };
 process.on('SIGINT', bye); process.on('SIGTERM', bye);

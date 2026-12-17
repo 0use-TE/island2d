@@ -166,6 +166,9 @@ body.touch #joy{bottom:calc(96px * var(--hs,1))}body.touch #act{bottom:calc(104p
 #join{box-sizing:border-box;width:min(440px,100%);flex:0 1 auto;min-height:0;overflow:hidden;padding:6px 4px 6px 6px;display:flex;flex-direction:column;margin-top:6px;text-align:left}
 #join:has(.jl-mem){width:min(560px,100%)}      /* 我的小岛设置 */
 #join:has(.jp,.cr){width:min(720px,100%)}      /* 岛屿列表、捏人：内容多，放宽 */
+#join .pw{position:relative;display:flex}#join .pw input{flex:1;min-width:0;padding-right:62px}
+#join .pw-eye{position:absolute;right:5px;top:50%;transform:translateY(-50%);min-height:28px;height:28px;padding:0 9px;font-size:12px;background:#e8cc94;color:var(--wood2);text-shadow:none;box-shadow:none;border-width:1px}
+#join .pw-eye:active{transform:translateY(-50%)}
 #join>.jb{min-height:0;overflow:auto;padding:10px 10px 14px 14px;display:flex;flex-direction:column;gap:10px;scrollbar-gutter:stable}
 #join h2{margin:0;font:700 20px/1.2 "PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",sans-serif;color:var(--wood2)}
 #join label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);font-weight:700}
