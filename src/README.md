@@ -40,7 +40,7 @@ island2d/
    nano server/.env        # 把 ADMIN_PASS 改成一个长密码
    ```
 
-   管理员只有一个，就是 `.env` 里的 `ADMIN_USER` / `ADMIN_PASS`，只用来登录后台面板，不进游戏。改密码 = 改 `.env` 再重启。
+   管理员只有一个，就是 `.env` 里的 `ADMIN_USER` / `ADMIN_PASS`，只用来登录后台面板，不进游戏。改密码 = 改 `.env` 再重启。后台和 Studio 登录一次记住 30 天，重启服务器也不用重新登录；改了 `.env` 里的账号或密码，所有旧登录自动作废。
 
 3. 建数据库，把连接串写进 `server/.env`：
 

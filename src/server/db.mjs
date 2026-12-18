@@ -31,6 +31,11 @@ CREATE TABLE IF NOT EXISTS islands (
   updated_at  timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS islands_owner ON islands (owner);
+CREATE TABLE IF NOT EXISTS admin_sessions (
+  hash  text PRIMARY KEY,                 -- 令牌的 sha256，不存明文
+  exp   bigint NOT NULL,
+  k     text NOT NULL                     -- 登录时管理员账号密码的指纹；.env 里改了密码，旧登录全部作废
+);
 CREATE TABLE IF NOT EXISTS studio_reviews (
   id       text PRIMARY KEY,
   history  jsonb NOT NULL
@@ -82,6 +87,13 @@ export async function openDB(url, log) {
        ON CONFLICT (id) DO UPDATE SET kind=$2, owner=$3, name=$4, state=$5, updated_at=now()`,
       [id, st.meta.kind, st.meta.owner || null, st.meta.name, JSON.stringify(st)]),
     deleteIsland: id => q('DELETE FROM islands WHERE id = $1', [id]),
+
+    async loadAdminSessions(k) {
+      await q('DELETE FROM admin_sessions WHERE k <> $1 OR exp < $2', [k, Date.now()]);
+      const { rows } = await q('SELECT hash, exp FROM admin_sessions'); return rows.map(r => [r.hash, +r.exp]);
+    },
+    saveAdminSession: (hash, exp, k) => q('INSERT INTO admin_sessions (hash, exp, k) VALUES ($1,$2,$3) ON CONFLICT (hash) DO UPDATE SET exp = EXCLUDED.exp', [hash, exp, k]),
+    deleteAdminSession: hash => q('DELETE FROM admin_sessions WHERE hash = $1', [hash]),
 
     async loadReviews() { const { rows } = await q('SELECT id, history FROM studio_reviews'); return Object.fromEntries(rows.map(r => [r.id, r.history])); },
     saveReview: (id, history) => q('INSERT INTO studio_reviews (id, history) VALUES ($1,$2) ON CONFLICT (id) DO UPDATE SET history = EXCLUDED.history', [id, JSON.stringify(history)]),

@@ -74,13 +74,13 @@ dialog .acts{justify-content:flex-end;margin-top:14px}
 </style>
 </head>
 <body>
-<div id="login" hidden>
+<form id="login" hidden>
   <h1>小岛后台</h1>
-  <label>管理员账号<input id="lUser" autocomplete="username" value="admin"></label>
-  <label>密码<input id="lPass" type="password" autocomplete="current-password"></label>
+  <label>管理员账号<input id="lUser" name="username" autocomplete="username" value="admin"></label>
+  <label>密码<input id="lPass" name="password" type="password" autocomplete="current-password"></label>
   <p class="err" id="lErr" role="alert"></p>
-  <button type="button" class="pri" id="lGo">登录</button>
-</div>
+  <button type="submit" class="pri" id="lGo">登录</button>
+</form>
 
 <div id="app" hidden>
 <aside class="side">
@@ -153,7 +153,7 @@ dialog .acts{justify-content:flex-end;margin-top:14px}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const KEY = 'island-admin';
-let token = sessionStorage.getItem(KEY) || '', D = null, tab = 'home';
+let token = localStorage.getItem(KEY) || '', D = null, tab = 'home';   // 记住登录：关掉浏览器再开也不用重新登录（30 天）
 const toast = t => { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2400); };
 const ago = t => { if (!t) return '—'; const s = (Date.now() - t) / 1000; return s < 90 ? '刚刚' : s < 3600 ? `${s / 60 | 0} 分钟前` : s < 86400 ? `${s / 3600 | 0} 小时前` : `${s / 86400 | 0} 天前`; };
 const dur = ms => { const m = ms / 60000 | 0; return m < 60 ? `${m} 分钟` : m < 1440 ? `${m / 60 | 0} 小时 ${m % 60} 分` : `${m / 1440 | 0} 天 ${(m % 1440) / 60 | 0} 小时`; };
@@ -164,7 +164,7 @@ async function call(p, body) {
   const r = await fetch('/api/admin/' + p, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: body ? JSON.stringify(body) : undefined });
   if (r.headers.get('Content-Disposition')) return r.blob();
   let j = {}; try { j = await r.json(); } catch (e) { }
-  if (r.status === 401 && j.login && p !== 'login') { token = ''; sessionStorage.removeItem(KEY); showLogin(); throw new Error(j.error); }
+  if (r.status === 401 && j.login && p !== 'login') { token = ''; localStorage.removeItem(KEY); showLogin(); throw new Error(j.error); }
   if (!r.ok) throw new Error(j.error || '出错了 ' + r.status);
   return j;
 }
@@ -187,11 +187,11 @@ async function login() {
     const r = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user: $('lUser').value, pass: $('lPass').value }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || '登录失败');
-    token = j.token; sessionStorage.setItem(KEY, token); $('lPass').value = ''; await start();
+    token = j.token; localStorage.setItem(KEY, token); $('lPass').value = ''; await start();
   } catch (e) { $('lErr').textContent = e.message; } finally { $('lGo').disabled = false; }
 }
-$('lGo').onclick = login; $('lPass').onkeydown = e => { if (e.key === 'Enter') login(); };
-$('logout').onclick = async () => { try { await call('logout', {}); } catch (e) { } token = ''; sessionStorage.removeItem(KEY); showLogin(); };
+$('login').onsubmit = e => { e.preventDefault(); login(); };   // 用真的表单提交，浏览器才会提示保存密码
+$('logout').onclick = async () => { try { await call('logout', {}); } catch (e) { } token = ''; localStorage.removeItem(KEY); showLogin(); };
 
 // ---- 页签
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {

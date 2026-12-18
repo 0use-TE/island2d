@@ -293,7 +293,10 @@ setInterval(() => { const today = new Date().toDateString(); const last = backup
 
 // ---------------------------------------------------------------- HTTP 接口
 const reviews = await db.loadReviews();   // 素材库验收记录：id → [{ version, status, note, view, at }]
-const adminSessions = new Map();   // 令牌哈希 → 过期时间
+// 管理员登录：存在数据库里，重启服务器也不用重新登录；30 天有效；.env 改了管理员账号或密码，旧登录全部作废
+const ADMIN_DAYS = 30, ADMIN_KEY = sha('admin:' + ADMIN_USER + ':' + ADMIN_PASS);
+const adminSessions = new Map(await db.loadAdminSessions(ADMIN_KEY));   // 令牌哈希 → 过期时间
+const dropAdmin = h => { if (adminSessions.delete(h)) dbDo('删除管理员登录', () => db.deleteAdminSession(h)); };
 async function api(req, res, p) {
   const ip = req.socket.remoteAddress || '?';
   const J = (o, code = 200) => send(res, code, JSON.stringify(o), MIME['.json']);
@@ -377,12 +380,13 @@ async function adminApi(req, res, p, b, token, ip, J, E) {
     const w = locked('admin:' + ip) || locked('admin'); if (w) return E(429, `输错太多次了，${w} 秒后再试`);
     if (typeof b.user !== 'string' || typeof b.pass !== 'string' || !sameSecret(b.user.trim(), ADMIN_USER) || !sameSecret(b.pass, ADMIN_PASS)) { failed('admin:' + ip, 5, 300000); failed('admin', 20, 300000); log('后台登录失败', ip); return E(401, '账号或密码不对'); }
     fails.delete('admin:' + ip);
-    const t = crypto.randomBytes(24).toString('base64url'); adminSessions.set(sha(t), Date.now() + 12 * 3600000); log('后台登录', ip);
-    res.setHeader('Set-Cookie', 'islandStudio=' + t + '; HttpOnly; Path=/studio; SameSite=Strict; Max-Age=43200');
+    const t = crypto.randomBytes(24).toString('base64url'), h = sha(t), exp = Date.now() + ADMIN_DAYS * 86400000;
+    adminSessions.set(h, exp); dbDo('保存管理员登录', () => db.saveAdminSession(h, exp, ADMIN_KEY)); log('后台登录', ip);
+    res.setHeader('Set-Cookie', 'islandStudio=' + t + '; HttpOnly; Path=/studio; SameSite=Strict; Max-Age=' + ADMIN_DAYS * 86400);
     return J({ token: t });
   }
-  const exp = adminSessions.get(sha(token)); if (!exp || exp < Date.now()) { adminSessions.delete(sha(token)); return E(401, '请先登录后台', { login: true }); }
-  if (p === 'logout') { adminSessions.delete(sha(token)); return J({ ok: true }); }
+  const exp = adminSessions.get(sha(token)); if (!exp || exp < Date.now()) { dropAdmin(sha(token)); return E(401, '请先登录后台', { login: true }); }
+  if (p === 'logout') { dropAdmin(sha(token)); return J({ ok: true }); }
   if (p === 'studio') {
     if (req.method === 'POST') {
       const { id, version, status, note, previous, view } = b;

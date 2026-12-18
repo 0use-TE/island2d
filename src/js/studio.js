@@ -314,7 +314,7 @@ function showWorkspace(key,page){
 }
 function exit(){
   document.body.replaceChildren();
-  sessionStorage.removeItem('island-admin');
+  localStorage.removeItem('island-admin');
   location.reload();
 }
 async function api(path,body){
