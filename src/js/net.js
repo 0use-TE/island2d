@@ -208,7 +208,10 @@ export function joinIsland(ui) {
           <div class="jl-add"><input id="mAdd" maxlength="16" autocapitalize="off" spellcheck="false" placeholder="好友的账号" aria-label="好友的账号"><button type="button" id="mAddB">邀请</button></div></div>
         <p class="fine">邀请链接：<code id="mLink"></code> <button type="button" id="mCopy">复制</button></p>
         <p id="jErr" role="alert"></p>
-        <div class="row"><button type="button" id="mReset" class="hold" title="按住不放，进度条走满后再确认">按住重置小岛</button><button type="button" id="mBack">返回</button><button type="button" id="mSave" class="pri">保存</button></div>`);
+        <div class="row"><button type="button" id="mBack">返回</button><button type="button" id="mSave" class="pri">保存</button></div>
+        <section class="jdanger"><b>危险操作</b>
+          <p class="fine">重置后整座岛会换成一张新地图，建筑、田地、所有人的背包都清空（服务器会先备份）。</p>
+          <div class="row"><button type="button" id="mReset" class="hold" title="按住不放，进度条走满后再确认">按住重置小岛</button></div></section>`);
       const err = errOf($);
       $('mName').value = i.name; $('mAcc').value = i.access === 'pass' ? 'pass' : 'members'; $('mPass').value = i.pass || ''; $('mLink').textContent = link;
       const sync = () => { $('mPassL').style.display = $('mAcc').value === 'pass' ? '' : 'none'; }; $('mAcc').onchange = sync; sync();
@@ -224,7 +227,7 @@ export function joinIsland(ui) {
       holdButton($('mReset'), 1500, () => {
         const row = $('mReset').parentElement, keep = [...row.childNodes];
         const box = el('div', 'jconfirm');
-        box.append(el('p', null, '重置后整座岛会换成一张新地图，建筑、田地、所有人的背包都清空（服务器会先备份）。确定吗？'));
+        box.append(el('p', null, '真的要重置吗？这一步不能撤销。'));
         const btns = el('div', 'row'), no = el('button', null, '取消'), yes = el('button', 'danger', '确定重置');
         no.type = yes.type = 'button'; btns.append(no, yes); box.append(btns);
         row.replaceChildren(box); no.focus();
