@@ -133,29 +133,30 @@ export function foamArt(frame) {
   return p.canvas();
 }
 
-// 救生艇：海鸥号上放下来的橙色小艇，玩家坐它漂上岸。
-// 搁浅版（俯视 3/4，和游戏里别的东西一样）：船头冲上沙滩、歪着，船底破了个洞，舱里积着水
-export function lifeboatArt() {
-  const p = new P(34, 18), O = '#e0702a', O2 = '#b8501c', O3 = '#8a3a16', RIM = '#f4ece0', IN = '#c8a070', IN2 = '#a07a4a';
-  const hw = x => { const t = x / 33; return t < .78 ? 5.2 * Math.sqrt(Math.min(1, (t + .06) / .3)) : 5.2 * Math.sqrt(Math.max(0, (1 - t) / .22)); };   // 船尾圆，船头尖（朝右）
-  for (let x = 0; x < 34; x++) { const h = hw(x); if (h < .5) continue;
-    for (let y = Math.round(8 - h); y <= Math.round(8 + h) + 3; y++) {
-      const top = y <= 8 + h;
-      p.set(x, y, top ? (Math.abs(y - 8) >= h - 1 ? RIM : y - 8 > h - 2.4 ? O2 : IN) : y === Math.round(8 + h) + 3 ? O3 : O);   // 上面是舱里，下面三行是船身
-    } }
-  for (const x of [9, 17, 24]) for (let y = 4; y <= 12; y++) if (p.get(x, y) === pc(IN)) { p.set(x, y, IN2); p.set(x + 1, y, IN2); }   // 横坐板
-  for (let x = 3; x < 15; x++) for (let y = 9; y <= 11; y++) if (p.get(x, y) === pc(IN) && (x + y) % 5) p.set(x, y, '#5aa8c0');   // 船尾积水
-  p.line(6, 6, 27, 5, '#8a6438'); p.rect(27, 4, 3, 2, '#8a6438');   // 一支桨横在舱里
-  p.rect(14, 14, 4, 2, '#2a1a10'); p.set(18, 15, '#2a1a10');        // 船身破洞
-  p.rect(2, 13, 26, 1, RIM);                                        // 白色腰线
-  p.outline('#2a1a10');
+// 救生圈：抓着它漂上了岸。红白相间、绕一圈白绳子，俯视 3/4 能看到一点厚度
+const RED = ['#f06a4a', '#d8402f', '#a82a20'], WHT = ['#ffffff', '#ece6dc', '#bcb4a8'];
+function ringBand(p, cx, cy, rx, ry, ix, iy, dy) {
+  for (let y = Math.floor(cy - ry - 1); y <= cy + ry + dy + 1; y++) for (let x = Math.floor(cx - rx - 1); x <= cx + rx + 1; x++) {
+    for (let k = dy; k >= 0; k--) {             // 从下往上叠几层，最上面一层是正面，下面露出来的是侧面
+      const ox = (x + .5 - cx) / rx, oy = (y + .5 - cy - k) / ry, ii = ((x + .5 - cx) / ix) ** 2 + ((y + .5 - cy - k) / iy) ** 2;
+      if (ox * ox + oy * oy > 1 || ii < 1) continue;
+      const a = Math.atan2(oy, ox), seg = Math.floor((a + Math.PI) / (Math.PI / 2) + .5) % 2;   // 四段红四段白
+      const pal = seg ? RED : WHT, shade = k > 0 ? 2 : oy < -.45 && ox < .3 ? 0 : 1;
+      p.set(x, y, pal[shade]); break;
+    }
+  }
+}
+export function ringArt() {
+  const p = new P(20, 15);
+  ringBand(p, 10, 6.5, 8.6, 5.6, 4, 2.4, 2);
+  for (const a of [.4, 2, 3.6, 5.1]) p.set(10 + Math.cos(a) * 8, 6.5 + Math.sin(a) * 5.4, '#8a7a5a');   // 绳子扣
+  p.outline('#3a1a12');
   return p;
 }
-// 侧面版（开场动画在海上用）：船头朝右
-export function lifeboatSide() {
-  const p = new P(30, 9);
-  for (let x = 0; x < 30; x++) { const t = x / 29, top = 2 - (t > .8 ? Math.round((t - .8) / .2 * 2) : 0) - (t < .08 ? 1 : 0), bot = 8 - Math.round((Math.abs(t - .45) / .55) ** 2 * 5);
-    for (let y = top; y <= bot; y++) p.set(x, y, y === top ? '#f4ece0' : y === top + 2 ? '#f4ece0' : y > bot - 1 ? '#b8501c' : '#e0702a'); }
+// 侧面（开场动画里漂在海上）：扁扁的一圈
+export function ringSide() {
+  const p = new P(22, 7);
+  ringBand(p, 11, 3, 10, 2.6, 5.4, 1.1, 1);
   p.outline('#0a0d16');
   return p;
 }

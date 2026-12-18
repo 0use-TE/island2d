@@ -36,7 +36,7 @@ export const actions = {
   primary() {
     if (this.ui.modalOpen || this.chatOpen) return;
     if (this.fishing) return this.fishHook();
-    if (this.p.act) return;
+    if (this.p.act || this.p.pose) return;
     if (this.build) { if (this.build.demolish) return this.demolishAt(this.build.x, this.build.y); return this.placeBuild(); }
     if (this.p.sit) return;
     const t = this.target; if (!t) return;

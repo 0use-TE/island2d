@@ -10,6 +10,7 @@
 //   build       { k, x, y }     放下一个建筑
 //   island:take { key, by, nick } 别的玩家拿走了全岛只有一份的东西（见 game.take）
 //   wreck:search { id, loot, shared } 翻了一处沉船残骸
+//   island:first {}             这个玩家第一次进这座岛，开场动画刚放完
 // 新增事件时在这里补一行说明。
 export class Bus {
   constructor() { this.h = new Map(); }

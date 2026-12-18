@@ -221,6 +221,7 @@ export class Game {
   // ------------------------------------------------------------ 走路、坐船
   updatePlayer(dt) {
     const p = this.p;
+    if (p.pose) { p.mv = 0; return; }     // 躺着（刚漂上岸昏迷着）：不能走，模块负责让人起来
     if (p.act) {
       p.act.t += dt;
       if (!p.act.fired && p.act.t >= p.act.dur * (p.act.at ?? .5)) { p.act.fired = true; p.act.fn?.(); }

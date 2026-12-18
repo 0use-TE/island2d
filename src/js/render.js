@@ -157,7 +157,8 @@ export class Renderer {
     else {
       if (!G.boat.by && !G.boat.hidden) this.boatEnt(G.boat, null, E, t);
       b.drawImage(AR.sh.s, Math.round(P.x - 5 - cx), Math.round(P.y - 3 - cy));
-      E.push({ y: sit ? (sit.y + sit.h) * TILE : P.y, f: () => this.person(G.sheet, P.x, P.y, sit ? 0 : P.d, this.frameOf(P, t), P.act, G.fishing, sit ? -4 : 0) });
+      if (P.pose === 'lie') E.push({ y: P.y, f: () => { b.save(); b.translate(Math.round(P.x - cx), Math.round(P.y - 6 - cy)); b.rotate(Math.PI / 2); b.drawImage(G.sheet, 0, 0, 20, 34, -17, -10, 20, 34); b.restore(); } });   // 躺在地上，头朝右
+      else E.push({ y: sit ? (sit.y + sit.h) * TILE : P.y, f: () => this.person(G.sheet, P.x, P.y, sit ? 0 : P.d, this.frameOf(P, t), P.act, G.fishing, sit ? -4 : 0) });
       if (night > .2) L.push({ x: P.x - cx, y: P.y - 12 - cy, r: 50, a: .55 });
     }
     for (const r of G.others.values()) {

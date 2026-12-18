@@ -30,6 +30,7 @@ try {
   ui.loaded();
   if (join.w.first) await playIntro(game.look);      // 第一次进岛：先看开场
   game.start();
+  if (join.w.first) game.events.emit('island:first');   // 开场放完：模块接着演（沉船模块让人在沙滩上醒来）
 } catch (e) {
   console.error(e);
   ui.status('出错了：' + e.message);
