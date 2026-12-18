@@ -1,12 +1,14 @@
 // 沉船残骸的规则：放在哪、翻出什么。纯函数，不碰画面，Node 里能测。
 
 // 冲上岸的残骸，每处翻一次。loot 是翻出来的东西
+// shared：全岛只有一份，谁先翻到算谁的（普通材料）；不写就是每个玩家各一份（没有它玩不下去的东西，比如工具）
 export const DEBRIS = [
   { id: 'toolbox', n: '工具箱', loot: { axe: 1, pick: 1 }, say: '锈迹斑斑的工具箱，斧头和镐还能用' },
-  { id: 'crate', n: '破木箱', loot: { wood: 4, rope: 2 }, say: '摔散的木箱，木板和绳子都能派上用场' },
-  { id: 'sail', n: '帆布堆', loot: { canvas: 3 }, say: '从桅杆上扯下来的帆布，湿透了，但还算结实' },
-  { id: 'suitcase', n: '行李箱', loot: { coconut: 2, rope: 1 }, say: '谁的行李箱？里面裹着几个椰子' },
+  { id: 'crate', n: '破木箱', loot: { wood: 4, rope: 2 }, say: '摔散的木箱，木板和绳子都能派上用场', shared: true },
+  { id: 'sail', n: '帆布堆', loot: { canvas: 3 }, say: '从桅杆上扯下来的帆布，湿透了，但还算结实', shared: true },
+  { id: 'suitcase', n: '行李箱', loot: { coconut: 2, rope: 1 }, say: '谁的行李箱？里面裹着几个椰子', shared: true },
 ];
+export const takeKey = id => 'wreck:' + id;   // 共享残骸在全岛「已拿走」表里的名字
 
 // 在沙滩附近找位置：按固定顺序试，取前 4 个能放的（同一座岛每次都一样）
 // beach = 海岸线上最后一格陆地；isFree(tx, ty) 由游戏判断这一格能不能放

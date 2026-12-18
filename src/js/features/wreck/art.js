@@ -1,5 +1,5 @@
 // 沉船和残骸的像素画（原创，代码画出来）
-import { P } from '../../art.js';
+import { P, pc } from '../../art.js';
 
 const OUT = '#2a1a10';
 
@@ -46,39 +46,89 @@ export function debrisArt(id) {
   return p.canvas();
 }
 
-// 搁浅的大船「海鸥号」：船身歪在礁石上，船头翘起，桅杆断了，帆破了
+// 搁浅的大船「海鸥号」：和游戏里别的东西一样是俯视 3/4 视角——看得到甲板，也看得到靠近我们这一侧的船身。
+// 船尾泡在水里，船头搁在礁石上翘起来；主桅断了倒在甲板上，破帆搭在船舷边。
+const SW = 120, SH = 66, WL = 50;                 // 图的宽高、水线
+const T = x => (x - 12) / 98;                     // 船尾 x=12 → 0，船头 x=110 → 1
+const CY = x => 29 - T(x) * 8;                    // 甲板中线：越往船头越高
+const HW = x => {                                 // 甲板半宽（俯视压扁后）：船头尖、船尾圆
+  const t = T(x), body = 12 * Math.sqrt(Math.max(0, 1 - ((t - .42) / .58) ** 2)), stern = t < .05 ? Math.sqrt(Math.max(0, 1 - ((.05 - t) / .05) ** 2)) : 1;
+  return body * stern;
+};
+const KEEL = x => { const t = T(x); return t < .66 ? WL : WL - (t - .66) / .34 * 18; };   // 船底：船头离开水面
+const A = (c, a) => pc(c, a);
 export function shipArt() {
-  const W = 104, H = 66, p = new P(W, H), water = 56;
-  const deck = x => 36 - (x - 10) * .1;                 // 甲板往船头（右）慢慢翘起
-  for (let x = 10; x <= 96; x++) {
-    const top = Math.round(deck(x)), bow = x > 78 ? Math.round((x - 78) * 1.4) : 0;
-    for (let y = top; y < water - bow; y++) {
-      const band = (y - top) % 5 === 4, c = y === top ? '#9a6c44' : band ? '#4a2e1a' : y < top + 3 ? '#7a5232' : '#5e3c22';
+  const p = new P(SW, SH);
+  // 船头下面的礁石：几块参差的石头
+  const rock = (cx, cy, rx, ry) => { p.ell(cx, cy, rx, ry, '#4a5458'); p.ell(cx - 1, cy - 1, rx - 1.5, ry - 1.2, '#6a777b'); p.ell(cx - 2, cy - ry * .6, rx * .45, ry * .35, '#98a6aa'); p.line(cx - rx * .3, cy, cx + rx * .2, cy + ry * .5, '#3a4246'); };
+  rock(96, 48, 8, 5); rock(106, 50, 7, 4.5); rock(88, 51, 5, 3);
+  // 靠近我们这一侧的船身（深色木板 + 一道褪色的蓝绿漆）
+  for (let x = 12; x <= 110; x++) {
+    const edge = Math.round(CY(x) + HW(x)), bot = Math.round(KEEL(x));
+    for (let y = edge + 1; y <= bot; y++) {
+      const d = y - edge;
+      let c = d <= 2 ? '#7a4a28' : d <= 4 ? ((x + y) % 9 ? '#3f6e6c' : '#5a8a84') : (d - 5) % 4 === 3 ? '#3e2414' : '#5a3620';
+      if (y >= bot - 1 && T(x) < .66 && (x * 7) % 5 < 2) c = '#5a7a3a';   // 水线上的青苔
       p.set(x, y, c);
     }
   }
-  p.ell(36, 45, 6, 4, '#1e120a'); p.ell(36, 44, 4, 2, '#2e1c10');          // 船身上的破洞
-  p.ell(62, 48, 3, 2, '#1e120a');
-  for (let x = 12; x <= 92; x += 6) p.line(x, Math.round(deck(x)) - 4, x, Math.round(deck(x)) - 1, '#6a4a2a');   // 栏杆柱
-  p.line(12, Math.round(deck(12)) - 4, 92, Math.round(deck(92)) - 4, '#8a6040');                                  // 栏杆
-  p.rect(8, 22, 10, Math.round(deck(10)) - 22, '#6a4628'); p.rect(8, 22, 10, 2, '#9a6c44'); p.rect(11, 26, 3, 3, '#e8c060');   // 船尾小舱
-  // 主桅：断成一截歪着
-  p.line(44, 33, 40, 6, '#5a3a20'); p.line(45, 33, 41, 6, '#7a5232');
-  p.line(40, 6, 47, 2, '#7a5232');                                        // 断口挂着的横杆
-  // 破帆：挂在横杆下面，下边撕成条
-  for (let y = 7; y < 26; y++) { const x0 = 42 + Math.round((y - 7) * -.2), w = Math.max(2, 18 - Math.round((y - 7) * .55)); for (let x = x0; x < x0 + w; x++) if (!(y > 20 && (x % 3 === 0))) p.set(x, y, y % 6 === 0 ? '#cfc0a0' : '#e8dcc0'); }
-  // 前桅只剩个桩
-  p.rect(70, 25, 3, Math.round(deck(70)) - 25, '#5a3a20'); p.set(70, 24, '#7a5232'); p.set(72, 23, '#7a5232');
-  // 船头的小旗杆和绳子
-  p.line(96, 50 - 25, 102, 20, '#5a3a20'); p.line(73, 27, 101, 21, '#a8844a');
+  // 船身上的破洞
+  p.ell(46, 44, 5.5, 3.2, '#120c06'); p.ell(46, 43.6, 3.5, 1.8, '#24160c'); p.set(40, 43, '#7a4a28'); p.set(51, 45, '#7a4a28'); p.line(43, 41, 49, 47, '#3e2414');
+  // 甲板（浅色木板，四周深色船舷框住）
+  for (let x = 12; x <= 110; x++) {
+    const cy = CY(x), hw = HW(x); if (hw < .6) continue;
+    const top = Math.round(cy - hw), bot = Math.round(cy + hw);
+    for (let y = top; y <= bot; y++) {
+      const k = Math.round(y - cy + 20);
+      p.set(x, y, k % 3 === 0 ? '#a8784a' : (x * 3 + k * 7) % 31 === 0 ? '#8e5e36' : '#caa06a');
+    }
+    p.set(x, top, '#3e2414'); p.set(x, top + 1, '#8a5a32'); p.set(x, bot, '#3e2414'); p.set(x, bot - 1, '#8a5a32');
+  }
+  for (let x = 12; x <= 15; x++) { const cy = CY(x), hw = HW(x); for (let y = Math.round(cy - hw); y <= Math.round(cy + hw); y++) if (x === 12 || Math.abs(y - cy) > hw - 1.2) p.set(x, y, '#3e2414'); }
+  // 甲板上的破口，下面黑漆漆的船舱
+  p.ell(76, 24, 4.5, 2.2, '#120c06'); p.line(72, 23, 80, 25, '#a8784a'); p.set(74, 22, '#a8784a');
+  // 船尾小舱：红褐色屋顶（俯视看到顶）+ 正面木墙 + 门 + 破窗
+  const c0 = 17, c1 = 35, base = Math.round(CY(26)) + 3;
+  p.rect(c0, base - 8, c1 - c0, 8, '#8a5a32'); p.rect(c0, base - 8, c1 - c0, 1, '#5a3620');
+  for (let x = c0 + 3; x < c1; x += 4) p.line(x, base - 7, x, base - 1, '#7a4a28');
+  p.rect(c0 + 3, base - 6, 4, 6, '#24160c'); p.rect(c0 + 11, base - 6, 5, 3, '#1e2a32'); p.set(c0 + 12, base - 6, '#bfe0ec'); p.set(c0 + 14, base - 5, '#5a7a8a');
+  p.rect(c0 - 1, base - 16, c1 - c0 + 2, 8, '#8a3e2a'); for (let y = base - 15; y < base - 8; y += 2) p.line(c0 - 1, y, c1, y, '#a24e34');
+  p.rect(c0 - 1, base - 16, c1 - c0 + 2, 1, '#c06a48'); p.rect(c0 - 1, base - 9, c1 - c0 + 2, 1, '#5a2418');
+  p.rect(c1 - 5, base - 18, 2, 3, '#5a2418'); p.set(c1 - 5, base - 19, '#3a2414');   // 烟囱
+  // 主桅：断剩的桩 + 倒在甲板上的那一截（斜着伸出船舷）
+  p.rect(60, 14, 4, 12, '#4a2e18'); p.rect(61, 14, 2, 12, '#8a5a32'); p.line(59, 14, 64, 13, '#caa06a');
+  const mast = (o, c) => p.line(57, 23 + o, 26, 42 + o, c);
+  mast(-1, '#3e2414'); mast(0, '#a8784a'); mast(1, '#8a5a32'); mast(2, '#3e2414');
+  p.line(37, 30, 45, 42, '#3e2414'); p.line(38, 30, 46, 42, '#8a5a32');   // 横杆
+  // 破帆：搭在倒下的桅杆上，垂过船舷，下边撕成条
+  const sail = [[33, 36], [54, 24], [58, 30], [55, 39], [47, 47], [37, 51]];
+  for (let y = 22; y <= 54; y++) for (let x = 30; x <= 60; x++) {
+    let inside = false;
+    for (let a = 0, b = sail.length - 1; a < sail.length; b = a++) { const [xa, ya] = sail[a], [xb, yb] = sail[b]; if ((ya > y) !== (yb > y) && x < (xb - xa) * (y - ya) / (yb - ya) + xa) inside = !inside; }
+    if (!inside || (y > 45 && (x * 3 + y) % 5 < 2)) continue;          // 下边撕成条
+    const fold = (x - y * .6 + 40) % 7;
+    p.set(x, y, fold < 1.5 ? '#bfae88' : fold < 3.5 ? '#f4ead4' : '#e2d4b4');
+  }
+  mast(0, '#a8784a'); mast(1, '#8a5a32');                             // 桅杆压在帆上面
+  // 甲板上的木箱和一卷绳子
+  p.rect(86, 18, 6, 5, '#b07a40'); p.rect(86, 18, 6, 1, '#d8a868'); p.line(86, 22, 91, 18, '#7a5228');
+  p.ell(97, 23, 2.6, 1.8, '#a8844a'); p.set(97, 23, '#6a4a22');
+  // 船头斜杆和缆绳
+  p.line(109, 21, 118, 15, '#3e2414'); p.line(109, 22, 118, 16, '#8a5a32'); p.line(64, 14, 116, 16, '#a8844a');
   p.outline(OUT);
-  // 礁石和浪花（画在水线上）
-  for (const [x, r] of [[14, 6], [30, 5], [58, 7], [84, 5]]) { p.ell(x, water + 1, r, 3, '#5a6a70'); p.ell(x - 1, water, r - 2, 1.5, '#7a8a90'); }
+  // 水下看得见的一截船身（半透明，像泡在水里），画在描边之后免得被描上黑边
+  for (let x = 13; x <= 84; x++) for (let y = WL + 2; y <= WL + 6; y++) if (!p.get(x, y)) p.set(x, y, A('#1a3a4a', 140 - (y - WL - 2) * 26));
   return p.canvas();
 }
-// 浪花两帧，叠在船底轮流闪
+// 浪花两帧：沿着泡在水里的船身和礁石，轮流闪
 export function foamArt(frame) {
-  const p = new P(104, 66);
-  for (let x = 4; x < 100; x++) { const w = Math.sin(x * .55 + frame * 2.2); if (w > .2) p.set(x, 57 + (w > .7 ? 1 : 0), '#ffffff'); if (w < -.6) p.set(x, 59, '#d8f0f4'); }
+  const p = new P(SW, SH);
+  for (let x = 9; x <= 114; x++) {
+    const inWater = T(x) < .7 || x > 104, y0 = inWater && T(x) < .7 ? WL + 1 : 56;
+    if (!inWater && (x < 80 || x > 114)) continue;
+    const w = Math.sin(x * .7 + frame * 2.4) + Math.sin(x * .23 - frame);
+    if (w > .4) p.set(x, y0, '#ffffff'); if (w > 1.1) p.set(x, y0 + 1, '#d8f0f4'); if (w < -1) p.set(x, y0 + 2, '#bfe4ec');
+  }
+  for (const [x, y] of [[10, 48], [11, 50], [9, 46]]) if ((x + frame) % 2) p.set(x, y, '#ffffff');   // 船尾拍上来的水
   return p.canvas();
 }

@@ -11,6 +11,12 @@ test('残骸：每处翻出来的东西都在注册表里，开局能拿到斧�
   assert.deepEqual(checkRegistry(), []);
 });
 
+test('归属：工具每人一份，材料全岛共享', () => {
+  const by = Object.fromEntries(DEBRIS.map(d => [d.id, !!d.shared]));
+  assert.deepEqual(by, { toolbox: false, crate: true, sail: true, suitcase: true });
+  assert.ok(DEBRIS.filter(d => !d.shared).some(d => d.loot.axe && d.loot.pick), '斧头和镐必须每人都能拿到');
+});
+
 test('翻找：翻过的再翻什么也没有，全部翻完算完成', () => {
   let s = fresh();
   const a = search(s, 'toolbox'); assert.deepEqual(a.loot, { axe: 1, pick: 1 }); s = a.state;

@@ -163,7 +163,7 @@ const pubUser = u => ({ name: u.name, nick: nickOf(u), look: u.look || null, hom
 // st.meta = { name, kind: 'home' | 'public', owner(小写名字), access: 'open' | 'members' | 'pass', pass, members: [小写名字], max, paused, created }
 const islands = new Map();
 const clockNow = st => (st.clock.min + (Date.now() - st.clock.at) / 1000) % 1440;   // 游戏里 1 分钟 = 现实 1 秒，岛上时间一直在走
-const newWorld = () => ({ structs: {}, tiles: {}, chests: [], boat: null });
+const newWorld = () => ({ structs: {}, tiles: {}, chests: [], boat: null, taken: {} });   // taken：全岛只有一份、被谁拿走了的东西（见 'take'）
 const newId = () => crypto.randomBytes(5).toString('hex');
 function newState(meta) {
   return { v: 2, name: meta.name, seed: 1 + crypto.randomInt(999999), created: Date.now(), clock: { at: Date.now(), min: 420 }, world: newWorld(), players: {}, mail: [], log: [], meta };
@@ -684,6 +684,14 @@ function onConnection(ws) {
         if (r) { broadcast(isl, { t: 'op', by: name, op: r }, name); touch(isl); }
         else if (m.op?.type === 'boat' && m.op.on) ws.send({ t: 'op', by: isl.boatBy, op: { type: 'boat', ...st.world.boat, by: isl.boatBy } });   // 船被别人抢先了
         break;
+      }
+      case 'take': {   // 全岛只有一份的东西：服务器说了算，先到先得。回给请求的人结果，再告诉其他人
+        const key = typeof m.key === 'string' && /^[a-z0-9][a-z0-9:.-]{0,47}$/.test(m.key) ? m.key : null, rid = int(m.rid, 0, 1e9);
+        if (!key) return;
+        const w = st.world; w.taken ||= {};
+        if (w.taken[key] || Object.keys(w.taken).length >= 5000) { ws.send({ t: 'takeRes', rid, key, ok: false, by: w.taken[key] || null }); break; }
+        w.taken[key] = name; ws.send({ t: 'takeRes', rid, key, ok: true, by: name });
+        broadcast(isl, { t: 'op', by: name, op: { type: 'take', key } }, name); touch(isl); break;
       }
       case 'petState': {
         const u = ACC.users[name.toLowerCase()]; if (!u) return;

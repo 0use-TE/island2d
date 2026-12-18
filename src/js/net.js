@@ -289,7 +289,7 @@ export function welcomeToSave(w) {
   if (player?.boat && w.boatBy && w.boatBy !== w.you) player = null;     // 船被别人开走了
   return {
     v: 2, seed: w.seed, inv: w.me?.inv || null, mods: w.me?.mods || null, clock: w.clock, player, boat: W.boat || null,
-    tiles: W.tiles || {}, chests: W.chests || [],
+    tiles: W.tiles || {}, chests: W.chests || [], taken: W.taken || {},
     structs: Object.entries(W.structs || {}).map(([id, s]) => ({ id, ...s })),
   };
 }
@@ -321,6 +321,7 @@ export const netActions = {
       mail: m => this.onMail(m.m),
       mailUpd: m => { const x = this.mail.find(q => q.id === m.id); if (x) x.claimed = m.claimed; if (this.mailVisible()) this.openNetMail(); },
       claimed: m => this.onClaimed(m),
+      takeRes: m => { const f = this._takes?.get(m.rid); if (f) { this._takes.delete(m.rid); if (m.ok) this.taken.set(m.key, m.by); f({ ok: m.ok, by: m.by }); } },
       error: m => { if (KICK.has(m.code)) { this._kick = m.msg; try { sessionStorage.removeItem('island-auto'); } catch (e) { } } else this.ui.toast(m.msg || '服务器出错了'); },
       notice: m => { this.notify('公告：' + m.text); this.chatLine(null, '【公告】' + m.text); this.ui.toast('公告：' + m.text); SFX.pop(); },
       close: () => this.lostConnection(),
@@ -404,6 +405,7 @@ export const netActions = {
   applyOp(o, by) {
     if (!o) return;
     switch (o.type) {
+      case 'take': if (!this.taken.has(o.key)) { this.taken.set(o.key, by); this.events.emit('island:take', { key: o.key, by, nick: this.nk(by) }); } break;
       case 'struct+': if (DEFS[o.k] && !DEFS[o.k].fixed && !this.structs.some(s => s.id === o.id)) {
         const s = this.addStruct(o.k, o.x, o.y, { id: o.id, by: o.by || by, npc: o.npc, roof: o.roof, text: o.text });
         if (o.k === 'house') this.chatLine(null, s.npc ? `${this.nk(by)} 盖了一间小木屋，${s.npc.name} 搬了进来` : `${this.nk(by)} 盖了一间小木屋`);

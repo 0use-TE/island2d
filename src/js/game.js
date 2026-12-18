@@ -23,6 +23,7 @@ export class Game {
     this.events = new Bus();   // 模块之间的事件（见 core/events.js）
     this.interactables = []; this.drawHooks = [];   // 模块登记的「按 E 能做什么」和「画在地图上的东西」（见 addInteractable / addDraw）
     this.modSaves = { ...(save?.mods || {}) };      // 各模块自己的存档格子（见 modData / setModData）
+    this.taken = new Map(Object.entries(save?.taken || {}));   // 全岛只有一份、已经被人拿走的东西：key → 谁（见 take）
     this.W = world; this.ui = ui; this.me = '我'; this.net = null; this.others = new Map(); this.unread = 0;
     this.look = Object.assign({ shirt: '#a8473a', hair: '#3a2617', skin: '#f0c8a8', pants: '#4a4438', hs: 0 }, look || save?.look || {});
     this.sheet = charSheet(this.look);
@@ -412,7 +413,7 @@ export class Game {
       }
       if (o.k === 'bush') return null;
     }
-    if (this.W.water(tx, ty)) return set('fish', '钓鱼');
+    if (this.W.water(tx, ty)) return isOn('fishing') ? set('fish', '钓鱼') : null;
     const k = this.W.type(tx, ty);
     if (this.tool === 'hoe' && (k === T.GRASS || k === T.DIRT) && !this.floor.has(i) && !this.playerOn(tx, ty)) return set('till', '开垦');
     void now; return null;
@@ -434,6 +435,18 @@ export class Game {
   // 模块存档（每个玩家各一份，跟背包一起存到服务器）：按 manifest 的 saveVersion 自动升级
   modData(m) { return readModSave(m, this.modSaves[m.id])?.data ?? null; }
   setModData(m, data) { this.modSaves[m.id] = writeModSave(m, data); this.save(); }
+  // 全岛只有一份的东西（共享的残骸、以后的主线零件）：问服务器能不能拿，先到先得。
+  // 返回 Promise<{ ok, by }>；没联网（训练场）时直接在本地判断。别人拿走时会发 island:take 事件
+  take(key) {
+    if (this.taken.has(key)) return Promise.resolve({ ok: false, by: this.taken.get(key) });
+    if (!this.net) { this.taken.set(key, this.me); return Promise.resolve({ ok: true, by: this.me }); }
+    this._takes ||= new Map(); const rid = (this._rid = (this._rid || 0) + 1);
+    return new Promise(res => {
+      this._takes.set(rid, res); this.net.send({ t: 'take', key, rid });
+      setTimeout(() => { if (this._takes.delete(rid)) res({ ok: false, by: null, timeout: true }); }, 8000);
+    });
+  }
+  takenBy(key) { return this.taken.get(key) || null; }
   pay(cost) { for (const [k, n] of Object.entries(cost || {})) this.inv[k] -= n; this.dirtyHud = true; this.events.emit('item:spend', { cost }); }
   burst(x, y, kind, n = 8) {
     const C = { wood: ['#a06c3c', '#dcae74', '#6a4529'], stone: ['#9b9da0', '#c2c2bd', '#5c5f69'], leaf: ['#559a3f', '#79b84b', '#a5d460'], dirt: ['#8a5e3a', '#ad8050', '#6a4428'], water: ['#a8e4f0', '#ffffff', '#62c6d8'], spark: ['#fff0a0', '#ffffff', '#f4cc48'], petal: ['#ffb0c0', '#ffffff', '#f4c430'] }[kind];
