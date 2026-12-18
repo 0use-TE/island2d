@@ -331,7 +331,7 @@ export const netActions = {
     this.setupChat(); this.netStatus();
     addEventListener('pagehide', () => { this.netSave(); this._lost = true; try { net.ws.close(1000); } catch (e) { } });
     addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
-    setTimeout(() => { if (w.first) this.openHelp(true); else if ((w.log && w.log.length) || this.unread) this.openAway(w); }, 700);
+    setTimeout(() => { if (!w.first && ((w.log && w.log.length) || this.unread)) this.openAway(w); }, 700);   // 第一次来不弹玩法说明：开场动画和螃蟹叫醒就是引导
   },
 
   // ---- 每一帧：时间、位置 ----

@@ -11,7 +11,7 @@ import './sandbox.js';
 const M = defineFeature({
   id: 'vitals',
   name: '生命值和体力',
-  status: 'sandbox',
+  status: 'main',
   version: '0.1.0',
   deps: ['base'],
   saveVersion: 1,

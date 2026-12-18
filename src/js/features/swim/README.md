@@ -6,3 +6,4 @@
 - 地图边上 3 格是暗流，游不过去。别的玩家能看到你在游泳（`pos.sw`）。
 - 依赖 vitals 扣体力；没开 vitals 时随便游。
 - 训练场：`swim.beach`。
+- 状态：主线（2026-12-18）。联机测试：`tests/vitals-swim-online-test.mjs`。

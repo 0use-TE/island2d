@@ -8,3 +8,4 @@
 - 给别的模块：`game.vitals.tire(n)`、`hurt(n, 原因)`、`rest(n)`、`hp`、`sp`；事件 `vitals {hp, sp}`。
 - 存档：模块存档 `{hp, sp}`，saveVersion 1。
 - 训练场：`vitals.work`。
+- 状态：主线（2026-12-18）。联机测试：`tests/vitals-swim-online-test.mjs`。

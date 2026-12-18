@@ -10,7 +10,7 @@ import './sandbox.js';
 const M = defineFeature({
   id: 'swim',
   name: '游泳',
-  status: 'sandbox',
+  status: 'main',
   version: '0.1.0',
   deps: ['base'],
   desc: '走进水里就游泳，上岸自动站起来。游泳掉体力，用完会呛水被冲回岸边。可以游到旁边的小岛。',

@@ -9,7 +9,7 @@ import './sandbox.js';
 const M = defineFeature({
   id: 'map',
   name: '大地图',
-  status: 'sandbox',
+  status: 'main',
   version: '0.1.0',
   deps: ['base'],
   desc: '按 M 打开整座岛的大地图：看得到建筑名字、自己在哪、朋友在哪、船停在哪。',
