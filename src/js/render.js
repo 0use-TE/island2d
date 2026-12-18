@@ -49,13 +49,14 @@ export class Renderer {
     this.dpr = dpr; this.cv.width = Math.round(w * dpr); this.cv.height = Math.round(h * dpr);
     const base = Math.max(2, Math.round(Math.max(this.cv.width, this.cv.height * 1.4) / (TILE * 26)));
     this.z = clamp(base + this.zb, 2, 14);
-    this.bw = Math.ceil(this.cv.width / this.z); this.bh = Math.ceil(this.cv.height / this.z);
-    this.buf.width = this.bw; this.buf.height = this.bh; this.lc.width = this.bw; this.lc.height = this.bh; this.gcv.width = this.bw; this.gcv.height = this.bh; this.g1.imageSmoothingEnabled = false;
+    this.bw = Math.ceil(this.cv.width / this.z) + 1; this.bh = Math.ceil(this.cv.height / this.z) + 1;   // 多一像素：镜头按屏幕像素平移时边上不露底
+    this.buf.width = this.cv.width; this.buf.height = this.cv.height;   // 直接按屏幕分辨率画（每次画图都放大 z 倍），镜头和人物才能按屏幕像素平滑移动
+    this.lc.width = this.bw; this.lc.height = this.bh; this.gcv.width = this.bw; this.gcv.height = this.bh; this.g1.imageSmoothingEnabled = false;
     this.ctx.imageSmoothingEnabled = false; this.b.imageSmoothingEnabled = false; this.wpat = null;
   }
   zoom(d) { const z0 = this.z; this.zb = clamp(this.zb + d, -4, 6); this.resize(); if (this.z === z0) this.zb -= d; if (this.onZoom) this.onZoom(this.zb); }
-  toWorld(x, y) { return { x: x * this.dpr / this.z + (this.cx || 0), y: y * this.dpr / this.z + (this.cy || 0) }; }
-  toScreen(wx, wy) { return [(wx - this.cx) * this.z / this.dpr, (wy - this.cy) * this.z / this.dpr]; }
+  toWorld(x, y) { return { x: x * this.dpr / this.z + (this.camX ?? this.cx ?? 0), y: y * this.dpr / this.z + (this.camY ?? this.cy ?? 0) }; }
+  toScreen(wx, wy) { return [(wx - (this.camX ?? this.cx)) * this.z / this.dpr, (wy - (this.camY ?? this.cy)) * this.z / this.dpr]; }
   popItem(k, n) { this.pops.push({ k, n, t: 0 }); if (this.pops.length > 4) this.pops.shift(); }
   treeImg(v, s, fruit) { const L = (!fruit && this.art.bare[v]) || this.art.tree[v] || this.art.tree.oak; return L[(s >>> 0) % L.length]; }
   houseImg(roof, lit) { const k = roof + lit; let c = this.art.house.get(k); if (!c) { c = A.house(roof, lit); this.art.house.set(k, c); } return c; }
@@ -70,11 +71,18 @@ export class Renderer {
     const G = this.g, W = G.W, b = this.b, AR = this.art, bw = this.bw, bh = this.bh, t = G.T0, now = Date.now(), p = G.p;
     // 镜头
     const fx = p.x, fy = p.y - 12, MWp = MW * TILE, MHp = MH * TILE;
-    // 镜头锁在角色身上（先把角色坐标取整，角色在屏幕上就不会一像素一像素地抖），只在地图边缘停住
-    let tx = Math.round(fx) - (bw >> 1), ty = Math.round(fy) - (bh >> 1);
-    tx = bw >= MWp ? Math.round((MWp - bw) / 2) : clamp(tx, 0, MWp - bw); ty = bh >= MHp ? Math.round((MHp - bh) / 2) : clamp(ty, 0, MHp - bh);
-    this.fcx = tx; this.fcy = ty;
+    // 镜头柔和地跟着角色（稍微落后一点点），按屏幕像素平移：
+    // 以前锁死在取整后的角色坐标上，走路时背景一帧挪 1 格、一帧挪 2 格（每格放大好几倍），看起来一卡一卡的
+    const vw = bw - 1, vh = bh - 1;
+    let gx = fx - vw / 2, gy = fy - vh / 2;
+    gx = vw >= MWp ? (MWp - vw) / 2 : clamp(gx, 0, MWp - vw); gy = vh >= MHp ? (MHp - vh) / 2 : clamp(gy, 0, MHp - vh);
+    if (this.camX == null || Math.hypot(gx - this.camX, gy - this.camY) > 160) { this.camX = gx; this.camY = gy; }   // 第一帧、传送：直接到位
+    else { const k = 1 - Math.exp(-(dt || 1 / 60) * 14); this.camX += (gx - this.camX) * k; this.camY += (gy - this.camY) * k; }
+    if (Math.abs(gx - this.camX) < .02) this.camX = gx; if (Math.abs(gy - this.camY) < .02) this.camY = gy;
+    const tx = Math.floor(this.camX), ty = Math.floor(this.camY);
+    this.fcx = tx; this.fcy = ty; this.subX = (this.camX - tx) * this.z; this.subY = (this.camY - ty) * this.z;   // 不满一格的部分，放大到屏幕时再挪
     const cx = this.cx = tx, cy = this.cy = ty;
+    this.base = [this.z, 0, 0, this.z, -Math.round(this.subX), -Math.round(this.subY)]; b.setTransform(...this.base);
     // 海、浪、地面这些铺满整屏的层用地图原分辨率画（快），再一次性放大进双倍缓冲区
     const gb = this.g1; gb.setTransform(1, 0, 0, 1, 0, 0); gb.globalAlpha = 1;
     gb.fillStyle = '#2b67a4'; gb.fillRect(0, 0, bw, bh);
@@ -99,7 +107,7 @@ export class Renderer {
     gb.globalAlpha = .5 + .5 * Math.sin(t * 1.5 + 2.3); gb.drawImage(W.cv.foamB, cx, cy, bw, bh, 0, 0, bw, bh);
     gb.globalAlpha = 1; gb.drawImage(W.cv.terr, cx, cy, bw, bh, 0, 0, bw, bh);
     b.globalAlpha = 1; b.globalCompositeOperation = 'source-over';
-    b.setTransform(1, 0, 0, 1, 0, 0); b.drawImage(this.gcv, 0, 0);
+    b.setTransform(...this.base); b.drawImage(this.gcv, 0, 0);
 
     // 地面上的东西 + 收集需要排序的物体
     const E = this.ents; E.length = 0; const L = this.lights; L.length = 0;
@@ -156,9 +164,10 @@ export class Renderer {
     if (G.boat.on) this.boatEnt(G.boat, { sheet: G.sheet, d: P.d, me: true }, E, t);
     else {
       if (!G.boat.by && !G.boat.hidden) this.boatEnt(G.boat, null, E, t);
-      b.drawImage(AR.sh.s, Math.round(P.x - 5 - cx), Math.round(P.y - 3 - cy));
+      const ox = P.x - Math.round(P.x), oy = P.y - Math.round(P.y), sub = f => () => { b.save(); b.translate(ox, oy); f(); b.restore(); };   // 自己按小数坐标画：跟着平滑的镜头走，不会一抖一抖
+      sub(() => b.drawImage(AR.sh.s, Math.round(P.x - 5 - cx), Math.round(P.y - 3 - cy)))();
       if (P.pose === 'lie') E.push({ y: P.y, f: () => { b.save(); b.translate(Math.round(P.x - cx), Math.round(P.y - 6 - cy)); b.rotate(Math.PI / 2); b.drawImage(G.sheet, 0, 0, 20, 34, -17, -10, 20, 34); b.restore(); } });   // 躺在地上，头朝右
-      else E.push({ y: sit ? (sit.y + sit.h) * TILE : P.y, f: () => this.person(G.sheet, P.x, P.y, sit ? 0 : P.d, this.frameOf(P, t), P.act, G.fishing, sit ? -4 : 0) });
+      else E.push({ y: sit ? (sit.y + sit.h) * TILE : P.y, f: sub(() => this.person(G.sheet, P.x, P.y, sit ? 0 : P.d, this.frameOf(P, t), P.act, G.fishing, sit ? -4 : 0)) });
       if (night > .2) L.push({ x: P.x - cx, y: P.y - 12 - cy, r: 50, a: .55 });
     }
     for (const r of G.others.values()) {
@@ -222,7 +231,7 @@ export class Renderer {
     this.pops.forEach((q, n) => { const y = Math.round(P.y - 40 - cy - q.t * 14 - n * 2), x = Math.round(P.x - 8 - cx + (n - (this.pops.length - 1) / 2) * 14); b.globalAlpha = Math.min(1, (1.1 - q.t) * 4); b.drawImage(AR.icon[q.k], x, y); this.num('+' + q.n, x + 14, y + 10); b.globalAlpha = 1; });
     // 放大到屏幕
     this.ctx.imageSmoothingEnabled = false;
-    this.ctx.drawImage(this.buf, 0, 0, bw * this.z, bh * this.z);
+    this.ctx.drawImage(this.buf, 0, 0);
     this.bubbles(t);
     if ((this.mmT -= dt) <= 0) { this.mmT = .25; this.minimap(); }
   }
