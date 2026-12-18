@@ -6,8 +6,11 @@ import { joinIsland, welcomeToSave, netActions } from './net.js';
 import { playIntro } from './intro.js';
 import { installPets } from './pets/index.js';
 import { startBackground } from './startbg.js';
+import './features/index.js';
+import { setMode, installFeatures } from './core/features.js';
 
 Object.assign(Game.prototype, netActions);
+setMode('main');      // 正式游戏只启用 status 为 main 的模块（训练场是 sandbox）
 const ui = new UI();
 startBackground(document.getElementById('loading'));     // 开始界面的动画海边
 try {
@@ -20,6 +23,7 @@ try {
   await world.paint(p => ui.status(`正在画小岛…… ${Math.round(p * 100)}%`));
   const game = new Game({ world, ui, save, look: join.look, canvas: document.getElementById('cv') });
   installPets(game, join.w.pets?.mine);
+  installFeatures(game);
   game.attachNet(join.net, join.w, join.name); game.pets.onNetReady(join.w);
   window.__game = game;
   ui.loaded();

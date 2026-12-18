@@ -3,6 +3,9 @@
 // 「草案」节点来自 docs/核心循环.md 和 src/游玩设计.md，还没做进游戏，用虚线标出来。
 import {assets,characters} from './studio-assets.js';
 import {BREED_LIST,SPECIES,RARITY} from '/js/pets/catalog.js';
+import '/js/features/index.js';
+import {FEATURES,CORE_API} from '/js/core/features.js';
+import {SCENES} from '/js/core/sandbox.js';
 import {ITEMS} from '/js/ui.js';
 import {TOOL_RECIPES,RECIPES,BUY} from '/js/actions.js';
 import {DEFS} from '/js/world.js';
@@ -449,7 +452,12 @@ function systemPage(root,s){
   if(s.ui){const l=document.createElement('div');l.className='sy-links';for(const [t,v,c] of s.ui){const a=document.createElement('a');a.href=studioLink(v,c);a.textContent=t+' →';l.append(a)}d5.append(l)}
   else d5.insertAdjacentHTML('beforeend',tbd('还没有专门的界面。'));
   // 6 玩法模拟
-  sec('玩法模拟','独立体验核心流程，不改动正式存档').insertAdjacentHTML('beforeend',s.id==='03'?'<div class="sy-links"><a href="'+studioLink('pets','all')+'">宠物预览（走动、穿戴、台词）→</a></div>':s.id==='12'?'<div class="sy-links"><a href="'+studioLink('story','rescue')+'">求救进度模拟 →</a></div>':tbd('待做。'));
+  const d6=sec('玩法模拟','训练场：独立体验核心流程，不改动正式存档');
+  const scenes=[...SCENES.values()].filter(x=>x.systems.includes(s.id)),extra=s.id==='03'?[['宠物预览（走动、穿戴、台词）',studioLink('pets','all')]]:s.id==='12'?[['求救进度模拟',studioLink('story','rescue')]]:[];
+  if(scenes.length||extra.length){const l=document.createElement('div');l.className='sy-links';
+    for(const x of scenes){const a=document.createElement('a');a.href=studioLink('design','sandbox')+'&scene='+encodeURIComponent(x.id);a.dataset.nav='sandbox';a.dataset.scene=x.id;a.textContent='🧪 训练场 · '+x.name+' →';l.append(a)}
+    for(const [t,u] of extra){const a=document.createElement('a');a.href=u;a.textContent=t+' →';l.append(a)}d6.append(l)}
+  else d6.insertAdjacentHTML('beforeend',tbd('还没有训练场场景。'));
   // 7 系统关联
   const d7=sec('系统关联','依赖的系统、提供的资源、触发的变化',true);
   const l=document.createElement('div');l.className='sy-links';
@@ -465,10 +473,50 @@ export function showSystem(host,page){
   // 站内链接走 Studio 自己的导航，不整页刷新
   root.addEventListener('click',e=>{
     const a=e.target.closest('a[data-nav]');if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.button!==0)return;
-    e.preventDefault();history.pushState(null,'',a.href);dispatchEvent(new PopStateEvent('popstate'));   // 记进浏览历史，Studio 按 URL 重新打开
+    e.preventDefault();history.pushState(null,'',a.href);dispatchEvent(new PopStateEvent('popstate'));   // 记进浏览历史，Studio 按 URL 重新打开（场景 id 也在 URL 里）
   });
   if(s){   // 系统页顶上放一个返回「全部系统」
     const back=document.createElement('a');back.href=studioLink('design','systems');back.dataset.nav='systems';back.textContent='← 全部系统';back.style.cssText='font-size:13px;color:#087b64';
     root.querySelector('.bar').after(back);
   }
+}
+
+// ---------------------------------------------------------------- 训练场
+const SB_CSS=`
+.sb-wrap{display:grid;grid-template-columns:240px minmax(0,1fr);gap:14px;align-items:start}
+.sb-list{display:flex;flex-direction:column;gap:6px}
+.sb-list h3{margin:8px 0 2px;font-size:12px;color:#687d79}
+.sb-list a{display:block;background:#fff;border:1.5px solid #dee6e3;border-radius:10px;padding:7px 10px;color:#233b39;text-decoration:none}
+.sb-list a.on{border-color:#087b64;box-shadow:0 0 0 3px #087b6422}
+.sb-list a small{display:block;color:#687d79;font-size:12px}
+.sb-frame{position:relative;height:min(72vh,720px);border-radius:14px;overflow:hidden;border:1px solid #dee6e3;background:#143d3d}
+.sb-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.sb-bar{display:flex;gap:10px;align-items:center;margin:0 0 8px;color:#687d79;font-size:13px}
+.sb-bar a{margin-left:auto}
+.sb-feat{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+.sb-feat th,.sb-feat td{text-align:left;padding:6px 8px;border-bottom:1px solid #edf2f0}
+.sb-feat th{color:#687d79;font-weight:600}
+@media(max-width:900px){.sb-wrap{grid-template-columns:1fr}}
+`;
+let sbStyled=false;
+export function showSandbox(host,sceneId){
+  style();sysStyle();if(!sbStyled){sbStyled=true;const st=document.createElement('style');st.textContent=SB_CSS;document.head.append(st)}
+  const root=document.createElement('div');host.replaceChildren(root);host.scrollTop=0;
+  const scene=SCENES.get(sceneId)||[...SCENES.values()][0];
+  root.innerHTML='<div class="bar"><h1>训练场</h1><small class="draft">只在内存里 · 不连服务器 · 不写数据库</small></div>'+
+    '<p>每个功能先在这里做、在这里玩，合格了再把功能开关拨到「主线」。场景由各模块自己的 <code>sandbox.js</code> 登记；左上角的调试面板可以给物品、调时间、让作物立刻成熟，还能看到模块之间发出的事件。</p>'+
+    '<div class="sb-wrap"><div class="sb-list"></div><div><div class="sb-bar"><b></b><a target="_blank" rel="noopener">新窗口打开 ↗</a></div><div class="sb-frame"></div></div></div>'+
+    '<section class="sy-sec" style="margin-top:16px"><h2>功能模块<i>核心接口版本 '+CORE_API+'</i></h2><table class="sb-feat"><thead><tr><th>模块</th><th>状态</th><th>版本</th><th>系统</th><th>说明</th></tr></thead><tbody></tbody></table></section>';
+  const list=root.querySelector('.sb-list'),url=id=>'/studio/sandbox?scene='+encodeURIComponent(id);
+  const byFeat=new Map();for(const s of SCENES.values()){if(!byFeat.has(s.feature))byFeat.set(s.feature,[]);byFeat.get(s.feature).push(s)}
+  for(const [f,arr] of byFeat){
+    list.insertAdjacentHTML('beforeend','<h3>'+(FEATURES.get(f)?.name||f)+'</h3>');
+    for(const s of arr){const a=document.createElement('a');a.href=studioLink('design','sandbox')+'&scene='+encodeURIComponent(s.id);a.dataset.nav='sandbox';a.className=s===scene?'on':'';a.innerHTML=s.name+'<small>'+s.desc+'</small>';list.append(a)}
+  }
+  root.querySelector('.sb-bar b').textContent=scene?scene.name+'（'+scene.id+'）':'还没有场景';
+  root.querySelector('.sb-bar a').href=scene?url(scene.id):'#';
+  if(scene){const f=document.createElement('iframe');f.title='训练场 · '+scene.name;f.src=url(scene.id);root.querySelector('.sb-frame').append(f)}
+  const ST={main:'主线',sandbox:'只在训练场',off:'关闭'};
+  root.querySelector('.sb-feat tbody').innerHTML=[...FEATURES.values()].map(m=>'<tr><td><b>'+m.name+'</b> <code>'+m.id+'</code></td><td>'+ST[m.status]+'</td><td>'+m.version+'</td><td>'+m.systems.join('、')+'</td><td>'+(m.desc||'')+'</td></tr>').join('');
+  root.addEventListener('click',e=>{const a=e.target.closest('a[data-nav]');if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.button!==0)return;e.preventDefault();history.pushState(null,'',a.href);dispatchEvent(new PopStateEvent('popstate'))});
 }

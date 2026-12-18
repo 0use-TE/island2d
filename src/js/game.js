@@ -9,6 +9,7 @@ import { actions } from './actions.js';
 import { ITEMS } from './ui.js';
 import { Renderer } from './render.js';
 import { Ambience } from './ambience.js';
+import { Bus } from './core/events.js';
 
 export const DX = [0, -1, 1, 0], DY = [1, 0, 0, -1];      // 方向：0 下 1 左 2 右 3 上
 export const NPC_NAMES = ['小满', '阿禾', '豆豆', '糯米', '阿树', '栗子', '小葵', '团子', '阿岚', '青青', '果果', '阿麦', '小舟', '柚子', '南南', '阿竹', '米粒', '阿桃'];
@@ -17,6 +18,7 @@ const WET = 90000;
 
 export class Game {
   constructor({ world, ui, save, look, canvas }) {
+    this.events = new Bus();   // 模块之间的事件（见 core/events.js）
     this.W = world; this.ui = ui; this.me = '我'; this.net = null; this.others = new Map(); this.unread = 0;
     this.look = Object.assign({ shirt: '#a8473a', hair: '#3a2617', skin: '#f0c8a8', pants: '#4a4438', hs: 0 }, look || save?.look || {});
     this.sheet = charSheet(this.look);
@@ -417,9 +419,9 @@ export class Game {
   playerOn(tx, ty) { const p = this.p; return Math.floor(p.x / TILE) === tx && Math.floor((p.y - 3) / TILE) === ty; }
 
   // ------------------------------------------------------------ 物品
-  give(k, n = 1, quiet) { if (!n) return; this.inv[k] = (this.inv[k] || 0) + n; this.dirtyHud = true; if (!quiet) this.r.popItem(k, n); if (n > 0) this.noteDex(k); }
+  give(k, n = 1, quiet) { if (!n) return; this.inv[k] = (this.inv[k] || 0) + n; this.dirtyHud = true; if (!quiet) this.r.popItem(k, n); if (n > 0) { this.noteDex(k); this.events.emit('item:gain', { k, n }); } }
   has(cost) { return Object.entries(cost || {}).every(([k, n]) => (this.inv[k] || 0) >= n); }
-  pay(cost) { for (const [k, n] of Object.entries(cost || {})) this.inv[k] -= n; this.dirtyHud = true; }
+  pay(cost) { for (const [k, n] of Object.entries(cost || {})) this.inv[k] -= n; this.dirtyHud = true; this.events.emit('item:spend', { cost }); }
   burst(x, y, kind, n = 8) {
     const C = { wood: ['#a06c3c', '#dcae74', '#6a4529'], stone: ['#9b9da0', '#c2c2bd', '#5c5f69'], leaf: ['#559a3f', '#79b84b', '#a5d460'], dirt: ['#8a5e3a', '#ad8050', '#6a4428'], water: ['#a8e4f0', '#ffffff', '#62c6d8'], spark: ['#fff0a0', '#ffffff', '#f4cc48'], petal: ['#ffb0c0', '#ffffff', '#f4c430'] }[kind];
     for (let k = 0; k < n; k++) { const a = Math.random() * 6.28, sp = 20 + Math.random() * 45; this.fx.push({ x, y, z: 4 + Math.random() * 8, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * .5, vz: 40 + Math.random() * 60, t: 0, life: .5 + Math.random() * .5, c: C[k % 3], s: kind === 'leaf' || kind === 'petal' ? 2 : 1, g: kind === 'leaf' ? 90 : 220 }); }

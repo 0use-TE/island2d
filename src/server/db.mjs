@@ -3,44 +3,7 @@
 // 岛上的实时状态只能有一个服务器持有，所以同一个数据库同一时间只许一个游戏服务器连（advisory lock）。
 import pg from 'pg';
 
-const SCHEMA = `
-CREATE TABLE IF NOT EXISTS settings (
-  id    smallint PRIMARY KEY DEFAULT 1 CHECK (id = 1),
-  data  jsonb NOT NULL
-);
-CREATE TABLE IF NOT EXISTS users (
-  key        text PRIMARY KEY,              -- 小写账号
-  name       text NOT NULL,                 -- 英文账号（保留大小写）
-  nick       text,
-  salt       text NOT NULL,
-  hash       text NOT NULL,
-  look       jsonb,
-  pets       jsonb,
-  home       text,
-  banned     boolean NOT NULL DEFAULT false,
-  tokens     jsonb NOT NULL DEFAULT '[]',   -- [{ h: 令牌哈希, exp }]
-  created    bigint NOT NULL,
-  last_seen  bigint
-);
-CREATE TABLE IF NOT EXISTS islands (
-  id          text PRIMARY KEY,
-  kind        text NOT NULL,
-  owner       text,
-  name        text NOT NULL,
-  state       jsonb NOT NULL,
-  updated_at  timestamptz NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS islands_owner ON islands (owner);
-CREATE TABLE IF NOT EXISTS admin_sessions (
-  hash  text PRIMARY KEY,                 -- 令牌的 sha256，不存明文
-  exp   bigint NOT NULL,
-  k     text NOT NULL                     -- 登录时管理员账号密码的指纹；.env 里改了密码，旧登录全部作废
-);
-CREATE TABLE IF NOT EXISTS studio_reviews (
-  id       text PRIMARY KEY,
-  history  jsonb NOT NULL
-);
-`;
+import { migrate } from './migrations.mjs';
 const LOCK_KEY = 0x15a2d;   // advisory lock 编号，随便取的固定值
 
 export async function openDB(url, log) {
@@ -50,7 +13,8 @@ export async function openDB(url, log) {
   const lockConn = await pool.connect();
   const { rows: [{ ok }] } = await lockConn.query('SELECT pg_try_advisory_lock($1) AS ok', [LOCK_KEY]);
   if (!ok) { lockConn.release(); await pool.end(); return null; }
-  await pool.query(SCHEMA);
+  const applied = await migrate(pool);
+  if (applied.length) log('数据库结构升级到', applied.at(-1), '（这次执行了', applied.join('、') + '）');
   const q = (sql, args) => pool.query(sql, args);
 
   const userRow = u => [u.name.toLowerCase(), u.name, u.nick || null, u.salt, u.hash, u.look ? JSON.stringify(u.look) : null,

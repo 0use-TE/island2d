@@ -98,11 +98,15 @@ async function handleHttp(req, res) {
       const html = await fs.promises.readFile(path.join(GAME,'intro.html'),'utf8');
       return send(res,200,html.replace('<head>','<head><base href="/">'),MIME['.html'],'no-store');
     }
+    if (p === '/studio/sandbox') {   // 训练场：游戏页面换成 studio-sandbox.js，只在内存里跑
+      const html = await fs.promises.readFile(path.join(GAME,'index.html'),'utf8');
+      return send(res,200,html.replace('src="js/main.js"','src="/studio/studio-sandbox.js"'),MIME['.html'],'no-store');
+    }
     if (p === '/studio/ui') {
       const html = await fs.promises.readFile(path.join(GAME,'index.html'),'utf8');
       return send(res,200,html.replace('src="js/main.js"','src="/studio/studio-ui.js"'),MIME['.html'],'no-store');
     }
-    if (/^\/studio\/studio(?:-assets|-ui|-design)?\.js$/.test(p)) return sendFile(res,path.join(GAME,'js',path.basename(p)),'no-store');
+    if (/^\/studio\/studio(?:-assets|-ui|-design|-sandbox)?\.js$/.test(p)) return sendFile(res,path.join(GAME,'js',path.basename(p)),'no-store');
     return send(res,404,'not found','text/plain');
   }
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'method not allowed', 'text/plain');

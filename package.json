@@ -1,0 +1,10 @@
+{
+  "name": "our-island",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"tests/*.test.mjs\" \"src/js/features/**/*.test.mjs\"",
+    "scope": "node tests/scope-check.mjs",
+    "check": "npm test && node tests/scope-check.mjs"
+  }
+}

@@ -483,14 +483,8 @@ export function digSpot(f = 0) {
 }
 
 // ---------------------------------------------------------------- 作物（4 个阶段）
-export const CROPS = {
-  radish: { n: '萝卜', seed: 'radishseed', grow: 150, item: 'radish' },
-  berry: { n: '草莓', seed: 'berryseed', grow: 260, item: 'berry' },
-  pumpkin: { n: '南瓜', seed: 'pumpkinseed', grow: 380, item: 'pumpkin' },
-  carrot: { n: '胡萝卜', seed: 'carrotseed', grow: 200, item: 'carrot' },
-  tomato: { n: '番茄', seed: 'tomatoseed', grow: 320, item: 'tomato' },
-  corn: { n: '玉米', seed: 'cornseed', grow: 450, item: 'corn' },
-};
+import './features/base/data.js';
+export { CROPS } from './core/registry.js';
 export function crop(k, st) {
   if (k === 'corn') return cornCrop(st);
   const p = new P(16, 18), G = '#4f9a3a', Gl = '#7cc456', Gd = '#2f6b35';

@@ -188,7 +188,7 @@ const routes={
   素材:{view:'assets',pages:{全部素材:'all',自然:'nature',作物:'crops',建筑:'buildings',工具:'tools',物品:'items'}},
   角色:{view:'characters',pages:{角色编辑器:'creator',外观图鉴:'gallery'}},
   宠物:{view:'pets',pages:{全部宠物:'all',狗:'dog',猫:'cat',刺猬:'hedgehog',鸟:'bird',蛇:'snake'}},
-  玩法:{view:'design',pages:{核心循环:'loop',合成树:'tree',全部系统:'systems','01 外观':'sys01','02 烹饪':'sys02','03 宠物':'sys03','04 采集':'sys04','05 钓鱼':'sys05','06 农业':'sys06','07 畜牧':'sys07','08 制作':'sys08','09 建造':'sys09','10 环境':'sys10','11 探索':'sys11','12 剧情':'sys12','13 图鉴':'sys13','14 社交':'sys14'},
+  玩法:{view:'design',pages:{核心循环:'loop',合成树:'tree',全部系统:'systems',训练场:'sandbox','01 外观':'sys01','02 烹饪':'sys02','03 宠物':'sys03','04 采集':'sys04','05 钓鱼':'sys05','06 农业':'sys06','07 畜牧':'sys07','08 制作':'sys08','09 建造':'sys09','10 环境':'sys10','11 探索':'sys11','12 剧情':'sys12','13 图鉴':'sys13','14 社交':'sys14'},
     // 14 个系统页不放侧栏：从「全部系统」里点进去，URL 照样能直接打开，侧栏高亮「全部系统」
     hidden:/^\d\d /,parent:'全部系统'},
   剧情:{view:'story',pages:{主线总览:'overview',开场剧情:'intro',求救进度:'rescue',循环线索:'loops'}},
@@ -231,8 +231,10 @@ function restoreRoute(){
   const page=Object.keys(pages).find(k=>pages[k]===params.get('category'))||Object.keys(pages)[0];
   document.title=page+' · '+key+' · 小岛 Studio';
   if(key!=='素材'&&page!=='外观图鉴'){
+    const q=routeParams(key,page);
+    if(pages[page]==='sandbox'&&params.get('scene'))q.set('scene',params.get('scene'));   // 训练场记住打开的是哪个场景
+    history.replaceState(null,'','/studio?'+q);
     showWorkspace(key,page);
-    history.replaceState(null,'','/studio?'+routeParams(key,page));
     return;
   }
   group=page;
@@ -284,7 +286,7 @@ function showWorkspace(key,page){
   if(isLibrary){render();return}
   if(key==='玩法'){
     const p=page||Object.keys(routes[key].pages)[0];
-    import('./studio-design.js').then(m=>p==='核心循环'||p==='合成树'?m.showDesign($('story'),p):m.showSystem($('story'),p)).catch(()=>toast('玩法页加载失败，请刷新后重试'));
+    import('./studio-design.js').then(m=>p==='核心循环'||p==='合成树'?m.showDesign($('story'),p):p==='训练场'?m.showSandbox($('story'),new URLSearchParams(location.search).get('scene')):m.showSystem($('story'),p)).catch(()=>toast('玩法页加载失败，请刷新后重试'));
     return;
   }
   if(story){showStory(page);return}

@@ -1,6 +1,8 @@
 // 世界：用种子生成岛屿地形（两个人同一个种子 → 同一座岛），再把地面逐像素画出来
 import { TILE, rng, hash, noise, fbm, bayer, clamp } from './util.js';
 import { pc } from './art.js';
+import './features/base/data.js';
+import { BUILDINGS as DEFS } from './core/registry.js';
 
 export const MW = 112, MH = 92;
 export const T = { DEEP: 0, SEA: 1, SAND: 2, GRASS: 3, DIRT: 4, POND: 5, STONE: 6, DOCK: 7 };
@@ -249,25 +251,4 @@ function bfs(W, H, src) {
 // 建筑占地（格）与说明。fixed = 地图自带的
 // 居民（NPC）开关：暂时关掉。打开后盖小木屋会搬来居民、居民会散步，可以聊天、送礼
 export const NPC_ON = false;
-export const DEFS = {
-  shop: { n: '杂货铺', w: 4, h: 2, fixed: 1 },
-  tent: { n: '帐篷', w: 3, h: 2, fixed: 1 },
-  mailbox: { n: '信箱', w: 1, h: 1, fixed: 1 },
-  board: { n: '告示牌', w: 1, h: 1, fixed: 1 },
-  pillar: { n: '石柱', w: 1, h: 1, fixed: 1 },
-  statue: { n: '古老的石像', w: 1, h: 1, fixed: 1 },
-  chest: { n: '宝箱', w: 1, h: 1, fixed: 1 },
-  path: { n: '石板路', w: 1, h: 1, cost: { stone: 1 }, d: '铺在地上，走起来更舒服', floor: 1 },
-  fence: { n: '木栅栏', w: 1, h: 1, cost: { wood: 1 }, d: '会自动连成一排' },
-  lamp: { n: '路灯', w: 1, h: 1, cost: { wood: 1, stone: 2 }, d: '夜里亮起暖光' },
-  campfire: { n: '篝火', w: 1, h: 1, cost: { wood: 5, stone: 3 }, d: '围着坐一坐，还能做饭' },
-  bench: { n: '长椅', w: 2, h: 1, cost: { wood: 4 }, d: '坐下来看海' },
-  sign: { n: '留言牌', w: 1, h: 1, cost: { wood: 3 }, d: '写一句话留给朋友' },
-  flowerbed: { n: '花坛', w: 2, h: 1, cost: { wood: 2, flower: 3 }, d: '种上你摘的花' },
-  sprinkler: { n: '洒水器', w: 1, h: 1, cost: { stone: 10, wood: 4, coin: 200 }, d: '自动给周围 8 块庄稼浇水' },
-  scarecrow: { n: '稻草人', w: 1, h: 1, cost: { wood: 3, flower: 1 }, d: '守着你的菜地' },
-  well: { n: '水井', w: 2, h: 2, cost: { stone: 8, wood: 3 }, d: '石砌的老井' },
-  house: { n: '小木屋', w: 5, h: 3, cost: { wood: 24, stone: 12 }, d: '温馨的小木屋，夜里窗户会亮灯' },
-  windmill: { n: '风车', w: 3, h: 3, cost: { wood: 30, stone: 20 }, d: '慢悠悠转动的风车' },
-  lighthouse: { n: '灯塔', w: 3, h: 3, cost: { stone: 40, coin: 800 }, d: '夜里照亮海面' },
-};
+export { DEFS };

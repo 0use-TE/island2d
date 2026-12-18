@@ -3,11 +3,12 @@ import { TILE, SFX, hash } from './util.js';
 import { MW, T, DEFS, NPC_ON } from './world.js';
 import { CROPS } from './art.js';
 import { ITEMS } from './ui.js';
+import { TOOL_RECIPES, RECIPES, SHOP as BUY } from './core/registry.js';
+export { TOOL_RECIPES, RECIPES, BUY };
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const R = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const NPC_LINES = ['今天的风很舒服呢。', '听说东北边的小岛上有古代遗迹，坐码头的小船就能过去。', '晚上路灯亮起来的时候最好看了。', '我在池塘边钓到过一条好大的鱼！', '谢谢你盖了这间小屋，我住得很开心。', '你闻到了吗？是海的味道。', '下雨天，庄稼长得特别快。', '地上冒出小树枝的地方，用铲子能挖到宝贝。', '杂货铺老板说，南瓜最值钱。', '砍完的树桩，过几分钟又会长回来。', '我最喜欢坐在长椅上看海了。', '要不要一起去海边捡贝壳？', '浇过水的庄稼，长得快一倍哦。', '夜里的萤火虫你看到了吗？'];
-export const BUY = [['radishseed', 5, 40], ['carrotseed', 5, 70], ['berryseed', 5, 90], ['tomatoseed', 5, 110], ['pumpkinseed', 5, 150], ['cornseed', 5, 210], ['sapling', 1, 120]];
 // 每日委托：每 4 小时（现实时间）换一批，两个人看到的是同一批，各自交各自的
 const REQ_SLOT = 4 * 3600000;
 const REQ_POOL = [['radish', 2, 4], ['carrot', 2, 4], ['berry', 4, 8], ['tomato', 4, 8], ['pumpkin', 1, 2], ['corn', 1, 2], ['apple', 3, 6], ['coconut', 2, 3], ['flower', 4, 8], ['shell', 3, 6], ['fish', 2, 4], ['bigfish', 1, 1], ['wood', 10, 20], ['stone', 8, 16], ['grilledfish', 1, 2], ['jam', 1, 1], ['veggiesoup', 1, 1]];
@@ -16,16 +17,6 @@ const REQ_WHY = { radish: '想做一锅萝卜汤', carrot: '小兔子最近总�
 // 居民最喜欢的东西（按房子随机分配），好感到 4 / 8 / 10 点时回礼
 const FAVS = ['apple', 'flower', 'shell', 'berry', 'fish', 'jam', 'pie', 'cocodrink', 'tomato', 'carrot', 'corn', 'gem', 'veggiesoup', 'grilledfish'];
 const LOVE_GIFTS = [[4, { sapling: 1, coin: 100 }, '这棵小树苗送你，种在你喜欢的地方吧！'], [8, { gem: 1, coin: 300 }, '一直想谢谢你，这颗宝石给你。'], [10, { relic: 1 }, '你是我最好的朋友！这是我家传的宝贝。']];
-// 工具配方：[工具, 材料, 用途]；斧头和镐一开始就有，弄丢了也能再做
-export const TOOL_RECIPES = [
-  ['hoe', { wood: 5, stone: 2 }, '开垦土地'], ['can', { wood: 2, stone: 6 }, '给庄稼浇水'], ['sickle', { wood: 2, stone: 4 }, '收获、割草'],
-  ['shovel', { wood: 4, stone: 4 }, '挖宝'], ['axe', { wood: 3, stone: 3 }, '砍树'], ['pick', { wood: 3, stone: 3 }, '敲石头'],
-];
-// 篝火料理：[成品, 材料]
-export const RECIPES = [
-  ['grilledfish', { fish: 1, wood: 1 }], ['cocodrink', { coconut: 2 }], ['jam', { berry: 4 }],
-  ['veggiesoup', { radish: 1, carrot: 1, tomato: 1 }], ['roastcorn', { corn: 1, wood: 1 }], ['pie', { pumpkin: 1, apple: 2 }],
-];
 // 图鉴分类：[标题, 物品, 没发现时的提示]
 const DEX = [
   ['作物', ['radish', 'carrot', 'berry', 'tomato', 'pumpkin', 'corn'], { radish: '种萝卜种子', carrot: '种胡萝卜种子', berry: '种草莓种子', tomato: '种番茄种子', pumpkin: '种南瓜种子', corn: '种玉米种子' }],
@@ -39,7 +30,7 @@ export const fmtCost = c => Object.entries(c || {}).map(([k, n]) => `${ITEMS[k]?
 
 export const actions = {
   act(dur, tool, fn, at = .5, frame) { this.p.act = { t: 0, dur, tool, fn, at, fired: false, frame }; },
-  gather(k, n) { return this.give(k, this.pets ? this.pets.bonusGather(k, n) : n); },   // 采集结算：随行宠物加成在这里统一生效
+  gather(k, n) { const m = this.pets ? this.pets.bonusGather(k, n) : n; this.give(k, m); return m; },   // 采集结算：随行宠物加成在这里统一生效
 
   primary() {
     if (this.ui.modalOpen || this.chatOpen) return;
@@ -142,7 +133,8 @@ export const actions = {
     const o = this.obj(t.i); if (!o || o.k !== 'soil' || !o.s.c) return;
     const c = CROPS[o.s.c]; this.setTile(t.i, { k: 'soil', e: Date.now() + 480000 }, `收获了${c.n}`);
     SFX.pick(); this.burst(t.tx * TILE + 8, t.ty * TILE + 8, 'leaf', 8);
-    this.gather(c.item, c.item === 'berry' ? R(2, 3) : c.item === 'tomato' ? R(3, 4) : c.item === 'radish' || c.item === 'carrot' ? R(1, 2) : 1);
+    const got = this.gather(c.item, c.item === 'berry' ? R(2, 3) : c.item === 'tomato' ? R(3, 4) : c.item === 'radish' || c.item === 'carrot' ? R(1, 2) : 1);
+    this.events.emit('harvest', { k: c.item, n: got, i: t.i });
     if (Math.random() < .25) this.gather(c.seed, 1);
   },
   cutGrass(t) {
@@ -348,7 +340,7 @@ export const actions = {
       const d = el('div', 'li'), own = this.inv[k] > 0, im = el('img', 'ico'); im.src = I[k]; im.alt = '';
       const name = el('span'); name.append(el('b', '', ITEMS[k].n), el('br'), el('small', '', `${what} · 用 ${fmtCost(need)}`));
       const b = el('button', '', own ? '已经有了' : '做一把'); b.disabled = own || !this.has(need);
-      b.onclick = () => { if (this.inv[k] > 0 || !this.has(need)) return; this.pay(need); this.give(k, 1); this.sel = k; this.dirtyHud = true; SFX.coin(); this.ui.toast(`做好了${ITEMS[k].n}，已经拿在手上`); this.save(); this.openCraft(); };
+      b.onclick = () => { if (this.inv[k] > 0 || !this.has(need)) return; this.pay(need); this.give(k, 1); this.events.emit('craft', { k }); this.sel = k; this.dirtyHud = true; SFX.coin(); this.ui.toast(`做好了${ITEMS[k].n}，已经拿在手上`); this.save(); this.openCraft(); };
       d.append(im, name, b); box.append(d);
     }
     this.ui.openModal('制作', box, [{ label: '关闭', pri: 1, fn: () => this.ui.closeModal() }]);
@@ -363,7 +355,7 @@ export const actions = {
       parts.textContent = '用 ' + Object.entries(need).map(([q, n]) => `${ITEMS[q].n}×${n}（有 ${this.inv[q] || 0}）`).join(' + ');
       const name = el('span'); name.append(el('b', '', ITEMS[k].n), el('br'), parts);
       const b = el('button', '', '做一份'); b.disabled = !ok;
-      b.onclick = () => { if (!this.has(need)) return; this.pay(need); this.give(k, 1); SFX.pop(); setTimeout(() => SFX.coin(), 150); this.burst(this.p.x, this.p.y - 10, 'spark', 8); this.save(); this.openCook(); };
+      b.onclick = () => { if (!this.has(need)) return; this.pay(need); this.give(k, 1); this.events.emit('cook', { k }); SFX.pop(); setTimeout(() => SFX.coin(), 150); this.burst(this.p.x, this.p.y - 10, 'spark', 8); this.save(); this.openCook(); };
       d.append(img(k), name, el('b', '', `卖 ${ITEMS[k].p}`), b); box.append(d);
     }
     this.ui.openModal('篝火', box, [{ label: '离开', pri: 1, fn: () => this.ui.closeModal() }]);
@@ -507,6 +499,7 @@ export const actions = {
     const d = DEFS[b.k]; this.pay(d.cost);
     const s = this.addStruct(b.k, b.x, b.y, { by: this.me, text: b.lock?.text });
     b.lock = null;
+    this.events.emit('build', { k: b.k, x: b.x, y: b.y });
     const log = b.k === 'house' ? (s.npc ? `盖了小木屋，${s.npc.name} 搬了进来` : '盖了一间小木屋') : b.k === 'sign' ? '立了一块留言牌' : b.k === 'path' || b.k === 'fence' ? null : `盖了${d.n}`;
     this.emit({ type: 'struct+', id: s.id, k: s.k, x: s.x, y: s.y, npc: s.npc, roof: s.roof, text: s.text, log });
     SFX.place(); this.burst((s.x + s.w / 2) * TILE, (s.y + s.h) * TILE, 'dirt', 10);

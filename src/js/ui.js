@@ -1,14 +1,7 @@
 // 界面：物品栏、提示、时钟、弹窗、建造菜单、头顶气泡、触屏摇杆
-export const ITEMS = {
-  coin: { n: '贝壳币' },
-  axe: { n: '斧头', tool: 1 }, pick: { n: '镐', tool: 1 }, hoe: { n: '锄头', tool: 1 }, can: { n: '水壶', tool: 1 }, sickle: { n: '镰刀', tool: 1 }, shovel: { n: '铲子', tool: 1 },
-  wood: { n: '木材' }, stone: { n: '石头' },
-  radishseed: { n: '萝卜种子' }, berryseed: { n: '草莓种子' }, pumpkinseed: { n: '南瓜种子' }, carrotseed: { n: '胡萝卜种子' }, tomatoseed: { n: '番茄种子' }, cornseed: { n: '玉米种子' }, sapling: { n: '果树苗' },
-  radish: { n: '萝卜', p: 45 }, berry: { n: '草莓', p: 30 }, pumpkin: { n: '南瓜', p: 160 }, carrot: { n: '胡萝卜', p: 70 }, tomato: { n: '番茄', p: 32 }, corn: { n: '玉米', p: 230 },
-  apple: { n: '苹果', p: 25 }, coconut: { n: '椰子', p: 40 }, flower: { n: '野花', p: 12 }, shell: { n: '贝壳', p: 18 },
-  fish: { n: '小鱼', p: 45 }, bigfish: { n: '大鱼', p: 140 }, gem: { n: '宝石', p: 300 }, fossil: { n: '化石', p: 380 }, relic: { n: '古董', p: 600 },
-  grilledfish: { n: '烤鱼', p: 95 }, veggiesoup: { n: '蔬菜汤', p: 260 }, jam: { n: '草莓酱', p: 170 }, pie: { n: '南瓜派', p: 330 }, roastcorn: { n: '烤玉米', p: 300 }, cocodrink: { n: '椰汁', p: 120 },
-};
+import './features/base/data.js';   // 先把基础内容登记进注册表
+export { ITEMS } from './core/registry.js';
+import { ITEMS } from './core/registry.js';
 const $ = id => document.getElementById(id);
 
 export class UI {
