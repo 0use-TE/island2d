@@ -29,7 +29,7 @@ export class Game {
     world.fixed.forEach((f, n) => this.addStruct(f.k, f.x, f.y, { id: 'f' + n, fixed: true, v: f.v, i: f.i }));
     for (const s of save?.structs || []) if (DEFS[s.k] && !DEFS[s.k].fixed) this.addStruct(s.k, s.x, s.y, s);
     this.chests = save?.chests || [];
-    const bh = world.boatHome; this.boat = { x: bh.x, y: bh.y, d: 2, on: false, by: null };
+    const bh = world.boatHome; this.boat = { x: bh.x, y: bh.y, d: 2, on: false, by: null, hidden: true };   // 无人岛开局没有船：等「小船」切片做修船，修好再把 hidden 去掉
     if (save?.boat && Number.isFinite(save.boat.x)) Object.assign(this.boat, { x: save.boat.x, y: save.boat.y, d: save.boat.d | 0 });
     this.p = { x: world.spawn.x, y: world.spawn.y, d: 0, fx: 0, fy: 1, mv: 0, anim: 0, act: null, sit: null, run: false };
     const pl = save?.player;
@@ -164,6 +164,7 @@ export class Game {
     item('图鉴', 'C', () => this.openDex());
     item('宠物', 'P', () => this.pets?.openPanel());
     if (this.net) item('聊天', 'Enter', () => { this.ui.closeModal(); this.openChat(); });
+    if (this.net) item(this.unread ? `信件（${this.unread} 封新信）` : '信件', '', () => this.openNetMail());   // 岛上没有信箱，信从菜单看
     item('玩法', '', () => this.openHelp());
     item('玩法大全（新页面）', '', () => open('guide.html', '_blank'));
     if (this.net) item('回到岛屿列表', '', () => { this.ui.closeModal(); this.leaveIsland(); });
@@ -381,7 +382,7 @@ export class Game {
     for (const n of this.npcs) if (n.out && Math.abs(n.x - wx) < 13 && Math.abs(n.y - 6 - wy) < 14) return set('npc', `和${n.name}聊天`, { o: n });
     const s = this.structAt(tx, ty);
     if (s) { const l = this.structLabel(s); return l ? set('struct', l, { s, none: l.none }) : null; }
-    if (!b.on && Math.abs(b.x - wx) < 22 && Math.abs(b.y - 4 - wy) < 14) return set('boat', b.by ? `${b.by} 在船上` : '上船出海', { none: !!b.by });
+    if (!b.on && !b.hidden && Math.abs(b.x - wx) < 22 && Math.abs(b.y - 4 - wy) < 14) return set('boat', b.by ? `${b.by} 在船上` : '上船出海', { none: !!b.by });
     const o = this.obj(i);
     if (o) {
       if (o.k === 'tree') {

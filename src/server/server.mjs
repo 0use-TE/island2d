@@ -553,7 +553,7 @@ function cleanTile(v) {
   }
   return Object.keys(o).length ? o : null;
 }
-const BUILDABLE = new Set(['path', 'fence', 'lamp', 'campfire', 'bench', 'sign', 'flowerbed', 'scarecrow', 'sprinkler', 'well', 'house', 'windmill', 'lighthouse']);
+const BUILDABLE = new Set(['tent', 'path', 'fence', 'lamp', 'campfire', 'bench', 'sign', 'flowerbed', 'scarecrow', 'sprinkler', 'well', 'house', 'windmill', 'lighthouse']);
 
 
 function broadcast(isl, msg, except) { const b = Buffer.from(JSON.stringify(msg)); for (const [n, c] of isl.clients) if (n !== except) c.frame(1, b); }

@@ -155,7 +155,7 @@ export class Renderer {
     const sit = P.sit;
     if (G.boat.on) this.boatEnt(G.boat, { sheet: G.sheet, d: P.d, me: true }, E, t);
     else {
-      if (!(G.boat.by)) this.boatEnt(G.boat, null, E, t);
+      if (!G.boat.by && !G.boat.hidden) this.boatEnt(G.boat, null, E, t);
       b.drawImage(AR.sh.s, Math.round(P.x - 5 - cx), Math.round(P.y - 3 - cy));
       E.push({ y: sit ? (sit.y + sit.h) * TILE : P.y, f: () => this.person(G.sheet, P.x, P.y, sit ? 0 : P.d, this.frameOf(P, t), P.act, G.fishing, sit ? -4 : 0) });
       if (night > .2) L.push({ x: P.x - cx, y: P.y - 12 - cy, r: 50, a: .55 });
@@ -333,7 +333,7 @@ export class Renderer {
     g.imageSmoothingEnabled = false; g.drawImage(G.W.cv.mini, 0, 0, c.width, c.height);
     for (const s of G.structs) { if (DEFS[s.k].floor || s.k === 'pillar') continue; g.fillStyle = s.k === 'house' ? (s.roof || '#b8483a') : s.k === 'shop' ? '#e85a4a' : '#8a5a32'; g.fillRect(s.x * sx, s.y * sy, Math.max(2, s.w * sx), Math.max(2, s.h * sy)); }
     const dot = (x, y, col, r = 3) => { g.fillStyle = '#2a1d1b'; g.fillRect(x * sx / TILE - r - 1, y * sy / TILE - r - 1, r * 2 + 2, r * 2 + 2); g.fillStyle = col; g.fillRect(x * sx / TILE - r, y * sy / TILE - r, r * 2, r * 2); };
-    if (!G.boat.on && !G.boat.by) dot(G.boat.x, G.boat.y, '#a06c3c', 2);
+    if (!G.boat.on && !G.boat.by && !G.boat.hidden) dot(G.boat.x, G.boat.y, '#a06c3c', 2);
     for (const r of G.others.values()) if (r.online && r.has) dot(r.boat ? r.bx : r.x, r.boat ? r.by : r.y, r.look?.shirt || '#7fd8c0');
     dot(G.p.x, G.p.y, '#ffffff');
     g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1; g.strokeRect(this.cx * sx / TILE + .5, this.cy * sy / TILE + .5, this.bw * sx / TILE, this.bh * sy / TILE);

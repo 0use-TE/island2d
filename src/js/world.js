@@ -63,14 +63,12 @@ export class World {
     const reserve = new Uint8Array(W * H), res = (x, y) => { if (x >= 0 && y >= 0 && x < W && y < H) reserve[y * W + x] = 1; };
     for (let y = vy - 6; y <= vy + 6; y++) for (let x = vx - 9; x <= vx + 9; x++) {
       const d = ((x - vx) / 7.5) ** 2 + ((y - vy) / 4.6) ** 2 + (n4(x * .4, y * .4) - .5) * .5;
-      if (d <= 1 && this.land(x, y)) t[y * W + x] = T.DIRT;
       if (d <= 1.9) res(x, y);
     }
-    // 往南修一条小路到海边，再搭一座码头
+    // 无人岛：没有路、没有码头。往南到海边这一段留空（以后修码头的位置），船停在那里的海上
     let yc = vy + 4; while (yc < H - 2 && land[yc * W + vx] && land[yc * W + vx + 1]) yc++;
-    for (let y = vy; y < yc; y++) for (const x of [vx, vx + 1]) { if (t[y * W + x] === T.GRASS) t[y * W + x] = T.DIRT; res(x, y); res(x - 1, y); res(x + 2, y); }
+    for (let y = vy; y < yc; y++) for (const x of [vx, vx + 1]) { res(x, y); res(x - 1, y); res(x + 2, y); }
     const dockLen = 6; this.dock = { x: vx, y0: yc, y1: Math.min(H - 2, yc + dockLen - 1) };
-    for (let y = yc; y <= this.dock.y1; y++) for (const x of [vx, vx + 1]) { if (!land[y * W + x]) t[y * W + x] = T.DOCK; res(x, y); }
     for (let y = yc - 1; y <= this.dock.y1 + 2; y++) for (let x = vx - 1; x <= vx + 4; x++) res(x, y);
     this.boatHome = { x: (vx + 2.5) * TILE, y: (this.dock.y1 + .2) * TILE };
     // 池塘：西北边
@@ -83,13 +81,6 @@ export class World {
         if (d <= 1 && t[y * W + x] === T.GRASS) t[y * W + x] = T.POND;
         if (d <= 1.7) res(x, y);
       }
-      // 小路通到池塘
-      const sx = vx - 6, sy = vy - 2, ex = pb.x + 3, ey = pb.y + 3, n = Math.ceil(Math.hypot(ex - sx, ey - sy) * 2);
-      for (let k = 0; k <= n; k++) {
-        const s = k / n, wob = Math.sin(s * Math.PI * 2) * 1.3, ox = -(ey - sy) / Math.hypot(ex - sx, ey - sy), oy = (ex - sx) / Math.hypot(ex - sx, ey - sy);
-        const x = Math.round(sx + (ex - sx) * s + ox * wob), y = Math.round(sy + (ey - sy) * s + oy * wob);
-        for (const [a, b] of [[0, 0], [1, 0], [0, 1]]) { const xx = x + a, yy = y + b; if (t[yy * W + xx] === T.GRASS) t[yy * W + xx] = T.DIRT; res(xx, yy); }
-      }
     }
     // 遗迹小岛
     const IX = this.islet.x, IY = this.islet.y;
@@ -99,9 +90,7 @@ export class World {
     fx('statue', IX, IY - 1);
     const chestSpots = [[IX - 2, IY + 1], [IX + 2, IY + 1], [IX, IY + 2]];
     chestSpots.forEach(([x, y], i) => { if (this.land(x, y)) fx('chest', x, y, { i }); });
-    // 村子里固定的建筑
-    fx('shop', vx - 2, vy - 6); fx('mailbox', vx + 4, vy - 4); fx('tent', vx + 6, vy - 2);
-    fx('lamp', vx - 6, vy + 3); fx('lamp', vx + 3, vy + 4); fx('board', vx - 5, vy - 4);
+    // 主岛是无人岛：开局什么建筑都没有，全靠玩家自己盖（遗迹小岛上的石柱、石像是古代留下的，不算）
     this.spawn = { x: (vx + 7.5) * TILE, y: (vy + 1.6) * TILE };
     for (const f of this.fixed) { const d = DEFS[f.k]; for (let y = f.y - 1; y <= f.y + d.h; y++) for (let x = f.x - 1; x <= f.x + d.w; x++) res(x, y); }
     for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) res(vx + 7 + x, vy + 2 + y);

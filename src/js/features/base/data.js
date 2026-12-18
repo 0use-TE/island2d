@@ -20,7 +20,7 @@ defineItems(MOD, {
 // 建筑：fixed = 岛上本来就有、不能自己盖；cost = 造价；floor = 铺在地上
 defineBuildings(MOD, {
   shop: { n: '杂货铺', w: 4, h: 2, fixed: 1 },
-  tent: { n: '帐篷', w: 3, h: 2, fixed: 1 },
+  tent: { n: '帐篷', w: 3, h: 2, cost: { wood: 12, flower: 2 }, d: '傍晚 18 点以后钻进去，睡到天亮' },
   mailbox: { n: '信箱', w: 1, h: 1, fixed: 1 },
   board: { n: '告示牌', w: 1, h: 1, fixed: 1 },
   pillar: { n: '石柱', w: 1, h: 1, fixed: 1 },
