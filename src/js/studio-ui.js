@@ -10,12 +10,15 @@ for(const k in inv) ui.icons[k]=icon(k).toDataURL();
 const mode=new URLSearchParams(location.search).get('view');
 const OUTSIDE={login:1,register:1,islands:1,settings:1,nick:1,password:1};
 const ready=()=>requestAnimationFrame(()=>requestAnimationFrame(()=>parent.postMessage({studioReady:true},location.origin)));   // 画好了，告诉 Studio 可以换上来
+const HUD=!OUTSIDE[mode]&&mode!=='creator'&&mode!=='build';
 if(!OUTSIDE[mode]){
-  // 游戏内界面：物品栏 + 假地面；游戏外界面不需要，免得先闪出游戏画面
-  ui.hud(inv,'axe');
   document.querySelector('#loading').style.transition='none';   // 预览里开场画面直接消失，不要淡出
-  ui.loaded();
-  document.querySelector('#stage').style.background='linear-gradient(140deg,#85b66d,#b5d97f 61%,#f6dc98 62% 70%,#65c6d3 71%)';
+  if(!HUD){
+    // 弹窗类预览：物品栏 + 假地面就够了
+    ui.hud(inv,'axe');
+    ui.loaded();
+    document.querySelector('#stage').style.background='linear-gradient(140deg,#85b66d,#b5d97f 61%,#f6dc98 62% 70%,#65c6d3 71%)';
+  }
 }
 if(OUTSIDE[mode]){
   // 游戏外界面：真的跑 joinIsland，但 /api 用示例数据回答，账号凭据只放在内存里，不碰真实登录
@@ -59,10 +62,17 @@ if(OUTSIDE[mode]){
     cost=>Object.entries(cost).map(([k,n])=>ITEMS[k].n+' × '+n).join(' · '),
     k=>ui.toast('预览选择 · '+DEFS[k].n),()=>ui.toast('预览 · 拆除模式'));
 }else{
-  document.querySelector('#inv').onclick=e=>{
-    const k=e.target.closest('.slot')?.dataset.k;
-    if(k)ui.hud(inv,k);
-  };
-  document.querySelector('#bMenu').onclick=()=>ui.toast('主界面预览');
+  // 游戏主界面：跑一局真的游戏（只在内存里，和训练场一样），菜单、设置、小地图、物品栏都是真的
+  const mem=new Map(),keep=k=>k==='island-settings',get=Storage.prototype.getItem,set=Storage.prototype.setItem;
+  Storage.prototype.getItem=function(k){return keep(k)?get.call(this,k):mem.get(k)??null};
+  Storage.prototype.setItem=function(k,v){if(keep(k))set.call(this,k,v);else mem.set(k,String(v))};
+  const [{World},{Game},{setMode,installFeatures}]=await Promise.all([import('/js/world.js'),import('/js/game.js'),import('/js/core/features.js'),import('/js/features/index.js')]);
+  setMode('sandbox');
+  const world=new World(20261217);
+  await world.paint();
+  const game=new Game({world,ui,save:{inv:{...inv},clock:420,tiles:{},structs:[],chests:[]},look:null,canvas:document.getElementById('cv')});
+  installFeatures(game);
+  ui.loaded();
+  game.start();
 }
 if(!OUTSIDE[mode])ready();
