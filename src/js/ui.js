@@ -14,8 +14,10 @@ export class UI {
     $('modal').onclick = e => { if (e.target.id === 'modal') this.closeModal(); };
     $('bClose').onclick = () => this.closeBuild();
   }
-  loaded() { $('loading').classList.add('done'); }
+  loaded() { $('loading').classList.add('done'); this._voy?.stop(); }
   status(t) { $('loadmsg').textContent = t; }
+  // 画小岛时的进度：一条小帆船从左往右开向小岛，下面轮着冒些俏皮话。p：0~1
+  progress(p) { (this._voy ||= voyage($('loading'), $('loadmsg'))).set(p); }
   toast(msg) {
     const d = document.createElement('div'); d.className = 'toast glass'; d.textContent = msg; $('toasts').prepend(d);
     setTimeout(() => d.remove(), 2800); while ($('toasts').children.length > 3) $('toasts').lastChild.remove();
@@ -89,4 +91,43 @@ export class UI {
     const end = () => { id = null; this.joy.x = this.joy.y = 0; k.style.transform = ''; };
     j.addEventListener('pointerup', end); j.addEventListener('pointercancel', end);
   }
+}
+
+// ------------------------------------------------------------ 加载进度：小帆船开向小岛
+const QUIPS = ['正在往沙滩上撒沙子', '正在给椰子树浇水', '正在教螃蟹横着走', '正在把石头摆整齐', '正在叫醒海鸥', '正在给海浪刷上蓝色',
+  '正在把云朵晾干', '正在数贝壳', '正在把沉船推到礁石上', '正在给花朵上色', '正在吹散乌云', '正在把小鱼放回池塘'];
+export function voyage(host, msg) {
+  const cv = document.createElement('canvas'), W = 120, H = 26; cv.width = W; cv.height = H; cv.className = 'voyage';
+  host.insertBefore(cv, msg);
+  const g = cv.getContext('2d'), r = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+  let want = 0, shown = 0, raf = 0, qi = Math.floor(Math.random() * QUIPS.length), qT = 0, last = performance.now();
+  const order = QUIPS.map((_, i) => (qi + i * 5) % QUIPS.length);
+  const draw = now => {
+    const dt = Math.min(.1, (now - last) / 1000), t = now / 1000; last = now;
+    shown += (want - shown) * Math.min(1, dt * 6);
+    r(0, 0, W, 8, '#a2daf2'); r(0, 8, W, 8, '#d6f0f8');             // 一小块天
+    for (let x = 0; x < W; x++) {                                  // 一条海：上浅下深，浪尖一闪一闪
+      const y0 = 15 + Math.round(Math.sin(x * .35 + t * 3) * .6);
+      r(x, y0, 1, 2, '#74c8df'); r(x, y0 + 2, 1, 3, '#4fb0d2'); r(x, y0 + 5, 1, H - y0 - 5, '#3b96c1');
+      if ((x * 7 + Math.floor(t * 4)) % 23 === 0) r(x, y0 + 3, 2, 1, '#d4f2f8');
+    }
+    const ix = W - 17;                                              // 终点的小岛：沙滩、草、一棵椰子树
+    r(ix - 2, 14, 19, 3, '#ecd59d'); r(ix, 12, 15, 3, '#5fae4a'); r(ix + 2, 11, 11, 1, '#7cc75c');
+    r(ix + 8, 4, 1, 8, '#7a4a24'); for (const [dx, dy] of [[-3, 0], [-2, -1], [1, -1], [2, 0], [3, 1], [-4, 1], [0, -1], [-1, -1]]) r(ix + 8 + dx, 4 + dy, 1, 1, '#2f7a2e');
+    r(ix + 3, 9, 3, 3, '#f4ead8'); r(ix + 2, 8, 5, 1, '#c8503a');   // 小房子
+    const k = Math.max(0, Math.min(1, shown)), bx = 4 + k * (ix - 16), by = 15 + Math.sin(t * 4) * .8;
+    for (let i = 1; i < 14 && bx - i * 2 > 0; i++) if ((i + Math.floor(t * 8)) % 3) r(bx - i * 2 - 1, by + 1 + (i % 2), 1, 1, '#ffffff');   // 船尾的浪花
+    r(bx - 6, by - 1, 12, 2, '#7a4a24'); r(bx - 5, by + 1, 10, 1, '#5a3418'); r(bx - 6, by - 1, 12, 1, '#a06a38');   // 船身
+    r(bx, by - 11, 1, 10, '#5a3418');                              // 桅杆
+    for (let j = 0; j < 8; j++) r(bx + 1, by - 10 + j, 1 + Math.floor(j * .6), 1, j > 5 ? '#dfe8ee' : '#ffffff');   // 帆
+    r(bx + 1, by - 12, 3, 1, Math.floor(t * 6) % 2 ? '#d8502a' : '#e86a3a');   // 小旗子在飘
+    const gx = (t * 14) % (W + 20) - 10, gy = 4 + Math.sin(t * 2) * 1.5, up = Math.floor(t * 6) % 2;   // 一只海鸥飞过去
+    r(gx, gy, 2, 1, '#ffffff'); r(gx - 2, gy - up, 2, 1, '#5a6670'); r(gx + 2, gy - up, 2, 1, '#5a6670');
+    qT += dt; if (qT > 1.3) { qT = 0; qi++; }
+    const dots = '.'.repeat(1 + Math.floor(t * 3) % 3);
+    msg.textContent = `${QUIPS[order[qi % order.length]]}${dots}  ${Math.round(k * 100)}%`;
+    raf = requestAnimationFrame(draw);
+  };
+  raf = requestAnimationFrame(draw);
+  return { set(p) { want = p; }, stop() { cancelAnimationFrame(raf); setTimeout(() => cv.remove(), 700); } };
 }

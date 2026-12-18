@@ -21,7 +21,8 @@ try {
   ui.status('正在生成小岛……');
   await new Promise(r => setTimeout(r, 30));
   const world = new World(seed);
-  await world.paint(p => ui.status(`正在画小岛…… ${Math.round(p * 100)}%`));
+  ui.progress(0);
+  await world.paint(p => ui.progress(p));
   const game = new Game({ world, ui, save, look: join.look, canvas: document.getElementById('cv') });
   if (isOn('pets')) installPets(game, join.w.pets?.mine);
   installFeatures(game);

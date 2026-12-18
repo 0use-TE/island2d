@@ -161,6 +161,10 @@ textarea:focus-visible,input:focus-visible,select:focus-visible{outline:3px soli
 #loading h1{font:700 46px/1.1 "PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",sans-serif;margin:0;letter-spacing:.1em;color:#fff8e6;text-shadow:3px 0 0 #3a2210,-3px 0 0 #3a2210,0 3px 0 #3a2210,0 -3px 0 #3a2210,3px 3px 0 #3a2210,-3px 3px 0 #3a2210,3px -3px 0 #3a2210,-3px -3px 0 #3a2210,0 7px 0 rgba(0,0,0,.25)}
 #loading p{margin:0;font-weight:700;color:#3a2210}
 #loading.done{opacity:0;pointer-events:none}
+#loading .voyage{width:min(360px,80vw);image-rendering:pixelated;border:3px solid #3a2210;border-radius:6px;box-shadow:0 4px 0 rgba(58,34,16,.25)}
+#loading h1 span{display:inline-block;animation:bob 1.6s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+#loading #loadmsg{white-space:pre;font-variant-numeric:tabular-nums}
 #touch{display:none}
 body.touch #touch{display:block}
 #joy{position:absolute;left:18px;bottom:96px;width:130px;height:130px;border-radius:50%;background:rgba(247,233,198,.35);border:3px solid rgba(58,34,16,.6);touch-action:none}
@@ -237,7 +241,7 @@ body.touch #chatlog{bottom:240px}
 .giftrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:14px}
 .giftrow input{width:96px}
 @media(max-width:700px){#title small,kbd{display:none}#title h1{font-size:16px}}
-@media(prefers-reduced-motion:reduce){.toast{animation:none}#loading,#fade{transition:none}}
+@media(prefers-reduced-motion:reduce){.toast,#loading h1 span{animation:none}#loading,#fade{transition:none}}
 .sheet,.cr-gpn,#join>.jb{scrollbar-color:#ad753e #eed5a2;scrollbar-width:thin}
 @supports selector(::-webkit-scrollbar){
   .sheet,.cr-gpn,#join>.jb{scrollbar-width:auto;scrollbar-color:auto}
@@ -271,7 +275,7 @@ body.touch #chatlog{bottom:240px}
   <div id="panel" class="over"><div class="sheet glass"><h2>建造</h2><div id="cards"></div><div class="row"><button id="bDemo">拆除模式</button><button id="bClose">关闭</button></div></div></div>
   <div id="modal" class="over"><div class="sheet glass"><h2 id="mT"></h2><div id="mB"></div><div class="row" id="mA"></div></div></div>
   <div id="fade"></div>
-  <div id="loading"><h1>我们的小岛</h1><p id="loadmsg">正在准备……</p></div>
+  <div id="loading"><h1><span style="animation-delay:0.00s">我</span><span style="animation-delay:0.12s">们</span><span style="animation-delay:0.24s">的</span><span style="animation-delay:0.36s">小</span><span style="animation-delay:0.48s">岛</span></h1><p id="loadmsg">正在准备……</p></div>
 </div>
 <script type="module" src="js/main.js"></script>
 </body>
