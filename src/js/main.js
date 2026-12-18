@@ -7,7 +7,7 @@ import { playIntro } from './intro.js';
 import { installPets } from './pets/index.js';
 import { startBackground } from './startbg.js';
 import './features/index.js';
-import { setMode, installFeatures } from './core/features.js';
+import { setMode, installFeatures, isOn } from './core/features.js';
 
 Object.assign(Game.prototype, netActions);
 setMode('main');      // 正式游戏只启用 status 为 main 的模块（训练场是 sandbox）
@@ -22,9 +22,9 @@ try {
   const world = new World(seed);
   await world.paint(p => ui.status(`正在画小岛…… ${Math.round(p * 100)}%`));
   const game = new Game({ world, ui, save, look: join.look, canvas: document.getElementById('cv') });
-  installPets(game, join.w.pets?.mine);
+  if (isOn('pets')) installPets(game, join.w.pets?.mine);
   installFeatures(game);
-  game.attachNet(join.net, join.w, join.name); game.pets.onNetReady(join.w);
+  game.attachNet(join.net, join.w, join.name); game.pets?.onNetReady(join.w);
   window.__game = game;
   ui.loaded();
   if (join.w.first) await playIntro(game.look);      // 第一次进岛：先看开场

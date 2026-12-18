@@ -43,7 +43,9 @@ test('功能开关：sandbox 状态只在训练场启用，依赖关不掉就整
   setMode('sandbox');
   assert.equal(isOn('t-a'), true); assert.equal(isOn('t-b'), true);
   const order = []; FEATURES.get('t-a').install = () => order.push('a'); FEATURES.get('t-b').install = () => order.push('b');
-  installFeatures({}); assert.deepEqual(order, ['a', 'b']);
+  const err = console.error; console.error = () => { };   // 真模块装到假游戏上会报错，这里只看顺序
+  installFeatures({}); console.error = err;
+  assert.deepEqual(order, ['a', 'b']);
   assert.throws(() => defineFeature({ id: 't-a', name: '重复', status: 'off' }), /重复/);
   assert.throws(() => defineFeature({ id: 'Bad Id', name: 'x', status: 'main' }), /小写/);
   for (const k of ['t-a', 't-b', 't-old']) FEATURES.delete(k);

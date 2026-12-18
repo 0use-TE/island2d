@@ -5,7 +5,7 @@ import { defineFeature } from '../core/features.js';
 defineFeature({
   id: 'pets',
   name: '宠物',
-  status: 'main',
+  status: 'sandbox',   // 按切片计划，开局先不开放宠物
   version: '0.1.0',
   systems: ['03'],
   desc: '驯养、性格台词、穿戴、宠物窝、跟随和采集加成、联机同步。',

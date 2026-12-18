@@ -173,6 +173,7 @@ export class Renderer {
       E.push({ y: n.y, f: () => this.person(sh, n.x, n.y, n.d, n.mv > 1 ? [1, 0, 3, 0][Math.floor(n.anim) & 3] : 0, null, null, 0) });
     }
     G.pets?.drawWorld(this, E);
+    for (const f of G.drawHooks) try { f(this, E); } catch (e) { console.error('模块画图出错', e); }
     E.sort((a, c) => a.y - c.y);
     for (const e of E) e.f();
     // 倒下的树

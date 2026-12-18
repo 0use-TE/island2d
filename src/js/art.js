@@ -1,5 +1,6 @@
 // 像素美术：全部素材在这里用代码一笔一笔"画"出来（原创，不依赖外部图片）
 import { hash, bayer, rgb, dark, light, mix, clamp, rng } from './util.js';
+import { ITEMS } from './core/registry.js';
 
 // ---------------------------------------------------------------- 像素画板
 const CC = new Map();
@@ -563,6 +564,7 @@ export function plankTile(seed, vertical) {
 
 // ---------------------------------------------------------------- 物品图标 16×16
 export function icon(k) {
+  if (ITEMS[k]?.icon) { const p = new P(16, 16); ITEMS[k].icon(p); return p.canvas(); }   // 模块在 defineItems 里自带图标：icon(p) 在 16×16 画板上画
   if (TOOL_ICONS.includes(k)) return tool(k).canvas();
   const p = new P(16, 16);
   switch (k) {

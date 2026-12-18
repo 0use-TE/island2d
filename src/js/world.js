@@ -69,6 +69,9 @@ export class World {
     let yc = vy + 4; while (yc < H - 2 && land[yc * W + vx] && land[yc * W + vx + 1]) yc++;
     for (let y = vy; y < yc; y++) for (const x of [vx, vx + 1]) { res(x, y); res(x - 1, y); res(x + 2, y); }
     const dockLen = 6; this.dock = { x: vx, y0: yc, y1: Math.min(H - 2, yc + dockLen - 1) };
+    // 登陆的沙滩：玩家在这里醒来，沉船的残骸冲上岸散在附近（见 features/wreck）。这一片不长树、不放石头
+    this.beach = { x: vx, y: yc - 1 };
+    for (let y = yc - 5; y < yc; y++) for (let x = vx - 7; x <= vx + 8; x++) res(x, y);
     for (let y = yc - 1; y <= this.dock.y1 + 2; y++) for (let x = vx - 1; x <= vx + 4; x++) res(x, y);
     this.boatHome = { x: (vx + 2.5) * TILE, y: (this.dock.y1 + .2) * TILE };
     // 池塘：西北边
@@ -91,7 +94,7 @@ export class World {
     const chestSpots = [[IX - 2, IY + 1], [IX + 2, IY + 1], [IX, IY + 2]];
     chestSpots.forEach(([x, y], i) => { if (this.land(x, y)) fx('chest', x, y, { i }); });
     // 主岛是无人岛：开局什么建筑都没有，全靠玩家自己盖（遗迹小岛上的石柱、石像是古代留下的，不算）
-    this.spawn = { x: (vx + 7.5) * TILE, y: (vy + 1.6) * TILE };
+    this.spawn = { x: (vx + 1) * TILE, y: (yc - 2) * TILE + 12 };   // 在沙滩上醒来
     for (const f of this.fixed) { const d = DEFS[f.k]; for (let y = f.y - 1; y <= f.y + d.h; y++) for (let x = f.x - 1; x <= f.x + d.w; x++) res(x, y); }
     for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) res(vx + 7 + x, vy + 2 + y);
     // 树、石头、花……

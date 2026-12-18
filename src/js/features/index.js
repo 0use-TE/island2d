@@ -2,3 +2,4 @@
 // 这是多人并行开发时唯一需要共同改的文件：只加自己那一行，不动别人的。
 import './base/index.js';
 import '../pets/manifest.js';
+import './wreck/index.js';

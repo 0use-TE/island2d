@@ -4,6 +4,7 @@ import { MW, T, DEFS, NPC_ON } from './world.js';
 import { CROPS } from './art.js';
 import { ITEMS } from './ui.js';
 import { TOOL_RECIPES, RECIPES, SHOP as BUY } from './core/registry.js';
+import { isOn } from './core/features.js';
 export { TOOL_RECIPES, RECIPES, BUY };
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -57,6 +58,7 @@ export const actions = {
       case 'friend': return this.wave(t.o);
       case 'npc': return this.talkNpc(t.o);
       case 'pet': return this.pets.interact(t);
+      case 'mod': return t.h.use(t.r, t);
       case 'struct': return this.useStruct(t.s);
     }
   },
@@ -334,6 +336,7 @@ export const actions = {
 
   // ---------------------------------------------------------- 制作工具（每样只要一把，不会坏）
   openCraft() {
+    if (!isOn('crafting')) return;
     const box = el('div'), I = this.ui.icons;
     box.append(el('p', 'lead', '用木材和石头做工具。做好的工具放在物品栏里，选中它再按 E 使用。'));
     for (const [k, need, what] of TOOL_RECIPES) {
@@ -442,6 +445,7 @@ export const actions = {
 
   // ---------------------------------------------------------- 建造
   openBuild() {
+    if (!isOn('building')) return;
     if (this.boat.on) return this.ui.toast('先上岸再建造');
     const list = Object.entries(DEFS).filter(([, d]) => !d.fixed).map(([k, d]) => [k, d]);
     list.splice(1, 0, ['sapling', { n: '果树苗', cost: { sapling: 1 }, d: '杂货铺有卖，几分钟长成果树', w: 1, h: 1 }]);
@@ -519,23 +523,24 @@ export const actions = {
 
   // ---------------------------------------------------------- 说明
   openHelp(first) {
-    const net = !!this.net;
-    const html = `<p class="lead">${first ? '欢迎来到你的小岛！' : ''}这是一座等你慢慢建设的岛：砍树、敲石头、种田、钓鱼、挖宝，攒材料盖房子，把小岛慢慢建成你们的家。</p>
+    const net = !!this.net, B = isOn('building'), K = isOn('crafting');
+    // 只介绍现在开放的玩法（其他系统按切片计划一个个打开，见 features/base/systems.js）
+    const li = [
+      '你从沉船上漂到了这座无人岛。沙滩上散着冲上岸的残骸，走过去按 E 翻找，能拿到工具和材料。',
+      '工具和别的东西一样放在物品栏里，点它或按数字键选中再用：斧头砍树、镐敲石头。',
+      '空手对着果树按 E 能摇下苹果和椰子；野花、贝壳直接捡。',
+      K && '其他工具按 K 用木材和石头制作：锄头开垦、水壶浇水、镰刀收获、铲子挖宝、鱼竿钓鱼。',
+      B && '按 B 建造：帐篷、篝火、栅栏、小木屋……傍晚 18 点以后钻进帐篷睡到天亮。',
+      net && '岛是大家共用的：砍掉的树、捡走的东西，别人上线也能看到。菜单里的「信件」可以给别人写信、寄礼物。',
+    ].filter(Boolean);
+    const keys = ['<kbd>1</kbd>–<kbd>0</kbd> 选物品栏', K && '<kbd>K</kbd> 制作', B && '<kbd>B</kbd> 建造', '<kbd>I</kbd> 背包', '<kbd>C</kbd> 图鉴', '<kbd>Esc</kbd> 菜单', '滚轮/<kbd>+</kbd><kbd>-</kbd> 缩放'].filter(Boolean).join('，');
+    const html = `<p class="lead">${first ? '欢迎来到小岛！' : ''}先在岛上活下来，再慢慢把它变成家。</p>
       <div class="keys">
         <div><kbd>WASD</kbd>/<kbd>方向键</kbd> 走路，<kbd>Shift</kbd> 跑</div>
         <div><kbd>E</kbd>/<kbd>空格</kbd> 对面前那一格做事</div>
-        <div>建造时可以用鼠标点选位置</div>
-        <div><kbd>1</kbd>–<kbd>0</kbd> 选物品栏，<kbd>K</kbd> 制作，<kbd>B</kbd> 建造，<kbd>I</kbd> 背包，<kbd>C</kbd> 图鉴，<kbd>Q</kbd> 换种子，<kbd>Esc</kbd> 菜单，滚轮缩放${net ? '，<kbd>Enter</kbd> 聊天' : ''}</div>
+        <div>${keys}</div>
       </div>
-      <ul>
-        <li>工具和别的东西一样放在物品栏里，点它或按数字键选中再用：斧头砍树、镐敲石头、锄头开垦、水壶浇水、镰刀收获和割草、铲子挖宝。一开始只有斧头和镐，其余按 <kbd>K</kbd> 用木材和石头制作。</li>
-        <li>拿锄头对着草地按 E 开垦出一块地，选中种子种下，浇过水长得快一倍，熟了用镰刀收。</li>
-        <li>地上冒出小树枝的地方，用铲子能挖到化石、古董和贝壳币。</li>
-        <li>在篝火边可以把收获做成料理。</li>
-        <li>洒水器会自动给周围 8 块庄稼浇水。</li>
-        <li>自己盖一顶帐篷（B 建造），傍晚 18 点以后钻进去睡到天亮。</li>
-        ${net ? '<li>岛是大家共用的：一个人盖的房子、种的地，别人上线就能看到；没人在线时岛也一直在跑。菜单里的「信件」可以给别人写信、寄礼物。</li>' : ''}
-      </ul>`;
+      <ul>${li.map(t => `<li>${t}</li>`).join('')}</ul>`;
     const acts = [{ label: first ? '开始' : '好', pri: 1, fn: () => this.ui.closeModal() }];
     if (net) acts.unshift({ label: '回到岛屿列表', fn: () => this.leaveIsland() });
     else acts.unshift({ label: '重新开始', fn: () => this.ui.openModal('重新开始？', '<p>这会清掉这台设备上的小岛进度，换一座新岛。</p>', [{ label: '取消', fn: () => this.ui.closeModal() }, { label: '清掉重来', pri: 1, fn: () => { localStorage.removeItem('our-island-2d'); this.save = () => { }; location.reload(); } }]) });

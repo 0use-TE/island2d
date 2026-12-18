@@ -3,6 +3,7 @@
 import { defineFeature } from '../../core/features.js';
 import './data.js';
 import './sandbox.js';
+import './systems.js';
 
 defineFeature({
   id: 'base',

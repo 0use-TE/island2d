@@ -539,6 +539,17 @@ function cleanLook(l) {
   for (const [k, n] of [['hs', 16], ['ss', 5], ['ps', 2], ['hat', 3], ['acc', 4], ['ey', 5], ['sex', 1], ['bs', 5]]) if (l[k] != null) o[k] = int(l[k], 0, n);
   return Object.keys(o).length ? o : null;
 }
+// 功能模块的存档格子：{ 模块id: { v: 版本, data: 任意 JSON } }。服务器只管大小和格式，内容由模块自己读的时候校验
+function cleanMods(m) {
+  const o = {}; if (!m || typeof m !== 'object') return o; let n = 0;
+  for (const [k, v] of Object.entries(m)) {
+    if (!/^[a-z][a-z0-9-]{0,23}$/.test(k) || ++n > 30 || !v || typeof v !== 'object') continue;
+    let j; try { j = JSON.stringify(v.data ?? null); } catch (e) { continue; }
+    if (j.length > 8000) continue;
+    o[k] = { v: int(v.v, 1, 1e6), data: JSON.parse(j) };
+  }
+  return o;
+}
 function cleanItems(inv, max = 1e9) { const o = {}; if (!inv || typeof inv !== 'object') return o; let n = 0; for (const [k, v] of Object.entries(inv)) { if (!/^[a-z]{1,12}$/.test(k) || ++n > 80) continue; o[k] = int(v, 0, max); } return o; }
 const PXW = MW * 16, PXH = MH * 16;
 const cleanXY = p => p && typeof p === 'object' && Number.isFinite(p.x) && Number.isFinite(p.y) ? { x: Math.max(0, Math.min(PXW, p.x)), y: Math.max(0, Math.min(PXH, p.y)), d: int(p.d, 0, 3) } : null;
@@ -633,7 +644,7 @@ function onConnection(ws) {
     const otherPets = [...isl.clients.keys()].filter(n => n !== name).map(n => ({ name: n, pub: isl.petState.get(n) || null, pos: isl.petPos.get(n) || null })).filter(o => o.pub);
     ws.send({
       t: 'welcome', you: name, youNick: nickOf(u), island: st.meta.name, islandId: isl.id, kind: st.meta.kind, owner: st.meta.owner ? displayName(st.meta.owner) : null, seed: st.seed, clock: clockNow(st), now: Date.now(), first, since,
-      world: st.world, boatBy: isl.boatBy, me: first ? null : { inv: me.inv, player: me.player },
+      world: st.world, boatBy: isl.boatBy, me: first ? null : { inv: me.inv, player: me.player, mods: me.mods || {} },
       pets: { mine: myPets, others: otherPets },
       others: Object.entries(st.players).filter(([n]) => n !== name).map(([n, p]) => ({ name: n, nick: p.nick || displayName(n.toLowerCase()), look: p.look, online: isl.clients.has(n), lastSeen: p.lastSeen, pos: isl.clients.has(n) ? isl.pos[n] || null : null })),
       mail: st.mail.slice(-80), log: re ? [] : st.log.filter(e => e.at > since && e.by !== name).slice(-40),
@@ -664,7 +675,7 @@ function onConnection(ws) {
         isl.pos[name] = p; broadcast(isl, p, name); break;
       }
       case 'me': {
-        const P = st.players[name]; P.inv = cleanItems(m.inv); P.player = cleanPlayer(m.player);
+        const P = st.players[name]; P.inv = cleanItems(m.inv); P.player = cleanPlayer(m.player); if (m.mods) P.mods = cleanMods(m.mods);
         if (m.boat && isl.boatBy === name) st.world.boat = cleanXY(m.boat);
         touch(isl); break;
       }

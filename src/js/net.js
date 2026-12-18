@@ -264,7 +264,7 @@ export function welcomeToSave(w) {
   let player = w.me?.player || null;
   if (player?.boat && w.boatBy && w.boatBy !== w.you) player = null;     // 船被别人开走了
   return {
-    v: 2, seed: w.seed, inv: w.me?.inv || null, clock: w.clock, player, boat: W.boat || null,
+    v: 2, seed: w.seed, inv: w.me?.inv || null, mods: w.me?.mods || null, clock: w.clock, player, boat: W.boat || null,
     tiles: W.tiles || {}, chests: W.chests || [],
     structs: Object.entries(W.structs || {}).map(([id, s]) => ({ id, ...s })),
   };
@@ -330,7 +330,7 @@ export const netActions = {
   },
   netSave() {
     const b = this.boat, p = this.p;
-    this.net.send({ t: 'me', inv: this.inv, player: b.on ? { x: b.x, y: b.y, d: p.d, boat: 1 } : { x: p.x, y: p.y, d: p.d }, boat: b.on ? { x: b.x, y: b.y, d: b.d } : null });
+    this.net.send({ t: 'me', inv: this.inv, mods: this.modSaves, player: b.on ? { x: b.x, y: b.y, d: p.d, boat: 1 } : { x: p.x, y: p.y, d: p.d }, boat: b.on ? { x: b.x, y: b.y, d: b.d } : null });
     this.pets?.syncNow?.();
   },
 

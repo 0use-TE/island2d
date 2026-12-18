@@ -10,6 +10,8 @@ import { ITEMS } from './ui.js';
 import { Renderer } from './render.js';
 import { Ambience } from './ambience.js';
 import { Bus } from './core/events.js';
+import { isOn } from './core/features.js';
+import { readModSave, writeModSave } from './core/save.js';
 
 export const DX = [0, -1, 1, 0], DY = [1, 0, 0, -1];      // 方向：0 下 1 左 2 右 3 上
 export const NPC_NAMES = ['小满', '阿禾', '豆豆', '糯米', '阿树', '栗子', '小葵', '团子', '阿岚', '青青', '果果', '阿麦', '小舟', '柚子', '南南', '阿竹', '米粒', '阿桃'];
@@ -19,10 +21,12 @@ const WET = 90000;
 export class Game {
   constructor({ world, ui, save, look, canvas }) {
     this.events = new Bus();   // 模块之间的事件（见 core/events.js）
+    this.interactables = []; this.drawHooks = [];   // 模块登记的「按 E 能做什么」和「画在地图上的东西」（见 addInteractable / addDraw）
+    this.modSaves = { ...(save?.mods || {}) };      // 各模块自己的存档格子（见 modData / setModData）
     this.W = world; this.ui = ui; this.me = '我'; this.net = null; this.others = new Map(); this.unread = 0;
     this.look = Object.assign({ shirt: '#a8473a', hair: '#3a2617', skin: '#f0c8a8', pants: '#4a4438', hs: 0 }, look || save?.look || {});
     this.sheet = charSheet(this.look);
-    this.inv = save?.inv && Object.keys(save.inv).length ? { ...save.inv } : { coin: 300, radishseed: 6, pumpkinseed: 2 };
+    this.inv = save?.inv ? { ...save.inv } : {};     // 无人岛开局：背包是空的，东西都从残骸里翻
     this.clock = save?.clock ?? 420;
     this.ts = new Map(); for (const [k, v] of Object.entries(save?.tiles || {})) if (v) this.ts.set(+k, v);
     this.structs = []; this.occ = new Int32Array(MW * MH); this.floor = new Map(); this.sheets = new Map();
@@ -40,7 +44,6 @@ export class Game {
     }
     this.npcGift = save?.ng || {};
     this.sel = null; this.hintShown = ''; this.hintNext = ''; this.hintT = 0;
-    for (const k of ['axe', 'pick']) if (!(this.inv[k] > 0)) this.inv[k] = 1;   // 斧头和镐是随身带来的，别的工具要自己做
     this.seedSel = Object.keys(CROPS).map(k => CROPS[k].seed).find(k => this.inv[k] > 0) || 'radishseed';
     this.held = new Set(); this.T0 = 0; this.fx = []; this.falls = []; this.shake = new Map(); this.target = null; this.build = null; this.mouse = null; this.goal = null;
     this.fishing = null; this.say = { text: '', t: 0 }; this.rainK = 0; this.rain = false; this._t = {}; this.dirtyHud = true; this.npcs = [];
@@ -158,11 +161,11 @@ export class Game {
   openMenu() {
     const box = document.createElement('div'); box.className = 'menu';
     const item = (label, key, fn) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = '<span></span>' + (key ? `<kbd>${key}</kbd>` : ''); b.firstChild.textContent = label; b.onclick = fn; box.append(b); };
-    item('建造', 'B', () => this.openBuild());
+    if (isOn('building')) item('建造', 'B', () => this.openBuild());
     item('背包', 'I', () => this.openBag());
-    item('制作', 'K', () => this.openCraft());
+    if (isOn('crafting')) item('制作', 'K', () => this.openCraft());
     item('图鉴', 'C', () => this.openDex());
-    item('宠物', 'P', () => this.pets?.openPanel());
+    if (this.pets) item('宠物', 'P', () => this.pets.openPanel());
     if (this.net) item('聊天', 'Enter', () => { this.ui.closeModal(); this.openChat(); });
     if (this.net) item(this.unread ? `信件（${this.unread} 封新信）` : '信件', '', () => this.openNetMail());   // 岛上没有信箱，信从菜单看
     item('玩法', '', () => this.openHelp());
@@ -365,7 +368,7 @@ export class Game {
   findTarget() {
     const [tx, ty] = this.facing(), i = ty * MW + tx, t = { tx, ty, i }, b = this.boat, now = Date.now();
     const set = (kind, label, x = {}) => Object.assign(t, { kind, label }, x);
-    const need = (what, tool) => { const n = ITEMS[tool].n, at = (this.ui.shown || []).indexOf(tool); return set('none', !(this.inv[tool] > 0) ? `${what} · 要${n}，按 K 制作` : `${what} · 要拿${n}${at >= 0 && at < 10 ? `（按 ${(at + 1) % 10}）` : '（在物品栏选中）'}`, { none: 1, need: tool }); };
+    const need = (what, tool) => { const n = ITEMS[tool].n, at = (this.ui.shown || []).indexOf(tool); return set('none', !(this.inv[tool] > 0) ? (isOn('crafting') ? `${what} · 要${n}，按 K 制作` : `${what} · 要${n}`) : `${what} · 要拿${n}${at >= 0 && at < 10 ? `（按 ${(at + 1) % 10}）` : '（在物品栏选中）'}`, { none: 1, need: tool }); };
     const wx = tx * TILE + 8, wy = ty * TILE + 8;
     if (b.on) {     // 船比人长：往前看三段，找能站人的岸
       const p = this.p, side = p.d === 1 || p.d === 2;
@@ -378,6 +381,7 @@ export class Game {
       return null;
     }
     const petTarget = this.pets?.target(wx, wy); if (petTarget) return Object.assign(t, petTarget);
+    for (const h of this.interactables) { const r = h.find(tx, ty, wx, wy); if (r) return set('mod', r.label, { h, r, none: r.none }); }
     for (const r of this.others.values()) if (r.online && r.has && !r.boat && Math.abs(r.x - wx) < 13 && Math.abs(r.y - 6 - wy) < 14) return set('friend', `向${r.nick || r.name}挥手`, { o: r });
     for (const n of this.npcs) if (n.out && Math.abs(n.x - wx) < 13 && Math.abs(n.y - 6 - wy) < 14) return set('npc', `和${n.name}聊天`, { o: n });
     const s = this.structAt(tx, ty);
@@ -422,6 +426,14 @@ export class Game {
   // ------------------------------------------------------------ 物品
   give(k, n = 1, quiet) { if (!n) return; this.inv[k] = (this.inv[k] || 0) + n; this.dirtyHud = true; if (!quiet) this.r.popItem(k, n); if (n > 0) { this.noteDex(k); this.events.emit('item:gain', { k, n }); } }
   has(cost) { return Object.entries(cost || {}).every(([k, n]) => (this.inv[k] || 0) >= n); }
+  // ---- 给功能模块用的接口
+  // 按 E 互动：find(tx, ty, wx, wy) 返回 { label, none? } 表示面前这一格归我管；use(r, t) 是按下 E 之后做的事
+  addInteractable(h) { this.interactables.push(h); }
+  // 画东西：fn(renderer, E)，往 E 里 push { y, f } 会和树、人一起按 y 排序
+  addDraw(fn) { this.drawHooks.push(fn); }
+  // 模块存档（每个玩家各一份，跟背包一起存到服务器）：按 manifest 的 saveVersion 自动升级
+  modData(m) { return readModSave(m, this.modSaves[m.id])?.data ?? null; }
+  setModData(m, data) { this.modSaves[m.id] = writeModSave(m, data); this.save(); }
   pay(cost) { for (const [k, n] of Object.entries(cost || {})) this.inv[k] -= n; this.dirtyHud = true; this.events.emit('item:spend', { cost }); }
   burst(x, y, kind, n = 8) {
     const C = { wood: ['#a06c3c', '#dcae74', '#6a4529'], stone: ['#9b9da0', '#c2c2bd', '#5c5f69'], leaf: ['#559a3f', '#79b84b', '#a5d460'], dirt: ['#8a5e3a', '#ad8050', '#6a4428'], water: ['#a8e4f0', '#ffffff', '#62c6d8'], spark: ['#fff0a0', '#ffffff', '#f4cc48'], petal: ['#ffb0c0', '#ffffff', '#f4c430'] }[kind];
