@@ -123,9 +123,9 @@ function dressUp({ g, kk, put, lk, C, sk, sh, pa, so, sd, view, side, back, t0, 
     } else if (k === 'B' && (x + y) % 5 === 0) g[i] = mix(so, '#f0d8a8', .22);   // 鞋面一点高光
   }
   if (skirt) {   // 裙摆：盖住大腿，下沿一圈浅色
-    // 侧面裙子从腰的前沿开始（女生第 6 列、男生第 5 列），只有裙摆最下面往前放 1 格
+    // 侧面裙子从腰的前沿开始（女生第 6 列、男生第 5 列），上下一样宽（裙摆往前多放 1 格看着像个脏点，不要了）
     const x0 = side ? 5 : 3, x1 = side ? 10 : 12;
-    for (let y = pantsY; y <= legY + 2; y++) for (let x = (side ? x0 - (y === legY + 2 ? 1 : 0) : x0 + (y === pantsY ? 1 : 0)); x <= x1 - (!side && y === pantsY ? 1 : 0); x++) {
+    for (let y = pantsY; y <= legY + 2; y++) for (let x = (side ? x0 : x0 + (y === pantsY ? 1 : 0)); x <= x1 - (!side && y === pantsY ? 1 : 0); x++) {
       if (y === pantsY && kk[y * 16 + x] && 'Nn'.includes(kk[y * 16 + x])) continue;   // 手挡在裙子前面
       const edge = x === x1 - (!side && y === pantsY ? 1 : 0);
       put(x, y, y === legY + 2 ? (ss === 5 ? cream : sd(skirtC, .7)) : edge ? sd(skirtC, .74) : skirtC, 'k');
