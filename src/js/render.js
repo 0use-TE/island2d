@@ -4,6 +4,8 @@ import { MW, MH, T, DEFS, NPC_ON } from './world.js';
 import * as A from './art.js';
 import { charSheet } from './farmer.js';
 import { ITEMS } from './ui.js';
+// 抡起来用的工具，每个关键帧的角度：举起、举过头顶、挥到一半、砍中、收回（度，0 是竖直朝上，正数往前）
+const SWING = { axe: { raise: -20, back: -45, mid: 45, hit: 125, end: 95 }, pick: { raise: -15, back: -55, mid: 40, hit: 130, end: 100 } };
 
 const DN = ['down', 'left', 'right', 'up'];
 const AMB = [[0, 58, 68, 128], [4.6, 58, 68, 128], [5.6, 140, 116, 150], [6.4, 255, 200, 165], [7.4, 255, 255, 255], [16.8, 255, 255, 255], [18, 255, 218, 176], [19, 222, 156, 142], [20, 104, 100, 158], [21, 58, 68, 128], [24, 58, 68, 128]];
@@ -267,6 +269,7 @@ export class Renderer {
   }
   person(sheet, x, y, d, f, act, fishing, oy) {
     const b = this.b, X = Math.round(x - 8 - this.cx), Y = Math.round(y - 25 - this.cy + oy), tl = this.art.tools;
+    if (act?.tool && SWING[act.tool]) return this.swing(sheet, X, Y, d, act);
     const tool = act?.tool ? tl[act.tool] : fishing ? tl.rod : null;
     let tp = null;
     if (tool) {
@@ -285,6 +288,48 @@ export class Renderer {
       b.strokeStyle = 'rgba(255,255,255,.65)'; b.lineWidth = 1; b.beginPath(); b.moveTo(tip[0] + .5, tip[1] + .5); b.quadraticCurveTo((tip[0] + bx) / 2, Math.max(tip[1], by) + 6, bx + .5, by + .5); b.stroke();
       b.fillStyle = '#e83a2a'; b.fillRect(bx - 1, by - 2, 3, 2); b.fillStyle = '#ffffff'; b.fillRect(bx - 1, by, 3, 1);
       if (fishing.phase === 'bite') { b.fillStyle = 'rgba(255,255,255,.7)'; const rr = 3 + (this.g.T0 * 8 % 4); b.fillRect(bx - rr, by + 2, rr * 2 + 1, 1); }
+    }
+  }
+  // 抡工具（砍树、挖矿）：几个关键帧，见下面；砍中时停住、出一道白色挥痕和火星
+  swing(sheet, X, Y, d, act) {
+    const b = this.b, S = SWING[act.tool], img = this.art.tools[act.tool].up, A = act.at ?? .55, u = Math.min(1, act.t / act.dur);
+    // 像素游戏的抡斧头：不是平滑转动，而是几个干脆的关键帧——举起 → 举过头顶停一下（蓄力）→ 挥到一半 → 砍到前面低处停住 → 收回
+    // th：工具和「竖直朝上」的夹角（度），正数往前；lift：双手举高了多少（0～1）
+    let th, lift, hit = 0;
+    if (u < A * .3) { th = S.raise; lift = .6; }
+    else if (u < A * .8) { th = S.back; lift = 1; }
+    else if (u < A) { th = S.mid; lift = .2; }
+    else if (u < A + .25) { th = S.hit; lift = 0; hit = 1 - (u - A) / .25; }
+    else { th = S.end; lift = 0; }
+    const f = lift > .4 ? 4 : 5, side = d === 1 || d === 2, dir = d === 1 ? -1 : 1;
+    const nudge = hit > .4 ? 1 : 0;                                             // 砍中那一下身子往前一顶
+    const bx = X + (side ? dir * nudge : 0), by = Y + (d === 0 ? nudge : d === 3 ? -nudge : 0);
+    const ly = Math.round(lift * 10), pv = side ? [bx + 8 + dir * Math.round(2 - lift * 3), by + 13 - ly] : d === 0 ? [bx + 8, by + 14 - ly] : [bx + 8, by + 6 - ly];   // 握把在哪（手的位置）
+    if (d === 3) th = Math.min(th, 25);                                        // 背对镜头：斧头往前（画面上方）砍，从头顶上露出来
+    const r = th * Math.PI / 180, L = 13;
+    let behind, head;
+    const draw = () => {
+      b.save(); b.translate(pv[0], pv[1]);
+      if (side) { b.scale(dir, 1); b.rotate(r); b.scale(-1, 1); }                // 刃朝砍下去的方向
+      else { const s = Math.cos(r) + (d === 0 ? -.5 : .5) * Math.sin(r); b.scale(1, Math.abs(s) < .12 ? (s < 0 ? -.12 : .12) : s); }   // 朝上、朝下：工具往前后转，画成拉长、压扁
+      b.drawImage(img, -8, -13); b.restore();
+    };
+    if (side) { behind = th < 0; head = [pv[0] + dir * Math.sin(r) * L, pv[1] - Math.cos(r) * L]; }
+    else { const fw = Math.sin(r); behind = d === 0 ? fw < 0 : fw > 0; head = [pv[0], pv[1] - (Math.cos(r) + (d === 0 ? -.5 : .5) * fw) * L]; }
+    if (behind) draw();
+    b.drawImage(sheet, f * 20, d * 34, 20, 34, bx - 2, by - 6, 20, 34);
+    if (!behind) draw();
+    if (u >= A * .8 && u < A + .12) {                                            // 挥痕：一道白色的弧，砍中后很快淡掉
+      const al = u < A ? .6 : 1 - (u - A) / .12;
+      b.save(); b.globalAlpha = .55 * al; b.strokeStyle = '#ffffff'; b.lineWidth = 2; b.beginPath();
+      if (side) { const a0 = (S.back + 20 - 90) * Math.PI / 180, a1 = (th - 90) * Math.PI / 180; if (dir > 0) b.arc(pv[0], pv[1], L - 2, a0, a1); else b.arc(pv[0], pv[1], L - 2, Math.PI - a1, Math.PI - a0); }
+      else { const y0 = d === 0 ? pv[1] - 4 : pv[1] + 6; b.moveTo(head[0] - 3, y0); b.quadraticCurveTo(head[0] - 5, (y0 + head[1]) / 2, head[0], head[1]); }
+      b.stroke(); b.restore();
+    }
+    if (hit > .3) {                                                             // 砍中的地方一颗小火星
+      const hx = Math.round(head[0]), hy = Math.round(head[1]), k = hit > .7 ? 3 : 2;
+      b.fillStyle = act.tool === 'pick' ? '#fff3b0' : '#ffffff';
+      b.fillRect(hx - k, hy, k * 2 + 1, 1); b.fillRect(hx, hy - k, 1, k * 2 + 1);
     }
   }
   boatEnt(bt, rider, E, t) {

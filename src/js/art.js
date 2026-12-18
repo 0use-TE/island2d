@@ -360,29 +360,29 @@ function handleDiag(p, x0, y0, x1, grip = 4) {      // 两格粗的斜木柄，�
 export function toolIcon(k) {
   const p = new P(16, 16);
   if (k === 'axe') {
-    handleDiag(p, 1, 14, 9);
-    // 斧头：斧头头跟柄垂直，刃朝左上；越往刃口越宽、刃口是一道弧，刃边发亮；柄头这边有一小块锤背
-    const T = [10.6, 4.4], h = [Math.SQRT1_2, -Math.SQRT1_2], q = [-Math.SQRT1_2, -Math.SQRT1_2];
-    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    // 斧头：柄从左下斜到右上，斧头头跟柄垂直、刃朝左上；越往刃口越宽，刃口一道亮边；柄另一边一小块锤背。整个头都留在 16×16 里，描边不会被裁
+    handleDiag(p, 3, 13, 10);
+    const T = [8.4, 7.6], h = [Math.SQRT1_2, -Math.SQRT1_2], q = [-Math.SQRT1_2, -Math.SQRT1_2];
+    for (let y = 1; y < 15; y++) for (let x = 1; x < 15; x++) {
       const dx = x + .5 - T[0], dy = y + .5 - T[1], a = dx * h[0] + dy * h[1], b = dx * q[0] + dy * q[1];
-      const edge = 6.6 - .1 * a * a, w = 1.3 + Math.max(0, b) * .42;
-      if (b > edge || b < -2.2 || Math.abs(a) > w) continue;
+      const edge = 5.9 - .08 * a * a, w = 1.5 + Math.max(0, b) * .42;
+      if (b > edge || b < -2.3 || Math.abs(a) > w) continue;
       if (b < 0 && Math.abs(a) > 1.5) continue;
-      p.set(x, y, b > edge - 1.1 ? IC.w : b > edge - 2.2 ? IC.l : b < .6 ? IC.k : a > w - 1 ? IC.d : a < -w + 1 ? IC.l : IC.m);
+      p.set(x, y, b > edge - 1 ? IC.w : b > edge - 2 ? IC.l : b < .7 ? IC.k : a > w - 1 ? IC.d : a < -w + 1 ? IC.l : IC.m);
     }
   } else if (k === 'pick') {
-    handleDiag(p, 1, 14, 9);
-    const C = [10.5, 4.5], u = [Math.SQRT1_2, Math.SQRT1_2], n = [Math.SQRT1_2, -Math.SQRT1_2];
+    handleDiag(p, 2, 13, 9);
+    const C = [9.6, 5.4], u = [Math.SQRT1_2, Math.SQRT1_2], n = [Math.SQRT1_2, -Math.SQRT1_2];
     for (let s = -1; s <= 1.0001; s += .02) {                      // 镐头：两头尖、往手柄这边弯
-      const bow = (1 - s * s) * 2.2, x = C[0] + u[0] * s * 7.5 + n[0] * bow, y = C[1] + u[1] * s * 7.5 + n[1] * bow;
+      const bow = (1 - s * s) * 2.1, x = C[0] + u[0] * s * 6.3 + n[0] * bow, y = C[1] + u[1] * s * 7.5 + n[1] * bow;
       p.set(Math.round(x), Math.round(y), Math.abs(s) > .85 ? IC.l : IC.m);
       if (Math.abs(s) < .75) { p.set(Math.round(x - n[0]), Math.round(y - n[1]), IC.d); p.set(Math.round(x + n[0] * .8), Math.round(y + n[1] * .8), IC.l); }
     }
-    p.rect(9, 4, 3, 3, IC.k); p.set(10, 5, IC.d);                     // 套在柄上的铁箍
+    p.rect(8, 5, 3, 3, IC.k); p.set(9, 6, IC.d);                     // 套在柄上的铁箍
   } else if (k === 'sickle') {
-    handleDiag(p, 1, 14, 7);
+    handleDiag(p, 2, 13, 7);
     for (let a = -.35; a <= 3.5; a += .02) {                          // 镰刀：一弯月牙，刃口在里侧发亮，越往尖越细
-      const t = (a + .35) / 3.85, r = 5.6, cx = 8, cy = 6.5, x = cx + Math.cos(a) * r, y = cy - Math.sin(a) * r;
+      const t = (a + .35) / 3.85, r = 5, cx = 8.3, cy = 7, x = cx + Math.cos(a) * r, y = cy - Math.sin(a) * r;
       p.set(Math.round(x), Math.round(y), IC.m);
       if (t < .8) p.set(Math.round(cx + Math.cos(a) * (r - 1)), Math.round(cy - Math.sin(a) * (r - 1)), t < .55 ? IC.l : IC.w);
       if (t < .5) p.set(Math.round(cx + Math.cos(a) * (r + 1)), Math.round(cy - Math.sin(a) * (r + 1)), IC.d);
