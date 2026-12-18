@@ -30,7 +30,11 @@ const DEX_ALL = DEX.flatMap(d => d[1]);
 export const fmtCost = c => Object.entries(c || {}).map(([k, n]) => `${ITEMS[k]?.n || k}×${n}`).join(' ');
 
 export const actions = {
-  act(dur, tool, fn, at = .5, frame) { this.p.act = { t: 0, dur, tool, fn, at, fired: false, frame }; },
+  act(dur, tool, fn, at = .5, frame) {
+    if (tool && !this.guard('tool', { tool })) return;          // 比如体力不够：模块拦下来
+    this.p.act = { t: 0, dur, tool, fn, at, fired: false, frame };
+    if (tool) this.events.emit('tool:use', { tool });
+  },
   gather(k, n) { const m = this.pets ? this.pets.bonusGather(k, n) : n; this.give(k, m); return m; },   // 采集结算：随行宠物加成在这里统一生效
 
   primary() {

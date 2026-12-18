@@ -22,7 +22,8 @@ const WET = 90000;
 export class Game {
   constructor({ world, ui, save, look, canvas }) {
     this.events = new Bus();   // 模块之间的事件（见 core/events.js）
-    this.interactables = []; this.drawHooks = []; this.blockers = [];   // 模块登记的「按 E 能做什么」和「画在地图上的东西」（见 addInteractable / addDraw）
+    this.interactables = []; this.drawHooks = []; this.blockers = [];
+    this.updates = []; this.guards = []; this.poseDraw = {}; this.swimOk = null;   // 模块：每帧要做的事、能拦下动作的规则、特殊姿势的画法、哪些水能下（见 addUpdate / addGuard）   // 模块登记的「按 E 能做什么」和「画在地图上的东西」（见 addInteractable / addDraw）
     this.modSaves = { ...(save?.mods || {}) };      // 各模块自己的存档格子（见 modData / setModData）
     this.taken = new Map(Object.entries(save?.taken || {}));   // 全岛只有一份、已经被人拿走的东西：key → 谁（见 take）
     this.W = world; this.ui = ui; this.me = '我'; this.net = null; this.others = new Map(); this.unread = 0;
@@ -82,9 +83,10 @@ export class Game {
     if (this.net) this.netUpdate(dt); else this.clock = (this.clock + dt) % 1440;
     this.pets?.update(dt);
     this.updatePlayer(dt);
+    for (const f of this.updates) try { f(dt); } catch (e) { console.error('模块每帧出错', e); }
     this.updateFishing(dt);
     this.npcs = this.calcNpcs();
-    if (this.build) this.updateBuild(); else this.target = this.findTarget();
+    if (this.build) this.updateBuild(); else this.target = this.p.pose ? null : this.findTarget();   // 躺着、游泳时不能和东西互动
     const t = this.target;
     // 提示条不跟着每一步闪：走路时只提示人、房子、船这类「东西」；换内容要先稳定 0.2 秒
     const moving = this.p.mv > 0, steady = t && /^(npc|friend|struct|boat|land)$/.test(t.kind);
@@ -254,7 +256,7 @@ export class Game {
   // ------------------------------------------------------------ 走路、坐船
   updatePlayer(dt) {
     const p = this.p;
-    if (p.pose) { p.mv = 0; return; }     // 躺着（刚漂上岸昏迷着）：不能走，模块负责让人起来
+    if (p.pose === 'lie') { p.mv = 0; return; }     // 躺着（刚漂上岸昏迷着）：不能走，模块负责让人起来
     if (p.act) {
       p.act.t += dt;
       if (!p.act.fired && p.act.t >= p.act.dur * (p.act.at ?? .5)) { p.act.fired = true; p.act.fn?.(); }
@@ -273,7 +275,7 @@ export class Game {
     if (len > .15) {
       if (p.sit) { const st = p.sit; p.sit = null; p.y = (st.y + st.h) * TILE + 9; if (!this.free(p.x, p.y)) p.y += 8; }
       if (this.fishing) this.stopFishing();
-      const sp = (this.boat.on ? 92 : 80) * (p.run ? 1.3 : 1) * Math.min(1, len) * (this.boat.on ? 1 : (this.pets?.speedMul() ?? 1)), vx = ix / len * sp * dt, vy = iy / len * sp * dt;
+      const sp = (this.boat.on ? 92 : 80) * (p.run ? 1.3 : 1) * (p.speedK ?? 1) * Math.min(1, len) * (this.boat.on ? 1 : (this.pets?.speedMul() ?? 1)), vx = ix / len * sp * dt, vy = iy / len * sp * dt;
       const oct = Math.round(Math.atan2(iy, ix) / (Math.PI / 4)), fx = Math.round(Math.cos(oct * Math.PI / 4)), fy = Math.round(Math.sin(oct * Math.PI / 4));
       // 8 方向。松开斜向的两个键总有先后，短暂变成正方向时先等一下，免得停下来总是朝正方向
       if (p.fx && p.fy && !(fx && fy)) { p.pend = (p.pend || 0) + dt; if (p.pend > .09) this.face(fx, fy); } else { p.pend = 0; this.face(fx, fy); }
@@ -296,7 +298,7 @@ export class Game {
     const x0 = Math.floor((x - 5) / TILE), x1 = Math.floor((x + 5) / TILE), y0 = Math.floor((y - 6) / TILE), y1 = Math.floor((y - 1) / TILE);
     for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) if (this.blocked(tx, ty)) return false;
     for (const [sx, sy] of [[x - 4, y - 1], [x + 4, y - 1], [x - 4, y - 5], [x + 4, y - 5]]) {   // 脚下画出来是水就不能走（码头除外）
-      if (this.W.px(sx, sy) < 2 && this.W.type(Math.floor(sx / TILE), Math.floor(sy / TILE)) !== T.DOCK) return false;
+      if (this.W.px(sx, sy) < 2 && this.W.type(Math.floor(sx / TILE), Math.floor(sy / TILE)) !== T.DOCK && !this.swimOk?.(Math.floor(sx / TILE), Math.floor(sy / TILE))) return false;
     }
     return true;
   }
@@ -308,7 +310,7 @@ export class Game {
     return x > 20 && y > 20 && x < MW * TILE - 20 && y < MH * TILE - 20;
   }
   blocked(tx, ty) {
-    if (!this.W.walk(tx, ty)) return true;
+    if (!this.W.walk(tx, ty)) return !this.swimOk?.(tx, ty);       // 水：游泳模块说能下就能下
     for (const f of this.blockers) if (f(tx, ty)) return true;
     const i = ty * MW + tx; if (this.occ[i]) return true;
     const o = this.obj(i); if (!o) return false;
@@ -472,7 +474,10 @@ export class Game {
   // ---- 给功能模块用的接口
   // 按 E 互动：find(tx, ty, wx, wy) 返回 { label, none? } 表示面前这一格归我管；use(r, t) 是按下 E 之后做的事
   addInteractable(h) { this.interactables.push(h); }
-  addBlocker(f) { this.blockers.push(f); }      // 模块放在地上、人走不过去的东西：f(tx, ty) 返回 true 就挡住
+  addBlocker(f) { this.blockers.push(f); }
+  addUpdate(f) { this.updates.push(f); }        // 每帧调用 f(dt)
+  addGuard(f) { this.guards.push(f); }          // 做一个动作前问 f(kind, info)：返回一句话就拦下来（会提示这句话）
+  guard(kind, info) { for (const f of this.guards) { const why = f(kind, info); if (why) { this.ui.toast(why); return false; } } return true; }      // 模块放在地上、人走不过去的东西：f(tx, ty) 返回 true 就挡住
   // 画东西：fn(renderer, E)，往 E 里 push { y, f } 会和树、人一起按 y 排序
   addDraw(fn) { this.drawHooks.push(fn); }
   // 模块存档（每个玩家各一份，跟背包一起存到服务器）：按 manifest 的 saveVersion 自动升级

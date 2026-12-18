@@ -165,14 +165,17 @@ export class Renderer {
     else {
       if (!G.boat.by && !G.boat.hidden) this.boatEnt(G.boat, null, E, t);
       const ox = P.x - Math.round(P.x), oy = P.y - Math.round(P.y), sub = f => () => { b.save(); b.translate(ox, oy); f(); b.restore(); };   // 自己按小数坐标画：跟着平滑的镜头走，不会一抖一抖
-      sub(() => b.drawImage(AR.sh.s, Math.round(P.x - 5 - cx), Math.round(P.y - 3 - cy)))();
-      if (P.pose === 'lie') E.push({ y: P.y, f: () => { b.save(); b.translate(Math.round(P.x - cx), Math.round(P.y - 6 - cy)); b.rotate(Math.PI / 2); b.drawImage(G.sheet, 0, 0, 20, 34, -17, -10, 20, 34); b.restore(); } });   // 躺在地上，头朝右
+      const pd = P.pose && G.poseDraw[P.pose];
+      if (!pd) sub(() => b.drawImage(AR.sh.s, Math.round(P.x - 5 - cx), Math.round(P.y - 3 - cy)))();
+      if (pd) E.push({ y: P.y, f: sub(() => pd(this, { x: Math.round(P.x), y: Math.round(P.y), d: P.d, mv: P.mv, sheet: G.sheet, look: G.look, me: true }, cx, cy, t)) });   // 模块的姿势（游泳……）
+      else if (P.pose === 'lie') E.push({ y: P.y, f: () => { b.save(); b.translate(Math.round(P.x - cx), Math.round(P.y - 6 - cy)); b.rotate(Math.PI / 2); b.drawImage(G.sheet, 0, 0, 20, 34, -17, -10, 20, 34); b.restore(); } });   // 躺在地上，头朝右
       else E.push({ y: sit ? (sit.y + sit.h) * TILE : P.y, f: sub(() => this.person(G.sheet, P.x, P.y, sit ? 0 : P.d, this.frameOf(P, t), P.act, G.fishing, sit ? -4 : 0)) });
       if (night > .2) L.push({ x: P.x - cx, y: P.y - 12 - cy, r: 50, a: .55 });
     }
     for (const r of G.others.values()) {
       if (!r.online || !r.has) continue;
       if (r.boat) { const bt = { x: r.bx, y: r.by, d: r.d }; this.boatEnt(bt, { sheet: r.sheet, d: r.d }, E, t); continue; }
+      if (r.sw && G.poseDraw.swim) { E.push({ y: r.y, f: () => G.poseDraw.swim(this, { x: Math.round(r.x), y: Math.round(r.y), d: r.d, mv: r.mv, sheet: r.sheet, look: r.look }, cx, cy, t) }); continue; }   // 别人在游泳
       b.drawImage(AR.sh.s, Math.round(r.x - 5 - cx), Math.round(r.y - 3 - cy));
       E.push({ y: r.y, f: () => this.person(r.sheet, r.x, r.y, r.d, this.frameOf(r, t), r.act, r.fishing ? { x: r.fx, y: r.fy, phase: 'wait', t: 0 } : null, 0) });
       if (night > .2) L.push({ x: r.x - cx, y: r.y - 12 - cy, r: 44, a: .5 });

@@ -3,3 +3,5 @@
 import './base/index.js';
 import '../pets/manifest.js';
 import './wreck/index.js';
+import './vitals/index.js';
+import './swim/index.js';

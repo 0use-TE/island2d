@@ -11,6 +11,8 @@
 //   island:take { key, by, nick } 别的玩家拿走了全岛只有一份的东西（见 game.take）
 //   wreck:search { id, loot, shared } 翻了一处沉船残骸
 //   island:first {}             这个玩家第一次进这座岛，开场动画刚放完
+//   tool:use    { tool }        挥了一下工具（斧头、镐……）
+//   vitals      { hp, sp }      生命值或体力变了（见 features/vitals）
 // 新增事件时在这里补一行说明。
 export class Bus {
   constructor() { this.h = new Map(); }

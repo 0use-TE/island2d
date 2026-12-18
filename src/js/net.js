@@ -348,7 +348,7 @@ export const netActions = {
   },
   sendPos() {
     const p = this.p, b = this.boat, r1 = v => Math.round(v * 10) / 10, f = this.fishing;
-    const m = { t: 'pos', x: r1(b.on ? b.x : p.x), y: r1(b.on ? b.y : p.y), d: p.d, mv: Math.round(p.mv), ac: this.ac, tl: this._acTool || '', boat: b.on ? 1 : 0, sit: p.sit ? 1 : 0, fish: f ? { x: f.x, y: f.y } : null, wv: p.waveT > 0 ? 1 : 0 };
+    const m = { t: 'pos', x: r1(b.on ? b.x : p.x), y: r1(b.on ? b.y : p.y), d: p.d, mv: Math.round(p.mv), ac: this.ac, tl: this._acTool || '', boat: b.on ? 1 : 0, sit: p.sit ? 1 : 0, sw: p.pose === 'swim' ? 1 : 0, fish: f ? { x: f.x, y: f.y } : null, wv: p.waveT > 0 ? 1 : 0 };
     const s = JSON.stringify(m); this._posIdle -= .1;
     if (s === this._posLast && this._posIdle > 0) return;
     this._posLast = s; this._posIdle = 1.5; this.net.send(m);
@@ -372,7 +372,7 @@ export const netActions = {
   },
   onPos(m) {
     const r = this.others.get(m.name) || this.addOther({ name: m.name, online: true });
-    r.online = true; r.tx = m.x; r.ty = m.y; r.d = m.d | 0; r.tmv = m.mv || 0; r.boat = !!m.boat; r.sit = !!m.sit;
+    r.online = true; r.tx = m.x; r.ty = m.y; r.d = m.d | 0; r.tmv = m.mv || 0; r.boat = !!m.boat; r.sit = !!m.sit; r.sw = !!m.sw;
     r.fishing = !!m.fish; if (m.fish) { r.fx = m.fish.x; r.fy = m.fish.y; }
     if (m.wv && !(r.waveT > 0)) r.waveT = 1.2;
     if (!r.has) { r.x = m.x; r.y = m.y; r.has = true; r.ac = m.ac; }
