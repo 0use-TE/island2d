@@ -248,7 +248,7 @@ export class Game {
     if (len > .15) {
       if (p.sit) { const st = p.sit; p.sit = null; p.y = (st.y + st.h) * TILE + 9; if (!this.free(p.x, p.y)) p.y += 8; }
       if (this.fishing) this.stopFishing();
-      const sp = (this.boat.on ? 92 : 80) * (p.run ? 1.5 : 1) * Math.min(1, len) * (this.boat.on ? 1 : (this.pets?.speedMul() ?? 1)), vx = ix / len * sp * dt, vy = iy / len * sp * dt;
+      const sp = (this.boat.on ? 92 : 80) * (p.run ? 1.3 : 1) * Math.min(1, len) * (this.boat.on ? 1 : (this.pets?.speedMul() ?? 1)), vx = ix / len * sp * dt, vy = iy / len * sp * dt;
       const oct = Math.round(Math.atan2(iy, ix) / (Math.PI / 4)), fx = Math.round(Math.cos(oct * Math.PI / 4)), fy = Math.round(Math.sin(oct * Math.PI / 4));
       // 8 方向。松开斜向的两个键总有先后，短暂变成正方向时先等一下，免得停下来总是朝正方向
       if (p.fx && p.fy && !(fx && fy)) { p.pend = (p.pend || 0) + dt; if (p.pend > .09) this.face(fx, fy); } else { p.pend = 0; this.face(fx, fy); }
@@ -263,7 +263,7 @@ export class Game {
       const moved = Math.hypot(p.x - x0, p.y - y0);
       p.mv = moved / dt; p.anim += moved / 13;
       if (this.goal && moved < sp * dt * .2) { this.goalStuck = (this.goalStuck || 0) + dt; if (this.goalStuck > .25) this.goal = null; } else this.goalStuck = 0;
-      if (!this.boat.on && moved > .1 && this.every('step', p.run ? .2 : .28)) SFX.step(this.W.type(Math.floor(p.x / TILE), Math.floor(p.y / TILE)) === T.SAND);
+      if (!this.boat.on && moved > .1 && this.every('step', p.run ? .22 : .28)) SFX.step(this.W.type(Math.floor(p.x / TILE), Math.floor(p.y / TILE)) === T.SAND);
     } else p.mv = 0;
   }
   face(fx, fy) { const p = this.p; p.fx = fx; p.fy = fy; p.d = fx ? (fx < 0 ? 1 : 2) : (fy < 0 ? 3 : 0); }   // 斜向时用侧面的样子
