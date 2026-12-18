@@ -7,11 +7,16 @@ import { icon } from '/js/art.js';
 const ui = new UI();
 const inv={coin:320,axe:1,pick:1,hoe:1,can:1,wood:28,stone:14,apple:5,shell:3,berry:1};
 for(const k in inv) ui.icons[k]=icon(k).toDataURL();
-ui.hud(inv,'axe');
-ui.loaded();
-document.querySelector('#stage').style.background='linear-gradient(140deg,#85b66d,#b5d97f 61%,#f6dc98 62% 70%,#65c6d3 71%)';
 const mode=new URLSearchParams(location.search).get('view');
 const OUTSIDE={login:1,register:1,islands:1,settings:1,nick:1,password:1};
+const ready=()=>requestAnimationFrame(()=>requestAnimationFrame(()=>parent.postMessage({studioReady:true},location.origin)));   // 画好了，告诉 Studio 可以换上来
+if(!OUTSIDE[mode]){
+  // 游戏内界面：物品栏 + 假地面；游戏外界面不需要，免得先闪出游戏画面
+  ui.hud(inv,'axe');
+  document.querySelector('#loading').style.transition='none';   // 预览里开场画面直接消失，不要淡出
+  ui.loaded();
+  document.querySelector('#stage').style.background='linear-gradient(140deg,#85b66d,#b5d97f 61%,#f6dc98 62% 70%,#65c6d3 71%)';
+}
 if(OUTSIDE[mode]){
   // 游戏外界面：真的跑 joinIsland，但 /api 用示例数据回答，账号凭据只放在内存里，不碰真实登录
   const { joinIsland } = await import('/js/net.js');
@@ -38,14 +43,14 @@ if(OUTSIDE[mode]){
     if(o?.method==='POST'&&p!=='/api/my-island')ui.toast('预览 · 不会真的保存');
     return new Response(JSON.stringify(body),{status:200,headers:{'Content-Type':'application/json'}});
   };
-  document.querySelector('#loading').classList.remove('done');
   startBackground(document.querySelector('#loading'));
   joinIsland(ui);
   const click=async(sel,tries=40)=>{for(let i=0;i<tries;i++){const b=[...document.querySelectorAll('#join button')].find(x=>x.textContent.trim()===sel);if(b){b.click();return}await new Promise(r=>setTimeout(r,50))}};
-  if(mode==='register')click('没有账号？注册');
-  if(mode==='settings')click('设置');
-  if(mode==='nick')click('改昵称');
-  if(mode==='password')click('改密码');
+  const target={register:'没有账号？注册',settings:'设置',nick:'改昵称',password:'改密码'}[mode];
+  if(target)await click(target);
+  // 等面板里真的有内容（岛屿列表要等示例数据回来）再报「画好了」
+  for(let i=0;i<40&&!document.querySelector(mode==='islands'?'#join .jl-row':'#join .jb input');i++)await new Promise(r=>setTimeout(r,50));
+  ready();
 }else if(mode==='creator'){
   ui.openModal('角色编辑器',creatorView({},undefined,{filterable:true}),[{label:'结束试穿',pri:true,fn:()=>ui.closeModal()}]);
 }else if(mode==='build'){
@@ -60,3 +65,4 @@ if(OUTSIDE[mode]){
   };
   document.querySelector('#bMenu').onclick=()=>ui.toast('主界面预览');
 }
+if(!OUTSIDE[mode])ready();

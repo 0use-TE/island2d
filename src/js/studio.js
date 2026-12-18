@@ -261,7 +261,8 @@ function showWorkspace(key,page){
   $('preview').hidden=isLibrary||key==='宠物'||story;
   $('t-pets').hidden=key!=='宠物';
   $('categoryTitle').textContent=key+'分类';
-  $('frame').replaceChildren();
+  // 切换预览页时旧画面先留着，新页面画好了再换上，免得闪一下白
+  if($('preview').hidden)$('frame').replaceChildren();
   for(const b of $('primary').children){
     b.classList.toggle('active',b.dataset.key===key);
     if(b.dataset.key===key)b.setAttribute('aria-current','page');
@@ -290,6 +291,16 @@ function showWorkspace(key,page){
   $('previewHint').textContent=hint||'';
   const iframe=document.createElement('iframe');
   iframe.title=page;
+  iframe.className='pending';
+  let shown=false,fallback=0;
+  const show=()=>{
+    if(shown||!iframe.isConnected)return;shown=true;clearTimeout(fallback);removeEventListener('message',onMsg);
+    for(const f of [...$('frame').children])if(f!==iframe)f.remove();
+    iframe.classList.remove('pending');
+  };
+  const onMsg=e=>{if(e.source===iframe.contentWindow&&e.data?.studioReady)show()};
+  addEventListener('message',onMsg);
+  iframe.onload=()=>{fallback=setTimeout(show,1500)};   // 不会报「画好了」的页面（比如开场剧情），加载完稍等就换
   iframe.src='/studio/'+url;
   $('frame').append(iframe);
   $('restart').onclick=()=>showWorkspace(key,page);
