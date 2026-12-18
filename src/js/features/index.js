@@ -5,3 +5,4 @@ import '../pets/manifest.js';
 import './wreck/index.js';
 import './vitals/index.js';
 import './swim/index.js';
+import './map/index.js';
