@@ -1,7 +1,8 @@
 // Studio「玩法」：核心循环图、合成树。
 // 合成树直接读游戏代码里的配方（ITEMS / TOOL_RECIPES / RECIPES / BUY / DEFS），改了配方这里自动跟着变；
 // 「草案」节点来自 docs/核心循环.md 和 src/游玩设计.md，还没做进游戏，用虚线标出来。
-import {assets} from './studio-assets.js';
+import {assets,characters} from './studio-assets.js';
+import {BREED_LIST,SPECIES,RARITY} from '/js/pets/catalog.js';
 import {ITEMS} from '/js/ui.js';
 import {TOOL_RECIPES,RECIPES,BUY} from '/js/actions.js';
 import {DEFS} from '/js/world.js';
@@ -284,4 +285,184 @@ export function showDesign(host,page){
   const root=document.createElement('div');host.replaceChildren(root);host.scrollTop=0;
   root.innerHTML='<div class="bar"><h1>'+page+'</h1><small class="draft">玩法草案 · 非玩家存档</small></div>';
   if(page==='合成树')treePage(root);else loopPage(root);
+}
+
+// ---------------------------------------------------------------- 14 个核心系统（docs/核心玩法系统.md）
+// 「现在游戏里有」照着代码写；规则、数值、解锁还没设计的一律标「待设计」，不在这里替设计拍板。
+
+const itemRow=k=>({art:'item.'+k,name:ITEMS[k]?.n||k});
+const costText=c=>Object.entries(c||{}).map(([k,n])=>(ITEMS[k]?.n||k)+' ×'+n).join('、');
+const assetsOf=(...ids)=>ids.flat().filter(id=>byId.has(id));
+const crops=Object.values(CROPS);
+export const SYSTEMS=[
+  {id:'01',cat:'角色与生活',name:'外观',scope:'角色编辑、发型、服装、饰品、染色',status:'已有基础',phase:'阶段 3 · 持续追加款式与染色',
+    now:['第一次登录先捏人，之后随时「换外观」','发型、眉毛、衣服等部件，配色自由调','角色编辑器里能试穿看效果'],
+    assets:()=>characters.filter(c=>c.id.startsWith('look.hs.')).slice(0,10).map(c=>c.id),
+    ui:[['角色编辑器','characters','creator'],['外观图鉴','characters','gallery']],links:[['13','外观收集算进图鉴'],['14','别人能看到你的打扮']]},
+  {id:'02',cat:'角色与生活',name:'烹饪',scope:'食材、菜谱、烹饪设备、料理、食物效果',status:'已有基础',phase:'阶段 1 · 基础循环',
+    now:['在篝火边做饭，'+RECIPES.length+' 道料理','料理现在只能卖钱，吃了没有效果'],
+    todo:['核心循环草案：料理吃了给短时加成（采集多掉、钓鱼更快、跑得快），不做饥饿'],
+    assets:()=>assetsOf('art.campfire',RECIPES.map(r=>'item.'+r[0])),
+    data:()=>[['料理','材料','售价'],...RECIPES.map(([k,c])=>[itemRow(k),costText(c),(ITEMS[k].p||'—')+' 币'])],
+    links:[['04','食材来自采集'],['05','鱼'],['06','作物'],['13','料理图鉴']]},
+  {id:'03',cat:'角色与生活',name:'宠物',scope:'驯养、成长、性格、陪伴、互动',status:'已有基础',phase:'阶段 3 · 成长、更多互动',
+    now:[Object.keys(SPECIES).length+' 个物种、'+BREED_LIST.length+' 个品种','性格和情境台词','头饰 / 颈饰 / 背饰穿戴、宠物窝','跟着主人走，采集时有加成','联机时大家能看到彼此的宠物'],
+    data:()=>[['品种','物种','稀有度','价格'],...BREED_LIST.map(b=>[{name:b.name},SPECIES[b.species].name,RARITY[b.rarity]||b.rarity,b.price+' 币'])],
+    ui:[['宠物图鉴与预览','pets','all']],links:[['04','随行宠物的采集加成'],['02','以后：宠物零食']]},
+  {id:'04',cat:'资源与生产',name:'采集',scope:'砍树、挖矿、拾取、赶海、捕虫',status:'已有基础',phase:'阶段 1 · 基础循环',
+    now:['砍树、敲石头（带矿的石头出宝石）','摇苹果树、椰子树，摘野花，海边捡贝壳','铲子挖闪光点出化石'],todo:['赶海、捕虫还没有'],
+    assets:()=>assetsOf('tree.oak','tree.apple','tree.palm','rock.rock','rock.ore','art.flower','art.shell','art.digSpot'),
+    data:()=>[['来源','怎么采','得到'],...SOURCES.filter(s=>!['src.shop','src.sell','src.fish','src.ruins'].includes(s[0])).map(([,n,art,how,g])=>[{art,name:n},how,Object.keys(g).map(k=>ITEMS[k].n).join('、')])],
+    links:[['08','材料拿去做工具、加工'],['09','建材'],['10','天气、昼夜决定什么时候刷新（待设计）']]},
+  {id:'05',cat:'资源与生产',name:'钓鱼',scope:'鱼种、鱼饵、钓具、鱼群、稀有鱼',status:'已有基础',phase:'阶段 2 · 灯塔线需要鱼油',
+    now:['池塘、海边钓鱼','只有小鱼、大鱼两种；出海更容易钓到大鱼'],todo:['鱼种、鱼饵、钓具、稀有鱼都还没有'],
+    assets:()=>assetsOf('tool.rod','item.fish','item.bigfish','art.lily'),
+    data:()=>[['鱼','售价'],...['fish','bigfish'].map(k=>[itemRow(k),ITEMS[k].p+' 币'])],
+    links:[['02','烤鱼'],['12','灯塔灯油（草案：鱼油）'],['13','鱼类图鉴']]},
+  {id:'06',cat:'资源与生产',name:'农业',scope:'种植、果树、施肥、灌溉、杂交',status:'已有基础',phase:'阶段 1 · 基础循环',
+    now:['锄头开地、播种、浇水、镰刀收获',crops.length+' 种作物，按真实时间长','洒水器自动浇周围 8 格，下雨也会浇（没人在线也照样）','杂货铺买果树苗，几分钟长成果树'],todo:['施肥、杂交还没有'],
+    assets:()=>assetsOf(crops.map(c=>'crop.'+c.item),'art.soilTile','art.sprinkler','art.scarecrow'),
+    data:()=>[['作物','种子价格','成熟','售价'],...crops.map(c=>{const b=BUY.find(x=>x[0]===c.seed);return [{art:'crop.'+c.item,name:c.n},b?b[2]+' 币 / '+b[1]+' 颗':'—',Math.round(c.grow/60*10)/10+' 分钟（一直浇着水约 '+Math.round(c.grow/120*10)/10+' 分钟）',ITEMS[c.item].p+' 币']})],
+    links:[['02','作物做料理'],['10','下雨浇地'],['13','作物图鉴']]},
+  {id:'07',cat:'资源与生产',name:'畜牧',scope:'饲养、繁殖、动物产物、牧场',status:'未开始',phase:'阶段 3',now:[],links:[['09','牧场设施由建造放置'],['03','和宠物分开：宠物管陪伴，畜牧管牧场']]},
+  {id:'08',cat:'制作与建设',name:'制作',scope:'工具、装备、配方、材料加工',status:'已有基础',phase:'阶段 1 · 基础循环',
+    now:['按 K 用木材和石头做 '+TOOL_RECIPES.length+' 种工具','工具不会坏，弄丢了能再做'],todo:['材料加工层（木板、绳子、玻璃、鱼油……）还没有，见合成树里的草案'],
+    assets:()=>assetsOf(TOOL_RECIPES.map(r=>'item.'+r[0])),
+    data:()=>[['工具','材料','用途'],...TOOL_RECIPES.map(([k,c,why])=>[itemRow(k),costText(c),why])],
+    ui:[['合成树','design','tree']],links:[['04','材料'],['09','建材'],['12','求救零件（草案）']]},
+  {id:'09',cat:'制作与建设',name:'建造',scope:'房屋、家具、装修、道路、围栏',status:'已有基础',phase:'阶段 1–2',
+    now:[Object.values(DEFS).filter(d=>d.cost).length+' 种可建造的东西，可以拆除','栅栏自动连成一排，路灯和小木屋夜里亮灯'],todo:['家具、装修、房屋升级还没有'],
+    assets:()=>assetsOf(Object.keys(DEFS).filter(k=>DEFS[k].cost).map(k=>'art.'+k)),
+    data:()=>[['建筑','造价','说明'],...Object.entries(DEFS).filter(([,d])=>d.cost).map(([k,d])=>[{art:'art.'+k,name:d.n},costText(d.cost),d.d||''])],
+    ui:[['建造面板','ui','build']],links:[['04','建材'],['07','牧场设施'],['12','风车、灯塔是求救的一部分']]},
+  {id:'10',cat:'世界与冒险',name:'环境',scope:'昼夜、天气、季节、潮汐、自然事件',status:'已有基础',phase:'阶段 3',
+    now:['昼夜：现实 1 秒 = 游戏 1 分钟，一天 24 分钟','下雨：全岛一致，会自动浇地','夜里路灯、窗户亮灯，萤火虫'],todo:['季节、潮汐、自然事件还没有'],
+    assets:()=>assetsOf('art.lamp'),links:[['06','下雨浇地'],['04','刷新时间（待设计）'],['12','暴雨夜、海雾']]},
+  {id:'11',cat:'世界与冒险',name:'探索',scope:'航海、沉船、洞穴、遗迹、隐藏区域',status:'已有基础',phase:'阶段 2 · 沉船报务室、遗迹透镜',
+    now:['码头坐小船去遗迹岛','遗迹岛有宝箱、古董、石像'],todo:['沉船、洞穴、隐藏区域还没有'],
+    assets:()=>assetsOf('art.boat','art.pillar','art.statue','art.chest','item.relic'),links:[['12','真空管、透镜、石碑'],['13','宝物图鉴']]},
+  {id:'12',cat:'世界与冒险',name:'剧情',scope:'求救、循环、世界秘密、隐藏剧情',status:'草案',phase:'阶段 2 · 剧情主干',
+    now:['开场动画（海鸥号沉没）已经做好','求救三条件、救援船、循环都还是设计稿'],
+    assets:()=>assetsOf('art.lighthouse','art.statue','art.windmill'),
+    ui:[['主线总览','story','overview'],['开场剧情','story','intro'],['求救进度','story','rescue']],links:[['09','风车、灯塔'],['11','沉船、遗迹'],['05','灯油'],['08','求救零件']]},
+  {id:'13',cat:'收集与社交',name:'图鉴',scope:'物品、鱼类、昆虫、动物、料理、收集进度',status:'已有基础',phase:'阶段 1 · 基础循环',
+    now:['作物、采集、钓鱼、宝物、料理五类','没发现的物品显示获取提示'],todo:['昆虫、动物、外观收集还没有'],
+    assets:()=>assetsOf('item.gem','item.fossil','item.relic'),links:[['04',''],['05',''],['06',''],['02','']]},
+  {id:'14',cat:'收集与社交',name:'社交',scope:'聊天、赠送、表情、合作、多人互动',status:'已有基础',phase:'阶段 3',
+    now:['聊天（气泡显示在头顶）','寄信可以附礼物','留言牌','邀请好友上岛、口令、邀请链接','昵称'],todo:['表情、合作玩法还没有'],
+    assets:()=>assetsOf('art.mailbox','art.sign','art.board'),ui:[['小岛设置（邀请好友）','ui','settings']],links:[['12','求救进度全岛共享'],['03','能看到彼此的宠物']]},
+];
+const STATUS_CLS={'已有基础':'ok','草案':'plan','未开始':'none'};
+const SECTIONS=['玩法设计','解锁进度','数据配置','关联素材','界面预览','玩法模拟','系统关联'];
+
+const SYS_CSS=`
+.sy-cat{margin:18px 0 8px;font-size:14px;color:#687d79}
+.sy-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.sy-card{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #dee6e3;border-radius:12px;padding:10px 12px;color:inherit;text-decoration:none}
+.sy-card:hover{border-color:#63a991}
+.sy-card .no{font:700 18px/1 ui-monospace,monospace;color:#9db3ae;width:28px}
+.sy-card b{display:block}.sy-card small{color:#687d79;font-size:12px}
+.sy-card .ims{margin-left:auto;display:flex;gap:2px}.sy-card .ims img{width:24px;height:24px;object-fit:contain;image-rendering:pixelated}
+.sy-st{display:inline-block;font-size:11px;border-radius:8px;padding:0 7px;margin-left:6px;vertical-align:2px;font-weight:600}
+.sy-st.ok{background:#e1f3ec;color:#087b64}.sy-st.plan{background:#fff1dc;color:#9a6512}.sy-st.none{background:#eef1f0;color:#7b8c88}
+.sy-head{display:flex;align-items:center;gap:12px;margin:4px 0 14px;flex-wrap:wrap}
+.sy-head .no{font:700 30px/1 ui-monospace,monospace;color:#9db3ae}
+.sy-head p{margin:2px 0 0;color:#687d79}
+.sy-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.sy-sec{background:#fff;border:1px solid #dee6e3;border-radius:14px;padding:14px 16px}
+.sy-sec.wide{grid-column:1/-1}
+.sy-sec h2{margin:0 0 8px;font-size:15px;display:flex;align-items:center;gap:8px}
+.sy-sec h2 i{font-style:normal;font-size:11px;color:#93a6a2;font-weight:400}
+.sy-sec ul{margin:4px 0;padding-left:18px;line-height:1.8}
+.sy-sec .todo{color:#9a6512}
+.sy-sec .tbd{color:#93a6a2;font-size:13px}
+.sy-tab{width:100%;border-collapse:collapse;font-size:13px}
+.sy-tab th,.sy-tab td{text-align:left;padding:5px 8px;border-bottom:1px solid #edf2f0;vertical-align:middle}
+.sy-tab th{color:#687d79;font-weight:600}
+.sy-tab td img{width:24px;height:24px;object-fit:contain;image-rendering:pixelated;vertical-align:middle;margin-right:6px}
+.sy-assets{display:flex;flex-wrap:wrap;gap:8px}
+.sy-assets figure{margin:0;width:84px;text-align:center;font-size:11px;color:#687d79}
+.sy-assets figure div{height:64px;display:grid;place-items:center;background:linear-gradient(#eaf4f1,#dfeee9);border-radius:8px;margin-bottom:3px}
+.sy-assets img{max-width:76px;max-height:58px;object-fit:contain;image-rendering:pixelated}
+.sy-links{display:flex;flex-wrap:wrap;gap:6px}
+.sy-links a{border:1px solid #dee6e3;border-radius:9px;padding:4px 9px;font-size:13px;color:#233b39;text-decoration:none;background:#f8fbfa}
+.sy-links a:hover{border-color:#63a991}
+.sy-links a small{color:#687d79}
+@media(max-width:900px){.sy-grid{grid-template-columns:1fr}}
+`;
+let sysStyled=false;
+function sysStyle(){if(sysStyled)return;sysStyled=true;const s=document.createElement('style');s.textContent=SYS_CSS;document.head.append(s)}
+const studioLink=(view,category)=>'/studio?'+new URLSearchParams({view,category});
+const sysById=id=>SYSTEMS.find(s=>s.id===id);
+// 卡片上用的小图：系统自己的前三个素材
+const anyAsset=id=>byId.get(id)||characters.find(c=>c.id===id);
+const thumbs=s=>(s.assets?s.assets():[]).slice(0,3).map(id=>{const a=anyAsset(id);return a&&(a.thumbnail||a.images[0]).toDataURL()}).filter(Boolean);
+
+function overviewPage(root){
+  root.insertAdjacentHTML('beforeend','<p>2026-12-17 确认的 5 大分类、14 个核心系统（<code>docs/核心玩法系统.md</code>）。每个系统一页，按同样 7 个栏目写：'+SECTIONS.join('、')+'。</p>');
+  for(const cat of [...new Set(SYSTEMS.map(s=>s.cat))]){
+    root.insertAdjacentHTML('beforeend','<h3 class="sy-cat">'+cat+'</h3>');
+    const g=document.createElement('div');g.className='sy-cards';
+    for(const s of SYSTEMS.filter(s=>s.cat===cat)){
+      const a=document.createElement('a');a.className='sy-card';a.href=studioLink('design','sys'+s.id);a.dataset.nav='sys'+s.id;
+      a.innerHTML='<span class="no">'+s.id+'</span><span><b>'+s.name+'<span class="sy-st '+STATUS_CLS[s.status]+'">'+s.status+'</span></b><small>'+s.scope+'</small></span>';
+      const ims=document.createElement('span');ims.className='ims';for(const u of thumbs(s))ims.append(imgEl(u));a.append(ims);g.append(a);
+    }
+    root.append(g);
+  }
+}
+
+function systemPage(root,s){
+  root.insertAdjacentHTML('beforeend','<div class="sy-head"><span class="no">'+s.id+'</span><div><h2 style="margin:0">'+s.name+'<span class="sy-st '+STATUS_CLS[s.status]+'">'+s.status+'</span></h2><p>'+s.cat+' · '+s.scope+'</p></div></div><div class="sy-grid"></div>');
+  const grid=root.querySelector('.sy-grid');
+  const sec=(title,note,wide)=>{const d=document.createElement('section');d.className='sy-sec'+(wide?' wide':'');d.innerHTML='<h2>'+title+(note?'<i>'+note+'</i>':'')+'</h2>';grid.append(d);return d};
+  const tbd=t=>'<p class="tbd">'+(t||'待设计')+'</p>';
+  // 1 玩法设计
+  const d1=sec('玩法设计','玩家目标、操作流程、规则和反馈');
+  d1.insertAdjacentHTML('beforeend',(s.now.length?'<b style="font-size:13px">现在游戏里有</b><ul>'+s.now.map(x=>'<li>'+x+'</li>').join('')+'</ul>':'<p class="tbd">游戏里还没有。</p>')+
+    (s.todo?'<b style="font-size:13px">还没有 / 草案</b><ul class="todo">'+s.todo.map(x=>'<li>'+x+'</li>').join('')+'</ul>':'')+tbd('完整规则待设计。'));
+  // 2 解锁进度
+  sec('解锁进度','前置条件、发展阶段、解锁内容').insertAdjacentHTML('beforeend','<p style="margin:0">路线图：<b>'+s.phase+'</b></p>'+tbd('解锁条件等核心循环拍板、合成树分层后再定。'));
+  // 3 数据配置
+  const d3=sec('数据配置','直接读游戏代码，改了配置这里跟着变',true);
+  const rows=s.data?s.data():null;
+  if(rows){
+    const t=document.createElement('table');t.className='sy-tab';
+    t.innerHTML='<thead><tr>'+rows[0].map(h=>'<th>'+h+'</th>').join('')+'</tr></thead>';
+    const tb=document.createElement('tbody');
+    for(const r of rows.slice(1)){const tr=document.createElement('tr');for(const c of r){const td=document.createElement('td');if(c&&typeof c==='object'){const u=c.art&&src(c.art);if(u)td.append(imgEl(u));td.append(c.name)}else td.textContent=c;tr.append(td)}tb.append(tr)}
+    t.append(tb);d3.append(t);
+  }else d3.insertAdjacentHTML('beforeend',tbd('还没有配置数据。'));
+  // 4 关联素材
+  const d4=sec('关联素材','物品、角色动作、动画、音效',true);
+  const ids=s.assets?s.assets():[];
+  if(ids.length){const w=document.createElement('div');w.className='sy-assets';for(const id of ids){const a=anyAsset(id);if(!a)continue;const f=document.createElement('figure');const c=a.thumbnail||a.images[0],k=Math.max(1,Math.min(4,Math.floor(56/Math.max(c.width,c.height))));const box=document.createElement('div');box.append(imgEl(c.toDataURL(),c.height*k));f.append(box,a.name);w.append(f)}d4.append(w)}
+  else d4.insertAdjacentHTML('beforeend',s.id==='03'?'<p class="tbd">宠物素材在「宠物」分类里看。</p>':tbd('还没有素材。'));
+  // 5 界面预览
+  const d5=sec('界面预览','实际界面及不同交互状态');
+  if(s.ui){const l=document.createElement('div');l.className='sy-links';for(const [t,v,c] of s.ui){const a=document.createElement('a');a.href=studioLink(v,c);a.textContent=t+' →';l.append(a)}d5.append(l)}
+  else d5.insertAdjacentHTML('beforeend',tbd('还没有专门的界面。'));
+  // 6 玩法模拟
+  sec('玩法模拟','独立体验核心流程，不改动正式存档').insertAdjacentHTML('beforeend',s.id==='03'?'<div class="sy-links"><a href="'+studioLink('pets','all')+'">宠物预览（走动、穿戴、台词）→</a></div>':s.id==='12'?'<div class="sy-links"><a href="'+studioLink('story','rescue')+'">求救进度模拟 →</a></div>':tbd('待做。'));
+  // 7 系统关联
+  const d7=sec('系统关联','依赖的系统、提供的资源、触发的变化',true);
+  const l=document.createElement('div');l.className='sy-links';
+  for(const [id,why] of s.links){const o=sysById(id),a=document.createElement('a');a.href=studioLink('design','sys'+id);a.dataset.nav='sys'+id;a.innerHTML=id+' '+o.name+(why?' <small>· '+why+'</small>':'');l.append(a)}
+  d7.append(l);
+}
+export function showSystem(host,page){
+  style();sysStyle();
+  const root=document.createElement('div');host.replaceChildren(root);host.scrollTop=0;
+  const s=SYSTEMS.find(x=>x.id+' '+x.name===page);
+  root.innerHTML='<div class="bar"><h1>'+(s?s.name:page)+'</h1><small class="draft">玩法草案 · 非玩家存档</small></div>';
+  if(s)systemPage(root,s);else overviewPage(root);
+  // 站内链接走 Studio 自己的导航，不整页刷新
+  root.addEventListener('click',e=>{
+    const a=e.target.closest('a[data-nav]');if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.button!==0)return;
+    e.preventDefault();history.pushState(null,'',a.href);dispatchEvent(new PopStateEvent('popstate'));   // 记进浏览历史，Studio 按 URL 重新打开
+  });
+  if(s){   // 系统页顶上放一个返回「全部系统」
+    const back=document.createElement('a');back.href=studioLink('design','systems');back.dataset.nav='systems';back.textContent='← 全部系统';back.style.cssText='font-size:13px;color:#087b64';
+    root.querySelector('.bar').after(back);
+  }
 }
