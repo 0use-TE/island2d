@@ -23,7 +23,7 @@ export class Game {
   constructor({ world, ui, save, look, canvas }) {
     this.events = new Bus();   // 模块之间的事件（见 core/events.js）
     this.interactables = []; this.drawHooks = []; this.blockers = [];
-    this.updates = []; this.guards = []; this.poseDraw = {}; this.swimOk = null;   // 模块：每帧要做的事、能拦下动作的规则、特殊姿势的画法、哪些水能下（见 addUpdate / addGuard）   // 模块登记的「按 E 能做什么」和「画在地图上的东西」（见 addInteractable / addDraw）
+    this.updates = []; this.guards = []; this.itemNotes = []; this.poseDraw = {}; this.swimOk = null;   // 模块：每帧要做的事、能拦下动作的规则、特殊姿势的画法、哪些水能下（见 addUpdate / addGuard）   // 模块登记的「按 E 能做什么」和「画在地图上的东西」（见 addInteractable / addDraw）
     this.modSaves = { ...(save?.mods || {}) };      // 各模块自己的存档格子（见 modData / setModData）
     this.taken = new Map(Object.entries(save?.taken || {}));   // 全岛只有一份、已经被人拿走的东西：key → 谁（见 take）
     this.W = world; this.ui = ui; ui.decorate = (w, t) => this.decoratePanel(w, t); this.me = '我'; this.net = null; this.others = new Map(); this.unread = 0;
@@ -249,10 +249,20 @@ export class Game {
       for (let c = 0; c < COLS; c++) { const i = r * COLS + c, k = this.slots[i]; row.append(this.ui.slotEl(k, k ? this.inv[k] : 0, this.sel, i, r === this.row ? (c + 1) % 10 : null)); }
       grid.append(row);
     }
-    const info = document.createElement('p'); info.className = 'baginfo';
-    const sel = this.sel && ITEMS[this.sel];
-    info.textContent = sel ? `${sel.n}${sel.d ? '：' + sel.d : ''}` : '拖动格子换位置；亮框那一行是快捷栏（Tab 切换）';
-    box.append(grid, info);
+    // 右边：选中的东西的详情卡
+    const info = document.createElement('div'); info.className = 'baginfo';
+    const k = this.sel, it = k && ITEMS[k];
+    if (it && this.inv[k] > 0) {
+      const pic = document.createElement('div'); pic.className = 'bigico'; const im = document.createElement('img'); im.src = this.ui.icons[k] || ''; im.alt = ''; pic.append(im);
+      const h = document.createElement('h3'); h.textContent = it.n;
+      const tag = document.createElement('p'); tag.className = 'cnt'; tag.textContent = it.tool ? '工具' : `有 ${this.inv[k]} 个`;
+      info.append(pic, h, tag);
+      if (it.d) { const d = document.createElement('p'); d.textContent = it.d; info.append(d); }
+      for (const f of this.itemNotes) { const t = f(k); if (t) { const d = document.createElement('p'); d.className = 'note'; d.textContent = t; info.append(d); } }
+      if (it.p) { const d = document.createElement('p'); d.className = 'price'; d.textContent = `卖 ${it.p} 贝壳币`; info.append(d); }
+    } else { const d = document.createElement('p'); d.className = 'empty'; d.textContent = '点一格看看是什么。按住拖到别的格子可以换位置；亮着的那一行就是快捷栏，Tab 换一行。'; info.append(d); }
+    const left = document.createElement('div'); left.className = 'bagl'; left.append(grid);
+    box.append(left, info);
     this.ui.slotDrag(grid, (a, b) => this.moveSlot(a, b), i => { const k = this.slots[i]; if (k) this.select(k, true); });
     grid.querySelectorAll('.bagrow').forEach(el => el.addEventListener('dblclick', () => { this.row = +el.dataset.row; this.dirtyHud = true; }));
   }
@@ -436,7 +446,7 @@ export class Game {
   faceTarget() {
     const [tx, ty] = this.facing(), i = ty * MW + tx, t = { tx, ty, i }, b = this.boat, now = Date.now();
     const set = (kind, label, x = {}) => Object.assign(t, { kind, label }, x);
-    const need = (what, tool) => { const n = ITEMS[tool].n, at = this.slots.indexOf(tool) - this.row * COLS; return set('none', !(this.inv[tool] > 0) ? (isOn('crafting') ? `${what} · 要${n}，按 K 制作` : `${what} · 要${n}`) : `${what} · 要拿${n}${at >= 0 && at < 10 ? `（按 ${(at + 1) % 10}）` : '（在物品栏选中）'}`, { none: 1, need: tool }); };
+    const need = (what, tool) => set('none', `需要${ITEMS[tool].n}`, { none: 1, need: tool });   // 提示只说缺什么，看图就知道要干嘛
     const wx = tx * TILE + 8, wy = ty * TILE + 8;
     if (b.on) {     // 船比人长：往前看三段，找能站人的岸
       const p = this.p, side = p.d === 1 || p.d === 2;

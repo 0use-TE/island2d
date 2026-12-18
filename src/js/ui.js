@@ -19,8 +19,10 @@ export class UI {
   // 画小岛时的进度：一条小帆船从左往右开向小岛，下面轮着冒些俏皮话。p：0~1
   progress(p) { (this._voy ||= voyage($('loading'), $('loadmsg'))).set(p); }
   toast(msg) {
+    const same = [...$('toasts').children].find(e => e.textContent === msg);      // 同一句话已经在显示：重新计时，不再叠一条
+    if (same) { clearTimeout(same._t); same._t = setTimeout(() => same.remove(), 2800); return; }
     const d = document.createElement('div'); d.className = 'toast glass'; d.textContent = msg; $('toasts').prepend(d);
-    setTimeout(() => d.remove(), 2800); while ($('toasts').children.length > 3) $('toasts').lastChild.remove();
+    d._t = setTimeout(() => d.remove(), 2800); while ($('toasts').children.length > 3) $('toasts').lastChild.remove();
   }
   slot(k, n, sel) {
     const d = document.createElement('div'); d.className = 'slot' + (k === sel ? ' sel' : ''); d.dataset.k = k; d.title = ITEMS[k].n;

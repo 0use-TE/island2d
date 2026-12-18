@@ -352,6 +352,46 @@ function tool(k) {
   else if (k === 'basket') { p.rect(3, 8, 10, 6, '#b8864a'); p.rect(3, 8, 10, 1, '#dcae74'); p.line(4, 8, 8, 3, '#8a5a32'); p.line(12, 8, 8, 3, '#8a5a32'); }
   p.outline(PAL.ol); return p;
 }
+// 物品栏里的工具图标：斜 45° 摆放（手柄左下、工具头右上），比手里拿的竖直样子好认
+const IC = { a: '#d8a868', b: '#a06a3a', c: '#6a4022', g: '#4a2a18', w: '#ffffff', l: '#dfe6ea', m: '#a8b2ba', d: '#6c7680', k: '#454c56' };
+function handleDiag(p, x0, y0, x1, grip = 4) {      // 两格粗的斜木柄，从 (x0,y0) 往右上到 x1；靠下几格是缠皮条的握把
+  for (let i = 0; x0 + i <= x1; i++) { const x = x0 + i, y = y0 - i, g = i < grip; p.set(x, y, g ? (i % 2 ? IC.c : IC.b) : IC.a); p.set(x + 1, y, g ? IC.g : IC.b); p.set(x, y + 1, g ? IC.g : IC.c); }
+}
+export function toolIcon(k) {
+  const p = new P(16, 16);
+  if (k === 'axe') {
+    handleDiag(p, 1, 14, 9);
+    // 斧头：斧头头跟柄垂直，刃朝左上；越往刃口越宽、刃口是一道弧，刃边发亮；柄头这边有一小块锤背
+    const T = [10.6, 4.4], h = [Math.SQRT1_2, -Math.SQRT1_2], q = [-Math.SQRT1_2, -Math.SQRT1_2];
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const dx = x + .5 - T[0], dy = y + .5 - T[1], a = dx * h[0] + dy * h[1], b = dx * q[0] + dy * q[1];
+      const edge = 6.6 - .1 * a * a, w = 1.3 + Math.max(0, b) * .42;
+      if (b > edge || b < -2.2 || Math.abs(a) > w) continue;
+      if (b < 0 && Math.abs(a) > 1.5) continue;
+      p.set(x, y, b > edge - 1.1 ? IC.w : b > edge - 2.2 ? IC.l : b < .6 ? IC.k : a > w - 1 ? IC.d : a < -w + 1 ? IC.l : IC.m);
+    }
+  } else if (k === 'pick') {
+    handleDiag(p, 1, 14, 9);
+    const C = [10.5, 4.5], u = [Math.SQRT1_2, Math.SQRT1_2], n = [Math.SQRT1_2, -Math.SQRT1_2];
+    for (let s = -1; s <= 1.0001; s += .02) {                      // 镐头：两头尖、往手柄这边弯
+      const bow = (1 - s * s) * 2.2, x = C[0] + u[0] * s * 7.5 + n[0] * bow, y = C[1] + u[1] * s * 7.5 + n[1] * bow;
+      p.set(Math.round(x), Math.round(y), Math.abs(s) > .85 ? IC.l : IC.m);
+      if (Math.abs(s) < .75) { p.set(Math.round(x - n[0]), Math.round(y - n[1]), IC.d); p.set(Math.round(x + n[0] * .8), Math.round(y + n[1] * .8), IC.l); }
+    }
+    p.rect(9, 4, 3, 3, IC.k); p.set(10, 5, IC.d);                     // 套在柄上的铁箍
+  } else if (k === 'sickle') {
+    handleDiag(p, 1, 14, 7);
+    for (let a = -.35; a <= 3.5; a += .02) {                          // 镰刀：一弯月牙，刃口在里侧发亮，越往尖越细
+      const t = (a + .35) / 3.85, r = 5.6, cx = 8, cy = 6.5, x = cx + Math.cos(a) * r, y = cy - Math.sin(a) * r;
+      p.set(Math.round(x), Math.round(y), IC.m);
+      if (t < .8) p.set(Math.round(cx + Math.cos(a) * (r - 1)), Math.round(cy - Math.sin(a) * (r - 1)), t < .55 ? IC.l : IC.w);
+      if (t < .5) p.set(Math.round(cx + Math.cos(a) * (r + 1)), Math.round(cy - Math.sin(a) * (r + 1)), IC.d);
+    }
+    p.rect(8, 7, 2, 2, IC.k);                                         // 刀和柄接在一起的铁箍
+  }
+  p.outline(PAL.ol); return p;
+}
+const ICON_DIAG = ['axe', 'pick', 'sickle'];
 const TOOL_ICONS = ['axe', 'pick', 'hoe', 'can', 'sickle', 'shovel'];
 export function toolArt() {
   const o = {};
@@ -581,6 +621,7 @@ export function plankTile(seed, vertical) {
 // ---------------------------------------------------------------- 物品图标 16×16
 export function icon(k) {
   if (ITEMS[k]?.icon) { const p = new P(16, 16); ITEMS[k].icon(p); return p.canvas(); }   // 模块在 defineItems 里自带图标：icon(p) 在 16×16 画板上画
+  if (ICON_DIAG.includes(k)) return toolIcon(k).canvas();
   if (TOOL_ICONS.includes(k)) return tool(k).canvas();
   const p = new P(16, 16);
   switch (k) {

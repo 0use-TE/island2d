@@ -109,6 +109,7 @@ function install(game) {
   game.addGuard((kind) => kind === 'tool' && !canWork(s) ? '太累了，干不动了。歇一会儿，或者吃点东西（选中按 F）' : null);
   game.events.on('tool:use', () => set(tire(s, TOOL_COST)));
 
+  game.itemNotes?.push(k => EAT[k] ? `按 F 吃：体力 +${EAT[k].sp || 0}${EAT[k].hp ? `，回${['', '半颗', '一颗', '一颗半'][EAT[k].hp] || EAT[k].hp / 2 + ' 颗'}心` : ''}` : null);
   // ---- 吃东西：选中能吃的按 F
   addEventListener('keydown', e => {
     if (e.code !== 'KeyF' || e.repeat || game.ui.modalOpen || game.chatOpen || e.target.closest?.('input,textarea')) return;
