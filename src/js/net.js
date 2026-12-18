@@ -15,6 +15,20 @@ const saveCred = c => { try { localStorage.setItem(CRED, JSON.stringify(c)); } c
 const wsUrl = () => (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
+// 按住才生效的按钮：按下时进度条从左往右走，走满才调用 done；中途松开就回到原样。鼠标、触屏、空格/回车都行
+function holdButton(b, ms, done) {
+  let t0 = 0, raf = 0;
+  const stop = () => { cancelAnimationFrame(raf); t0 = 0; b.style.setProperty('--hold', '0%'); b.classList.remove('holding'); };
+  const tick = () => {
+    const k = Math.min(1, (performance.now() - t0) / ms); b.style.setProperty('--hold', (k * 100).toFixed(1) + '%');
+    if (k >= 1) { stop(); done(); } else raf = requestAnimationFrame(tick);
+  };
+  const start = e => { if (t0 || b.disabled) return; if (e.type === 'keydown' && e.key !== ' ' && e.key !== 'Enter') return; if (e.type === 'keydown') e.preventDefault(); t0 = performance.now(); b.classList.add('holding'); raf = requestAnimationFrame(tick); };
+  b.addEventListener('pointerdown', start); b.addEventListener('keydown', start);
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel', 'keyup', 'blur']) b.addEventListener(ev, stop);
+  b.addEventListener('contextmenu', e => e.preventDefault());   // 手机上长按不要弹菜单
+}
+
 // ---------------------------------------------------------------- 连接
 export class Net {
   constructor() { this.h = {}; this.ws = null; this.buffer = null; }
@@ -185,7 +199,7 @@ export function joinIsland(ui) {
     function screenMine(i) {
       const opts = Array.from({ length: info.maxPlayers || 8 }, (_, k) => `<option value="${k + 1}"${k + 1 === Math.min(i.ownerMax, info.maxPlayers || 8) ? ' selected' : ''}>${k + 1} 人</option>`).join('');
       const link = `${location.origin}/#${i.id}`;
-      const $ = view(`<h2>我的小岛 · 设置</h2>
+      const $ = view(`<h2>设置</h2>
         <label>岛名<input id="mName" maxlength="20"></label>
         <label>谁能上岛<select id="mAcc"><option value="members">只有我邀请的好友</option><option value="pass">好友，再加上知道口令的人</option></select></label>
         <label id="mPassL">口令<input id="mPass" maxlength="32" autocomplete="off" ></label>
@@ -194,7 +208,7 @@ export function joinIsland(ui) {
           <div class="jl-add"><input id="mAdd" maxlength="16" autocapitalize="off" spellcheck="false" placeholder="好友的账号" aria-label="好友的账号"><button type="button" id="mAddB">邀请</button></div></div>
         <p class="fine">邀请链接：<code id="mLink"></code> <button type="button" id="mCopy">复制</button></p>
         <p id="jErr" role="alert"></p>
-        <div class="row"><button type="button" id="mReset" class="danger">重置小岛</button><button type="button" id="mBack">返回</button><button type="button" id="mSave" class="pri">保存</button></div>`);
+        <div class="row"><button type="button" id="mReset" class="hold" title="按住不放，进度条走满后再确认">按住重置小岛</button><button type="button" id="mBack">返回</button><button type="button" id="mSave" class="pri">保存</button></div>`);
       const err = errOf($);
       $('mName').value = i.name; $('mAcc').value = i.access === 'pass' ? 'pass' : 'members'; $('mPass').value = i.pass || ''; $('mLink').textContent = link;
       const sync = () => { $('mPassL').style.display = $('mAcc').value === 'pass' ? '' : 'none'; }; $('mAcc').onchange = sync; sync();
@@ -206,10 +220,17 @@ export function joinIsland(ui) {
       $('mCopy').onclick = () => { navigator.clipboard?.writeText(link).then(() => { $('mCopy').textContent = '已复制'; }, () => { }); };
       $('mBack').onclick = () => screenList();
       $('mSave').onclick = () => busyBtn($('mSave'), async () => { if (await post({ name: $('mName').value, access: $('mAcc').value, pass: $('mPass').value, max: +$('mMax').value })) screenList('设置已保存'); });
-      $('mReset').onclick = () => {
-        if (!confirm('重置后整座岛会换成一张新地图，建筑、田地、所有人的背包都清空（服务器会先备份）。确定吗？')) return;
-        busyBtn($('mReset'), async () => { try { await API('/my-island/reset', {}); screenList('小岛已经重置'); } catch (e) { err(e.message); } });
-      };
+      // 重置：先按住按钮 1.5 秒（进度条走满），再在面板里确认一次，防止手滑
+      holdButton($('mReset'), 1500, () => {
+        const row = $('mReset').parentElement, keep = [...row.childNodes];
+        const box = el('div', 'jconfirm');
+        box.append(el('p', null, '重置后整座岛会换成一张新地图，建筑、田地、所有人的背包都清空（服务器会先备份）。确定吗？'));
+        const btns = el('div', 'row'), no = el('button', null, '取消'), yes = el('button', 'danger', '确定重置');
+        no.type = yes.type = 'button'; btns.append(no, yes); box.append(btns);
+        row.replaceChildren(box); no.focus();
+        no.onclick = () => row.replaceChildren(...keep);
+        yes.onclick = () => busyBtn(yes, async () => { try { await API('/my-island/reset', {}); screenList('小岛已经重置'); } catch (e) { err(e.message); row.replaceChildren(...keep); } });
+      });
     }
 
     // ---- 改昵称
