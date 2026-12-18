@@ -8,6 +8,7 @@ import { MW, DEFS } from '/js/world.js';
 import { CROPS } from '/js/art.js';
 import { TILE } from '/js/util.js';
 import '/js/features/index.js';
+import '/js/ui-select.js';
 import { setMode, installFeatures, FEATURES, isOn } from '/js/core/features.js';
 import { SCENES } from '/js/core/sandbox.js';
 import { checkRegistry } from '/js/core/registry.js';

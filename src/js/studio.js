@@ -1,3 +1,4 @@
+import '/js/ui-select.js';   // 下拉列表统一样式（颜色在 studio.html 里用 --psel-* 换成 Studio 的）
 import {assets,characters,canvas} from './studio-assets.js';
 const $=id=>document.getElementById(id);
 const aside=document.querySelector('aside');

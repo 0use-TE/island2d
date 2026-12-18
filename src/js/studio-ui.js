@@ -2,6 +2,7 @@ import { UI, ITEMS } from '/js/ui.js';
 import { creatorView } from '/js/creator.js';
 import { DEFS } from '/js/world.js';
 import { icon } from '/js/art.js';
+import '/js/ui-select.js';
 
 // Only mount UI components. No game loop, network session or persistent inventory.
 const ui = new UI();

@@ -149,6 +149,7 @@ dialog .acts{justify-content:flex-end;margin-top:14px}
 <dialog id="dlg"><h3 id="dTitle"></h3><div id="dBody"></div><div class="acts"><button type="button" id="dNo">取消</button><button type="button" class="pri" id="dOk">确定</button></div></dialog>
 <div id="toast" role="status"></div>
 
+<script type="module" src="/js/ui-select.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

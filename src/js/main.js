@@ -7,6 +7,7 @@ import { playIntro } from './intro.js';
 import { installPets } from './pets/index.js';
 import { startBackground } from './startbg.js';
 import './features/index.js';
+import './ui-select.js';   // 下拉列表统一成像素风
 import { setMode, installFeatures, isOn } from './core/features.js';
 
 Object.assign(Game.prototype, netActions);
