@@ -6,7 +6,7 @@ import { MW } from '../../world.js';
 import { SFX } from '../../util.js';
 import { ITEMS } from '../../core/registry.js';
 import { placeDebris, placeShip, search, clean, fresh, DEBRIS, takeKey } from './logic.js';
-import { debrisArt, shipArt, foamArt } from './art.js';
+import { debrisArt, shipArt, foamArt, lifeboatArt } from './art.js';
 import './data.js';
 import './sandbox.js';
 
@@ -24,7 +24,7 @@ const M = defineFeature({
 export default M;
 
 let art = null;
-const getArt = () => art || (art = { debris: Object.fromEntries(DEBRIS.map(d => [d.id, debrisArt(d.id)])), ship: shipArt(), foam: [foamArt(0), foamArt(1)] });
+const getArt = () => art || (art = { debris: Object.fromEntries(DEBRIS.map(d => [d.id, debrisArt(d.id)])), ship: shipArt(), boat: lifeboatArt().canvas(), foam: [foamArt(0), foamArt(1)] });
 
 function install(game) {
   const W = game.W;
@@ -34,15 +34,20 @@ function install(game) {
   const ship = placeShip(W.beach, (tx, ty) => W.sea(tx, ty));
   // 还在沙滩上的：个人的看自己的存档，共享的看全岛「已拿走」表
   const left = () => piles.filter(d => d.shared ? !game.taken.has(takeKey(d.id)) : !state.done.includes(d.id));
-  game.wreck = { piles, ship, get state() { return state; } };   // 给训练场和调试看
+  // 载我们上岸的救生艇：冲上沙滩，船底破了（以后「小船」切片修好它，就能出海）
+  const boat = [[1, 0], [2, 0], [-1, 0], [3, 0], [0, 0]].map(([dx, dy]) => ({ tx: W.beach.x + dx, ty: W.beach.y + dy })).find(b => W.walk(b.tx, b.ty) && W.walk(b.tx + 1, b.ty)) || null;
+  game.wreck = { piles, ship, boat, get state() { return state; } };   // 给训练场和调试看
 
   const asking = new Set();
   game.addInteractable({
     find(tx, ty) {
       const d = left().find(d => d.tx === tx && d.ty === ty);
-      return d ? { label: `翻找${d.n}`, d } : null;
+      if (d) return { label: `翻找${d.n}`, d };
+      if (boat && ty === boat.ty && (tx === boat.tx || tx === boat.tx + 1)) return { label: '看看救生艇', boat: 1 };
+      return null;
     },
     use(r) {
+      if (r.boat) return game.ui.toast('载我上岸的救生艇。船底撞了个洞，桨也断了一支，暂时下不了水');
       game.act(.6, null, async () => {
         const d = r.d; let loot;
         if (d.shared) {   // 全岛一份：先问服务器，被别人抢先就算了
@@ -81,6 +86,10 @@ function install(game) {
       const im = A.ship, x = Math.round(ship.tx * TILE + 8 - im.width / 2 - R.cx), y = Math.round((ship.ty + 1) * TILE - im.height + 6 - R.cy);
       if (x < R.bw + 20 && x + im.width > -20 && y < R.bh + 20 && y + im.height > -20)
         E.push({ y: (ship.ty + 1) * TILE, f: () => { b.drawImage(im, x, y); b.drawImage(A.foam[Math.floor(t * 1.5) & 1], x, y); } });
+    }
+    if (boat) {
+      const im = A.boat, x = Math.round(boat.tx * TILE + 16 - im.width / 2 - R.cx), y = Math.round(boat.ty * TILE + 14 - im.height - R.cy);
+      if (x < R.bw + 20 && x + im.width > -20 && y < R.bh + 20 && y + im.height > -20) E.push({ y: (boat.ty + 1) * TILE - 4, f: () => b.drawImage(im, x, y) });
     }
     for (const d of left()) {
       const im = A.debris[d.id], sx = d.tx * TILE - R.cx, sy = d.ty * TILE - R.cy;

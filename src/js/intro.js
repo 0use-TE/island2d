@@ -1,7 +1,8 @@
-// 开场动画：海鸥号在暴雨夜撞上礁石，玩家被冲上沙滩（每个人第一次进岛播放，可以跳过）
+// 开场动画：海鸥号在暴雨夜撞上礁石，玩家坐救生艇逃出来，漂到岛上（每个人第一次进岛播放，可以跳过）
 // 全部在 256×144 的小画布上逐像素画，再放大显示；角色用玩家自己捏的外观
 import { P, pc, PAL } from './art.js';
 import { charSheet, CW, CH } from './farmer.js';
+import { lifeboatArt, lifeboatSide } from './features/wreck/art.js';
 import { bayer, hash, clamp, noise, fbm, audio, out, noiseHit, tone } from './util.js';
 
 const W = 256, H = 144;
@@ -9,7 +10,7 @@ const W = 256, H = 144;
 const fb = new Uint32Array(W * H), fo = new Uint32Array(W * H);
 let cur = fb, BOAT = null;
 const S = (x, y, v) => { x |= 0; y |= 0; if (x >= 0 && y >= 0 && x < W && y < H) cur[y * W + x] = v; };
-const boatAt = (cx, cy, ang) => { BOAT = [cx, cy, ang]; cur = fo; };      // 先记下船的位置和角度，之后画的都在船前面
+const boatAt = (cx, cy, ang, im) => { BOAT = [cx, cy, ang, im]; cur = fo; };      // 先记下船的位置和角度，之后画的都在船前面
 const fill = (x, y, w, h, v) => { for (let j = Math.max(0, y | 0); j < Math.min(H, (y + h) | 0); j++) for (let i = Math.max(0, x | 0); i < Math.min(W, (x + w) | 0); i++) cur[j * W + i] = v; };
 const C = c => pc(c);
 const unpack = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255];
@@ -227,11 +228,21 @@ const crash = () => { noiseHit(1.4, 140, .8, .6, 0, 'lowpass'); noiseHit(.6, 900
 const gullCry = () => { for (let i = 0; i < 3; i++) tone(1500 - i * 80, .16, 'triangle', .03, .72, i * .2); };
 
 // ---------------------------------------------------------------- 镜头
-const LINES = ['开往南方群岛的「海鸥号」，第三个晚上。', '雨下得很大。', '那边……是灯塔吗？怎么没亮？', '轰——！', '……', '醒来的时候，雨已经停了。'];
+const LINES = ['开往南方群岛的「海鸥号」，第三个晚上。', '雨下得很大。', '那边……是灯塔吗？怎么没亮？', '轰——！',
+  '船卡在礁石上了。快，上救生艇！', '抓紧船桨，跟着浪往岛那边划……', '雨渐渐小了。眼皮越来越沉……', '……', '醒来的时候，雨已经停了。'];
 
 export function playIntro(look = {}) {
   return new Promise(resolve => {
     const sheet = spr(charSheet(look)), SHIP = ship(), SHIPC = SHIP.canvas(), ISL = island(false), ISLL = island(true), ROCK = rocks(), CAB = cabinWall(), BCH = beach();
+    const LB = spr(lifeboatSide()), LBT = spr(lifeboatArt());
+    const SHIPE = ship(); SHIPE.rect(17, 13, 7, 3, '#d4dbe6'); const SHIPEC = SHIPE.canvas();   // 左边那艘救生艇放下去了
+    // 坐在救生艇里的人：只露出上半身；row 是划桨的进度（0~1），null 不划
+    const rower = (x, y, dir, row, tilt = 0, slump = 0) => {
+      blit(sheet, x + 5, y - 15 + slump, { sx: 0, sy: dir * CH, sw: CW, sh: 20 - slump });
+      if (row != null) { const a = row * Math.PI * 2, ox = x + 15, oy = y + 1; for (let k = 0; k < 14; k++) { const px = ox - 4 + Math.cos(a) * k * .9 - k * .5, py = oy + k * .55 + Math.sin(a) * k * .25; S(px, py, C(k > 10 ? '#e8c890' : '#c89a5a')); S(px, py + 1, C('#6a4828')); } }
+      blit(LB, x, y, { tilt });
+    };
+    const ripple = (x, y, t, w = 34) => { for (let i = 0; i < w; i++) if ((i + (t * 8 | 0)) % 5 < 3) S(x + i - 2, y + 8 + Math.sin(i * .5 + t * 4), FOAM); };
     const CR = crate(), PL1 = plank(18), PL2 = plank(11), MAST = mast(), RING = ring(), GULL = [gull(0), gull(1)];
     const frame = (dir, f) => ({ w: sheet.w, h: sheet.h, d: sheet.d, sx: f * CW, sy: dir * CH, sw: CW, sh: CH });
     const person = (dir, f, x, y, o = {}) => { const fr = frame(dir, f); blit(sheet, x, y, { ...o, sx: fr.sx, sy: fr.sy, sw: CW, sh: CH }); };
@@ -288,7 +299,34 @@ export function playIntro(look = {}) {
         rain(t + 9);
         flash = t > hit && t < hit + .12 ? 2 : 1;
       } },
-      { d: 3.5, snd: [.15, 1], draw() { fb.fill(C('#000000')); } },
+      { d: 6.5, snd: [.9, 1], draw(t) {        // 船卡在礁石上歪着，救生艇放下来往外划
+        const creak = Math.sin(t * 1.4) * .012;
+        storm(t + 17, 80); blit(ISL, 190, 54);
+        boatAt(153, 84, -.26 + creak, SHIPEC);
+        blit(ROCK, 150, 84);
+        const k = Math.min(1, t / 6), bx = 112 - k * 70, by = 100 + k * 18 + Math.sin(t * 2.2) * 1.5;
+        rower(bx, by, 2, (t * .9) % 1, Math.sin(t * 2.2) * .05); ripple(bx, by, t);
+        rain(t + 11);
+      } },
+      { d: 6.5, snd: [1, .8], draw(t) {        // 暴雨里划船：浪很大，远处是黑乎乎的岛
+        storm(t * 1.6 + 30, 70); blit(ISL, 186, 38);
+        const swell = Math.sin(t * 1.5), bx = 96 + t * 3, by = 96 + swell * 6;
+        cur = fo;
+        rower(bx, by, 2, (t * .8) % 1, Math.cos(t * 1.5) * .12); ripple(bx, by, t);
+        for (let x = 0; x < W; x++) { const y = 112 + Math.sin(x * .05 + t * 1.5) * 5 + Math.sin(x * .13 - t) * 2; for (let j = y | 0; j < H; j++) S(x, j, j - y < 1.5 ? FOAM : j - y < 3 ? CREST : SEA[clamp(3 + ((j - y) / 10 | 0) + (bayer(x, j) > .5), 0, 4)]); }   // 前面一道浪挡住船底
+        rain(t + 21);
+      } },
+      { d: 7, snd: [.25, .5], draw(t) {        // 雨小了，天边发白，小船漂向岛；人累得趴下了
+        const hz = 74, SK = ['#121830', '#1c2240', '#2e2c4c', '#4a3a58', '#6a4a5c'].map(C), SE = ['#10182c', '#152036', '#1a2840', '#203250'].map(C);
+        for (let y = 0; y < hz; y++) for (let x = 0; x < W; x++) fb[y * W + x] = SK[clamp(Math.round(y / hz * 4 + bayer(x, y) - .5), 0, 4)];
+        for (let y = hz; y < H; y++) for (let x = 0; x < W; x++) { const wv = Math.sin(x * .09 + t + y * .6) * Math.sin(x * .031 - t * .4 + y * .2); fb[y * W + x] = wv > .82 ? C('#5a6a8a') : SE[clamp(Math.round((y - hz) / (H - hz) * 3 + bayer(x, y) - .5), 0, 3)]; }
+        blit(ISL, 150, hz - 33);
+        const bx = 60 + t * 5, by = 100 + Math.sin(t * 1.1) * 1.5;
+        rower(bx, by, 2, null, Math.sin(t * 1.1) * .03, Math.min(4, t * 1.2 | 0)); ripple(bx, by, t * .5);
+        rain(t, .2);
+        flash = t > 4.5 ? Math.max(.2, 1 - (t - 4.5) / 2.5) : 1;      // 慢慢黑下去：睡着了
+      } },
+      { d: 3, snd: [0, .5], draw() { fb.fill(C('#000000')); } },
       { d: 8.5, snd: [0, .45], enter() { gullCry(); }, draw(t) {
         fb.set(BCH.d);
         const WA = ['#2b67a4', '#317bb4', '#3a92c4', '#49acd0', '#62c6d8', '#86dce0'].map(C);
@@ -300,6 +338,7 @@ export function playIntro(look = {}) {
             else S(x, y, C('#d4bb84'));
           }
         }
+        blit(LBT, 140, 30);       // 救生艇冲上了岸
         blit(MAST, 22, 74); blit(PL1, 168, 64); blit(PL2, 98, 120); blit(PL2, 214, 112); blit(CR, 190, 82); blit(RING, 60, 116);
         for (const [x, y] of [[132, 60], [140, 63], [70, 70]]) { S(x, y, C('#3c7d38')); S(x + 1, y, C('#559a3f')); S(x + 1, y + 1, C('#2b6233')); }
         if (t < 4.2) person(0, 0, 112, 82, { rot: 1 });           // 躺在沙滩上
@@ -349,8 +388,8 @@ export function playIntro(look = {}) {
       g.imageSmoothingEnabled = false;
       g.drawImage(A, 0, 0, W * K, H * K);
       if (BOAT) {          // 船：整张图绕中心旋转
-        const [cx, cy, ang] = BOAT; g.save(); g.translate(cx * K, cy * K); g.rotate(ang);
-        g.drawImage(SHIPC, -SHIP.w / 2 * K, -SHIP.h / 2 * K, SHIP.w * K, SHIP.h * K); g.restore();
+        const [cx, cy, ang, im] = BOAT; g.save(); g.translate(cx * K, cy * K); g.rotate(ang);
+        g.drawImage(im || SHIPC, -SHIP.w / 2 * K, -SHIP.h / 2 * K, SHIP.w * K, SHIP.h * K); g.restore();
       }
       g.drawImage(B, 0, 0, W * K, H * K);
       const fade = Math.max(0, Math.min(1, t / .5, (sh.d - t) / .5)), f = flash * fade;         // 每个镜头淡入淡出、闪电闪白
