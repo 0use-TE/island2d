@@ -234,7 +234,8 @@ function loopPage(root){
   <section class="lp-sec"><h2>第二层 · 一轮求救（第一轮 4–6 小时，之后每轮 1–2 小时）</h2><p>清单上要的材料全部来自第一层，所以求救是日常的最大消耗口。进度全岛共享。</p><div class="lp-chain" id="lpChain"></div><div class="lp-back">↺ 回到沙滩：房子、田、背包都在；三样东西各坏一点，礁石上多一艘残骸，多一条线索</div></section>
   <section class="lp-sec"><h2>第三层 · 长期（几周）</h2><p>没有结局，岛就是你们的家。</p><div class="lp-grid" id="lpLong"></div></section>
   <section class="lp-sec"><h2>资源怎么流动</h2><p>现在最大的问题是用掉东西的地方太少，下面标「草案」的是要补的。</p><div class="lp-flow" id="lpFlow"></div><div class="lp-coin">贝壳币：卖东西得到 → 买种子、图纸、洒水器这类贵东西</div></section>
-  <section class="lp-sec"><h2>需要拍板的问题</h2><table class="lp-q"><thead><tr><th>#</th><th>问题</th><th>草案建议</th><th>状态</th></tr></thead><tbody id="lpQ"></tbody></table></section>`);
+  <section class="lp-sec"><h2>已定的问题</h2><p>2026-12-17 开发者确认：全部按建议来。</p><table class="lp-q"><thead><tr><th>#</th><th>问题</th><th>决定</th><th>状态</th></tr></thead><tbody id="lpQ"></tbody></table></section>
+  <section class="lp-sec"><h2>岛屿扩展（草案，方向待定）</h2><p>由近到远三层，雾是自然的边界：灯塔、无线电修好一项，雾退一圈。</p><div class="lp-chain" id="lpGrow"></div><div class="lp-back">一座岛 = 一个群岛：主岛一张图，每个小岛一张小图，坐船切换；同一个房间、进度共享</div></section>`);
   // 环形的 5 步
   const steps=[
     ['上岛看一眼','art.mailbox',1,'庄稼长了、下过雨、信箱有信、海边冲上来东西'],
@@ -275,9 +276,14 @@ function loopPage(root){
   // 待定问题
   root.querySelector('#lpQ').innerHTML=[
     ['以日常经营为主，还是剧情推进为主？','日常经营为主'],['要不要体力、饥饿？','不要，料理只给加成'],['工具会不会坏？','不会'],
-    ['一天多长？','保持 24 分钟一天；庄稼、漂流物按现实时间刷新'],['每次上线多长？','15–40 分钟做完一圈'],
+    ['一天多长？','保持 24 分钟一天；庄稼、漂流物按现实时间刷新'],['每次上线多长？','不限制；保证 15–40 分钟能做完一圈，想多玩有事可做，不设每日上限'],
     ['每座岛有不同特产，让大家串门？','要，每座岛 1–2 种'],['贝壳币留不留？','留，主要买种子和图纸'],['求救清单一开局就给，还是玩着解锁？','先修帐篷过第一晚，搜到无线电后出现'],
-  ].map(([q,a],i)=>'<tr><td>'+(i+1)+'</td><td>'+q+'</td><td>'+a+'</td><td><span class="st">待定</span></td></tr>').join('');
+  ].map(([q,a],i)=>'<tr><td>'+(i+1)+'</td><td>'+q+'</td><td>'+a+'</td><td><span class="st" style="background:#e1f3ec;color:#087b64">已定</span></td></tr>').join('');
+  const grow=root.querySelector('#lpGrow');
+  [['① 主岛分区','tree.oak','倒树、落石、断桥挡路，用工具和木板清开'],['② 周边小岛','art.boat','矿石岛、椰子环礁、珊瑚礁、遗迹岛、沉船；船和雾决定能去多远'],['③ 朋友的群岛','art.mailbox','外圈小岛随机，特产不同，串门交换']].forEach(([t,art,d],k)=>{
+    if(k)grow.insertAdjacentHTML('beforeend','<span class="arr">→</span>');
+    const c=document.createElement('div');c.className='lp-c';c.style.maxWidth='220px';const u=icon(art);if(u)c.append(imgEl(u));c.insertAdjacentHTML('beforeend','<b>'+t+'</b><small>'+d+'</small>');grow.append(c);
+  });
 }
 
 export function showDesign(host,page){
