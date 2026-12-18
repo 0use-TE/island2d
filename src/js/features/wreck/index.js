@@ -41,13 +41,27 @@ function install(game) {
 
   const asking = new Set();
   game.addInteractable({
-    find(tx, ty) {
-      const d = left().find(d => d.tx === tx && d.ty === ty);
-      if (d) return { label: `翻找${d.n}`, d };
-      if (tx === ringT[0] && ty === ringT[1]) return { label: '看看救生圈', ring: 1 };
-      return null;
+    // exact：只看这一格（鼠标点、悬停用）。平时人站在旁边一格就算，不用正对着
+    find(tx, ty, wx, wy, exact) {
+      const at = (x, y) => {
+        const d = left().find(d => d.tx === x && d.ty === y);
+        if (d) return { label: `翻找${d.n}`, d };
+        if (x === ringT[0] && y === ringT[1]) return { label: '看看救生圈', ring: 1 };
+        return null;
+      };
+      const r = at(tx, ty); if (r || exact || game.clickTile) return r;
+      const p = game.p, px = Math.floor(p.x / TILE), py = Math.floor((p.y - 3) / TILE);
+      let best = null, bd = 9;
+      for (const [x, y] of [...left().map(d => [d.tx, d.ty]), ringT]) {
+        const dx = x - px, dy = y - py; if (Math.abs(dx) > 1 || Math.abs(dy) > 1) continue;
+        const dd = dx * dx + dy * dy - (dx === p.fx && dy === p.fy ? 1 : 0);   // 一样近时，优先面朝的那个
+        if (dd < bd) { bd = dd; best = [x, y]; }
+      }
+      return best && at(...best);
     },
     use(r) {
+      const [x, y] = r.ring ? ringT : [r.d.tx, r.d.ty], p = game.p;      // 转过去对着它
+      game.face(Math.sign(x - Math.floor(p.x / TILE)), Math.sign(y - Math.floor((p.y - 3) / TILE)));
       if (r.ring) return game.ui.toast('就是抓着它漂上岸的。上面印着「海鸥号」');
       game.act(.6, null, async () => {
         const d = r.d; let loot;
@@ -72,6 +86,9 @@ function install(game) {
       }, .6, 5);
     },
   });
+
+  // 残骸和救生圈挡路：人得绕过去（翻走了就不挡了）
+  game.addBlocker((tx, ty) => (tx === ringT[0] && ty === ringT[1]) || left().some(d => d.tx === tx && d.ty === ty));
 
   // 别人翻走了共享的残骸：在我这边也消失，告诉我一声
   game.events.on('island:take', ({ key, nick }) => {

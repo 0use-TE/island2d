@@ -21,7 +21,7 @@ const WET = 90000;
 export class Game {
   constructor({ world, ui, save, look, canvas }) {
     this.events = new Bus();   // 模块之间的事件（见 core/events.js）
-    this.interactables = []; this.drawHooks = [];   // 模块登记的「按 E 能做什么」和「画在地图上的东西」（见 addInteractable / addDraw）
+    this.interactables = []; this.drawHooks = []; this.blockers = [];   // 模块登记的「按 E 能做什么」和「画在地图上的东西」（见 addInteractable / addDraw）
     this.modSaves = { ...(save?.mods || {}) };      // 各模块自己的存档格子（见 modData / setModData）
     this.taken = new Map(Object.entries(save?.taken || {}));   // 全岛只有一份、已经被人拿走的东西：key → 谁（见 take）
     this.W = world; this.ui = ui; this.me = '我'; this.net = null; this.others = new Map(); this.unread = 0;
@@ -140,7 +140,7 @@ export class Game {
     });
     addEventListener('keyup', e => this.held.delete(e.code));
     addEventListener('blur', () => this.held.clear());
-    cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') this.setMouse(e); });
+    cv.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; this.setMouse(e); const h = this.modAt(this.mouse.tx, this.mouse.ty); cv.style.cursor = h && this.mouseNear(h) ? 'pointer' : ''; });
     cv.addEventListener('pointerleave', () => { this.mouse = null; });
     cv.addEventListener('pointerdown', e => {
       audio(); if (this.ui.modalOpen) return;
@@ -148,6 +148,8 @@ export class Game {
       if (e.button === 2) return;
       if (this.build) { if (this.build.demolish) this.demolishAt(m.tx, m.ty); else this.placeBuild(); return; }
       if (this.fishing) return this.primary();
+      // 点到模块的东西（残骸之类，图比格子高）：点在图上半截也算那一格
+      const hit = this.modAt(m.tx, m.ty); if (hit) { m.tx = hit[0]; m.ty = hit[1]; }
       // 只有点在角色身边一格内才有用：转向那一格，然后做事
       const p = this.p, dx = m.tx - Math.floor(p.x / TILE), dy = m.ty - Math.floor((p.y - 3) / TILE);
       if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && (dx || dy) && !p.act && !p.sit) {
@@ -204,9 +206,13 @@ export class Game {
     this.ui.openModal('背包', box, [{ label: '关闭', pri: 1, fn: () => this.ui.closeModal() }]);
   }
   setMouse(e) { const r = this.r.toWorld(e.clientX, e.clientY); this.mouse = { wx: r.x, wy: r.y, tx: Math.floor(r.x / TILE), ty: Math.floor(r.y / TILE) }; }
-  mouseNear() {
+  modAt(tx, ty) {      // 这一格（或下面一格）有没有模块能交互的东西：返回那一格
+    for (const [x, y] of [[tx, ty], [tx, ty + 1]]) for (const h of this.interactables) if (h.find(x, y, x * TILE + 8, y * TILE + 8, true)) return [x, y];
+    return null;
+  }
+  mouseNear(at) {
     const m = this.mouse; if (!m) return false;
-    const px = this.p.x, py = this.p.y - 6, cx = m.tx * TILE + 8, cy = m.ty * TILE + 8;
+    const px = this.p.x, py = this.p.y - 6, cx = (at ? at[0] : m.tx) * TILE + 8, cy = (at ? at[1] : m.ty) * TILE + 8;
     return Math.abs(cx - px) < TILE * 1.6 && Math.abs(cy - py) < TILE * 1.6;
   }
   // 选中物品栏里的一格：工具拿在手上，种子就是要种的；再点一次放下
@@ -275,6 +281,7 @@ export class Game {
   }
   blocked(tx, ty) {
     if (!this.W.walk(tx, ty)) return true;
+    for (const f of this.blockers) if (f(tx, ty)) return true;
     const i = ty * MW + tx; if (this.occ[i]) return true;
     const o = this.obj(i); if (!o) return false;
     if (o.k === 'rock' || o.k === 'bush') return true;
@@ -430,6 +437,7 @@ export class Game {
   // ---- 给功能模块用的接口
   // 按 E 互动：find(tx, ty, wx, wy) 返回 { label, none? } 表示面前这一格归我管；use(r, t) 是按下 E 之后做的事
   addInteractable(h) { this.interactables.push(h); }
+  addBlocker(f) { this.blockers.push(f); }      // 模块放在地上、人走不过去的东西：f(tx, ty) 返回 true 就挡住
   // 画东西：fn(renderer, E)，往 E 里 push { y, f } 会和树、人一起按 y 排序
   addDraw(fn) { this.drawHooks.push(fn); }
   // 模块存档（每个玩家各一份，跟背包一起存到服务器）：按 manifest 的 saveVersion 自动升级

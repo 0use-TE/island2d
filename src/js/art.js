@@ -325,8 +325,24 @@ export function charSheet(look = {}, opt = {}) {
 function tool(k) {
   const p = new P(16, 16), hd = '#7a5a3a', hl = '#a07a4a', m = '#9aa4ae', ml = '#d4dce2', md = '#5c6670';
   const handle = (x0, y0, y1) => { for (let y = y0; y <= y1; y++) { p.set(x0, y, hl); p.set(x0 + 1, y, hd); } };
-  if (k === 'axe') { handle(7, 3, 15); p.rect(3, 2, 5, 5, m); p.rect(3, 2, 2, 5, ml); p.rect(2, 3, 1, 3, ml); p.rect(7, 3, 2, 3, md); }
-  else if (k === 'pick') { handle(7, 4, 15); p.line(1, 5, 7, 2, m); p.line(8, 2, 14, 5, m); p.line(1, 4, 7, 1, ml); p.line(8, 1, 14, 4, md); p.rect(6, 1, 4, 3, md); }
+  const grip = (y0, y1) => { for (let y = y0; y <= y1; y++) { p.set(7, y, y % 2 ? '#6a4228' : '#8a5a34'); p.set(8, y, y % 2 ? '#3e2414' : '#5a3820'); } p.set(7, 15, '#3e2414'); p.set(8, 15, '#2a180c'); };   // 缠着皮条的握把
+  if (k === 'axe') {         // 斧头：刃口外张成弧形，刃边磨得发亮；背后一小块锤背；木楔从斧眼上面露出来
+    handle(7, 0, 15); grip(11, 14); p.set(7, 0, '#c89a5a'); p.set(8, 0, hl);
+    for (let x = 1; x <= 6; x++) {                                    // 刃：靠柄窄、刃口宽，上下两个角往外翘
+      const hh = 1.2 + (6 - x) ** 1.5 * .22, top = Math.round(4.5 - hh), bot = Math.round(4.5 + hh);
+      for (let y = top; y <= bot; y++) p.set(x, y, x === 1 ? '#ffffff' : x === 2 ? ml : x === 6 ? md : y === top ? ml : y >= bot - 1 ? md : m);
+    }
+    p.rect(9, 3, 2, 3, m); p.set(9, 3, ml); p.set(10, 3, ml); p.rect(9, 5, 2, 1, md);   // 方方的锤背
+    p.set(6, 4, '#3a3f46');                                            // 铆钉
+  } else if (k === 'pick') {  // 镐：一根两头尖、往下弯的铁条，中间铁箍套在柄上
+    handle(7, 3, 15); grip(11, 14);
+    for (let x = 0; x <= 15; x++) {
+      const d = Math.abs(x - 7.5) / 7.5, y0 = Math.round(1 + d * d * 4), th = d > .8 ? 1 : 2;
+      for (let j = 0; j < th; j++) p.set(x, y0 + j, j === 0 ? (x < 8 ? ml : m) : md);
+    }
+    p.set(0, 5, '#ffffff'); p.set(15, 5, ml);                         // 两个尖头亮一点
+    p.rect(6, 0, 4, 4, '#4a525c'); p.rect(6, 0, 4, 1, '#7a848e'); p.set(7, 2, '#c8d0d6');   // 铁箍和铆钉
+  }
   else if (k === 'hoe') { handle(7, 3, 15); p.rect(3, 2, 6, 2, m); p.rect(3, 4, 2, 3, ml); p.rect(3, 2, 6, 1, ml); }
   else if (k === 'shovel') { handle(7, 6, 15); p.rect(5, 0, 6, 6, m); p.rect(5, 0, 2, 6, ml); p.rect(6, 6, 4, 1, md); p.rect(6, 14, 4, 2, hd); }
   else if (k === 'can') { p.rect(3, 6, 9, 7, '#5c8ec0'); p.rect(3, 6, 3, 7, '#8fb8e0'); p.rect(11, 7, 1, 6, '#3a6a9a'); p.line(12, 8, 15, 5, '#3a6a9a'); p.rect(5, 3, 5, 1, '#3a6a9a'); p.set(4, 4, '#3a6a9a'); p.set(10, 4, '#3a6a9a'); }
