@@ -266,12 +266,17 @@ export function tmplSheet(T, look, o = {}) {
       if (T.lash && (lk.sex | 0) === 1 && !ey.smile) for (const [x, y, k] of T.lash[side ? 'S' : 'F']) put(x, y + oy, EC[k]);
     }
     if (T.extras) { drawAcc(put, lk.acc | 0, { view, oy, C, hr: lk.beard || hr /* 胡子颜色可以单独设，没设就跟发色 */, sd, sk }); drawAction(put, g, kk, f, { view, oy, sh, sk, C, ss: lk.ss | 0, sd, ax: [3, 11] }); }
-    const out = new P(FW, FH), at = (x, y) => { const bx = x - PAD, by = y - PADY; return (by >= 0 && bx >= 0 && bx < 16 && g[by * 16 + bx]) || ext.get(y * FW + x); };
+    const line = new Set(), out = new P(FW, FH), at = (x, y) => { const bx = x - PAD, by = y - PADY; return (by >= 0 && bx >= 0 && bx < 16 && g[by * 16 + bx]) || ext.get(y * FW + x); };
     for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) {
       const c = at(x, y); if (c) { out.set(x, y, c); continue; }
       if (o.outline === 'none') continue;
       let n = null; for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < FW && yy < FH && at(xx, yy)) { n = at(xx, yy); break; } }
-      if (n) out.set(x, y, o.outline === 'black' ? '#1a1416' : o.outline === 'dark' ? '#24181c' : mix(dark(n, .4), '#2b1d1a', .45));
+      if (n) { out.set(x, y, o.outline === 'black' ? '#1a1416' : o.outline === 'dark' ? '#24181c' : mix(dark(n, .4), '#2b1d1a', .45)); line.add(y * FW + x); }
+    }
+    // 一像素宽的尖（比如长发分出来的一缕）下面会挂一个孤零零的描边点，看着像多出来的脏点：去掉
+    for (const i of line) {
+      const x = i % FW, y = (i / FW) | 0, has = (xx, yy) => xx >= 0 && yy >= 0 && xx < FW && yy < FH && (at(xx, yy) || line.has(yy * FW + xx));
+      if (at(x, y - 1) && !has(x - 1, y) && !has(x + 1, y) && !has(x, y + 1)) out.d[i] = 0;
     }
     return out;
   };
