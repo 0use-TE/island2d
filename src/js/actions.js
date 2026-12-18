@@ -146,6 +146,7 @@ export const actions = {
   cutGrass(t) {
     const o = this.obj(t.i); if (!o || o.k !== 'tuft') return;
     this.setTile(t.i, { s: 'gone', e: Date.now() + 300000 }); this.burst(t.tx * TILE + 8, t.ty * TILE + 10, 'leaf', 7); SFX.pick();
+    this.events.emit('grass:cut', { i: t.i, tx: t.tx, ty: t.ty });
     if (Math.random() < .08) { const s = ['radishseed', 'carrotseed', 'berryseed'][R(0, 2)]; this.gather(s, 1); this.ui.toast(`草丛里有一包${ITEMS[s].n}！`); }
   },
   pickUp(t) {
@@ -236,7 +237,7 @@ export const actions = {
   },
   sleep() {
     if (this.clock < 1080 && this.clock >= 300) return this.ui.toast('天还亮着，傍晚再来睡吧');
-    this.ui.fade(() => { this.clock = 360; this.emit({ type: 'clock', min: 360, log: '在帐篷里睡到了天亮' }); this.save(); this.ui.toast('一觉睡到早上 6 点，新的一天！'); });
+    this.ui.fade(() => { this.clock = 360; this.emit({ type: 'clock', min: 360, log: '在帐篷里睡到了天亮' }); this.events.emit('sleep', {}); this.save(); this.ui.toast('一觉睡到早上 6 点，新的一天！'); });
   },
   visitHouse(s) {
     const n = this.npcs.find(q => q.s === s);

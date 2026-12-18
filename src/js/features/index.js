@@ -6,3 +6,4 @@ import './wreck/index.js';
 import './vitals/index.js';
 import './swim/index.js';
 import './map/index.js';
+import './camp/index.js';

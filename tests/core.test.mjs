@@ -40,6 +40,9 @@ test('功能开关：sandbox 状态只在训练场启用，依赖关不掉就整
   assert.equal(isOn('t-a'), false);
   assert.equal(isOn('t-b'), false, '依赖没启用，自己也不启用');
   assert.equal(isOn('t-old'), false, '核心接口版本不对不启用');
+  defineFeature({ id: 't-c', name: '丙', status: 'main', deps: ['base', 'vitals'] });
+  assert.equal(isOn('t-c'), true, '两个依赖共用同一个下层模块（base）不算循环');
+  FEATURES.delete('t-c');
   setMode('sandbox');
   assert.equal(isOn('t-a'), true); assert.equal(isOn('t-b'), true);
   const order = []; FEATURES.get('t-a').install = () => order.push('a'); FEATURES.get('t-b').install = () => order.push('b');

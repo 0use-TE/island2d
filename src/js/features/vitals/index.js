@@ -5,7 +5,7 @@ import { defineFeature } from '../../core/features.js';
 import { ITEMS } from '../../core/registry.js';
 import { P } from '../../art.js';
 import { SFX } from '../../util.js';
-import { fresh, clean, tick, tire, hurt, eat, canWork, hearts, TOOL_COST, SP_MAX, EAT } from './logic.js';
+import { fresh, clean, tick, tire, hurt, eat, canWork, hearts, restRule, sleep, TOOL_COST, SP_MAX, EAT } from './logic.js';
 import './sandbox.js';
 
 const M = defineFeature({
@@ -103,7 +103,12 @@ function install(game) {
     tire(n) { set(tire(s, n)); },                 // 扣体力（游泳……）
     hurt(n, why) { set(hurt(s, n), why); },        // 掉血；why 是晕倒时说的原因
     rest(n) { set({ ...s, sp: Math.min(SP_MAX, s.sp + n) }); },
+    // 营地模块登记「暖和的地方」（生着的篝火）：fn(p) 返回 true 就是在烤火。登记过之后体力按营地规则回（见 logic.js 的 REST）
+    addWarmSpot(fn) { warmSpots.push(fn); },
+    get warm() { return warmSpots.some(f => f(game.p)); },
   };
+  const warmSpots = [];
+  game.events.on('sleep', () => { set(sleep(s)); game.save(); });      // 睡一觉：体力回满、回两颗心
 
   // ---- 干活掉体力
   game.addGuard((kind) => kind === 'tool' && !canWork(s) ? '太累了，干不动了。歇一会儿，或者吃点东西（选中按 F）' : null);
@@ -121,7 +126,8 @@ function install(game) {
   // ---- 每帧：歇着回体力、慢慢回血、隔几秒存一下
   game.addUpdate(dt => {
     const p = game.p, rest = !p.act && p.pose !== 'swim' && !fainting;
-    s = tick(s, dt, { rest }); draw();
+    const rule = warmSpots.length ? restRule({ warm: game.vitals.warm, night: game.night() > .5 }) : {};   // 没有营地：老规则，歇着就能回满
+    s = tick(s, dt, { rest, ...rule }); draw();
     if ((saveT += dt) > 3) { saveT = 0; const j = JSON.stringify(clean(s)); if (j !== saved) { saved = j; game.setModData(M, clean(s)); } }
   });
   draw();

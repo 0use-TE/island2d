@@ -19,7 +19,7 @@ test('归属：工具每人一份，材料全岛共享', () => {
 
 test('翻找：翻过的再翻什么也没有，全部翻完算完成', () => {
   let s = fresh();
-  const a = search(s, 'toolbox'); assert.deepEqual(a.loot, { axe: 1, pick: 1 }); s = a.state;
+  const a = search(s, 'toolbox'); assert.deepEqual(a.loot, { axe: 1, pick: 1, sickle: 1 }); s = a.state;
   assert.equal(search(s, 'toolbox').loot, null);
   assert.equal(search(s, 'nope').loot, null);
   for (const d of DEBRIS) s = search(s, d.id).state;

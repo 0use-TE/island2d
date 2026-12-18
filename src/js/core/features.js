@@ -28,7 +28,7 @@ export function isOn(id, seen = new Set()) {
   const m = FEATURES.get(id); if (!m || seen.has(id)) return false; seen.add(id);
   if (m.core !== CORE_API) return false;
   if (m.status === 'off' || (m.status === 'sandbox' && mode !== 'sandbox')) return false;
-  return m.deps.every(d => isOn(d, seen));
+  return m.deps.every(d => isOn(d, new Set(seen)));      // seen 只记这一条依赖链（防循环）；兄弟依赖共用同一个下层模块不算循环
 }
 // 启用的模块按依赖顺序装到游戏里（manifest.install(game)）
 export function installFeatures(game) {
