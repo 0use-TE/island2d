@@ -1,4 +1,4 @@
-// 开场动画：海鸥号在暴雨夜撞上礁石，玩家抓着救生圈昏迷着漂到岛上。
+// 开场动画：海鸥号在暴雨夜撞上礁石，玩家趴在救生圈上昏迷着漂向小岛，一道闪电白光后醒在沙滩上。
 // 醒来那一段不在这里画：放完后游戏发 island:first，沉船模块让人在真正的出生点躺着醒来（每个人第一次进岛播放，可以跳过）
 // 全部在 256×144 的小画布上逐像素画，再放大显示；角色用玩家自己捏的外观
 import { P, pc, PAL } from './art.js';
@@ -274,8 +274,8 @@ export function playIntro(look = {}) {
         rain(t + 9);
         flash = t > hit && t < hit + .12 ? 2 : 1;
       } },
-      { d: 10, snd: [.35, .6], draw(t) {        // 抓着救生圈昏过去了，跟着浪漂；天慢慢亮，漂到岛边
-        const hz = 74, k = Math.min(1, t / 9);                   // k：天亮的程度
+      { d: 8.6, snd: [.5, .7], keep: 1, enter() { BOLT = bolt(206, 62); this.boom = 0; }, draw(t) {   // 昏迷着趴在救生圈上漂；最后一道闪电，白光里醒在沙滩上
+        const hz = 74, k = Math.min(.45, t / 16);                 // k：天边一点点发白
         const mix = (a, b) => { const [r1, g1, b1] = unpack(C(a)), [r2, g2, b2] = unpack(C(b)); return pack(r1 + (r2 - r1) * k | 0, g1 + (g2 - g1) * k | 0, b1 + (b2 - b1) * k | 0); };
         const SK = [['#080c18', '#28304e'], ['#0e1424', '#3c3c5e'], ['#141c30', '#5c4a66'], ['#1a2238', '#8a5a62'], ['#202a42', '#c87a62']].map(([a, b]) => mix(a, b));
         const SE = [['#0a1424', '#24304c'], ['#0e1a2c', '#2a3a58'], ['#122034', '#304462'], ['#16283e', '#384e6c']].map(([a, b]) => mix(a, b)), GL = mix('#2e4a68', '#d89a78');
@@ -283,12 +283,16 @@ export function playIntro(look = {}) {
         for (let y = hz; y < H; y++) for (let x = 0; x < W; x++) { const wv = Math.sin(x * .08 + t * .9 + y * .55) * Math.sin(x * .027 - t * .3 + y * .2); fb[y * W + x] = wv > .8 ? GL : SE[clamp(Math.round((y - hz) / (H - hz) * 3 + bayer(x, y) - .5), 0, 3)]; }
         blit(ISL, 178, hz - 33);                                  // 前面就是那座岛
         boatAt(28, hz + 1, -.24, null, .42);                      // 远处礁石上歪着的海鸥号
-        const bx = 46 + t * 8, by = 102 + Math.sin(t * 1.2) * 2.5, tilt = Math.sin(t * 1.2) * .06;
-        blit(sheet, bx + 1, by - 15, { sx: 0, sy: 0, sw: CW, sh: 17, tilt: .18 });   // 脑袋耷拉着，趴在救生圈上
-        blit(RS, bx - 1, by, { tilt });
-        for (let i = 0; i < 26; i++) if ((i + (t * 4 | 0)) % 6 < 4) S(bx - 3 + i, by + 5 + Math.sin(i * .6 + t * 2), GL);   // 水没过救生圈下半圈
-        rain(t * .7, Math.max(0, .35 - t * .05));
-        flash = t > 7.5 ? Math.max(.05, 1 - (t - 7.5) / 2.3) : 1;    // 慢慢黑下去
+        const bx = 40 + t * 9, by = 104 + Math.sin(t * 1.2) * 2.5;
+        blit(RS, bx, by);                                         // 救生圈平躺在水面上（后半圈在人身后）
+        person(0, 0, bx - 6, by - 11, { rot: 1 });               // 人横着套在圈里，头朝岛，一动不动
+        blit(RS, bx, by + 5, { sy: 5, sh: 6 });                   // 前半圈挡在腰上
+        for (let i = 0; i < 40; i++) if ((i + (t * 4 | 0)) % 6 < 4) S(bx - 8 + i, by + 7 + Math.sin(i * .6 + t * 2), GL);   // 水没过救生圈下半边
+        rain(t * .7, .4);
+        const strike = t > 7.4;
+        if (strike && !this.boom) { this.boom = 1; thunder(); }
+        if (strike && t < 7.7) drawBolt(BOLT);
+        flash = strike ? 1 + Math.min(1, (t - 7.4) / .5) * 1.2 : 1;   // 闪电的白光越来越亮，直接白进沙滩
       } },
     ];
 
@@ -313,7 +317,8 @@ export function playIntro(look = {}) {
     };
     const finish = () => {
       if (done) return; done = true; cancelAnimationFrame(raf); snd.stop(); removeEventListener('keydown', key, true);
-      box.style.transition = 'opacity .8s'; box.style.opacity = '0'; setTimeout(() => { box.remove(); resolve(); }, 800);
+      resolve();      // 先让游戏开始（人已经躺在沙滩上），白光再慢慢褪掉露出来
+      box.style.transition = 'opacity 1.2s'; box.style.opacity = '0'; setTimeout(() => box.remove(), 1200);
     };
     const key = e => { e.stopPropagation(); if (e.code === 'Escape') finish(); else if (e.code === 'Space' || e.code === 'Enter') go(i + 1); };
     addEventListener('keydown', key, true);
@@ -332,7 +337,7 @@ export function playIntro(look = {}) {
         g.drawImage(im || SHIPC, -SHIP.w / 2 * k, -SHIP.h / 2 * k, SHIP.w * k, SHIP.h * k); g.restore();
       }
       g.drawImage(B, 0, 0, W * K, H * K);
-      const fade = Math.max(0, Math.min(1, t / .5, (sh.d - t) / .5)), f = flash * fade;         // 每个镜头淡入淡出、闪电闪白
+      const fade = Math.max(0, Math.min(1, t / .5, sh.keep ? 1 : (sh.d - t) / .5)), f = flash * fade;     // keep：结尾不黑下去（白光直接接游戏画面）         // 每个镜头淡入淡出、闪电闪白
       if (f < 1) { g.fillStyle = `rgba(0,0,0,${1 - f})`; g.fillRect(0, 0, W * K, H * K); }
       else if (f > 1) { g.fillStyle = `rgba(255,255,255,${Math.min(1, f - 1)})`; g.fillRect(0, 0, W * K, H * K); }
       const line = LINES[i], shown = Math.max(0, Math.floor((t - .5) * 14));       // 字一个一个出来

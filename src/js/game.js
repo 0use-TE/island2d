@@ -156,7 +156,6 @@ export class Game {
       if (e.pointerType !== 'mouse') this.mouse = null;
     });
     cv.addEventListener('contextmenu', e => e.preventDefault());
-    cv.addEventListener('wheel', e => { e.preventDefault(); this.r.zoom(e.deltaY < 0 ? 1 : -1); }, { passive: false });
     document.getElementById('act').addEventListener('pointerdown', e => { e.preventDefault(); audio(); this.primary(); });
   }
   openMenu() {

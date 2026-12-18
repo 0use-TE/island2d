@@ -153,10 +153,10 @@ export function ringArt() {
   p.outline('#3a1a12');
   return p;
 }
-// 侧面（开场动画里漂在海上）：扁扁的一圈
+// 斜着看平躺在水面上的救生圈（开场动画里人趴在它上面漂）
 export function ringSide() {
-  const p = new P(22, 7);
-  ringBand(p, 11, 3, 10, 2.6, 5.4, 1.1, 1);
+  const p = new P(30, 11);
+  ringBand(p, 15, 4, 14, 3.8, 7.5, 1.7, 2);
   p.outline('#0a0d16');
   return p;
 }
