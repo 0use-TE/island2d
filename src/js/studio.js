@@ -168,6 +168,7 @@ const modules={
     角色编辑器:['ui?view=creator']
   }},
   宠物:{icon:'M6 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M11 6a2 2.5 0 1 1-4 0 2 2.5 0 1 1 4 0 M17 6a2 2.5 0 1 1-4 0 2 2.5 0 1 1 4 0 M22 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M6 18Q12 5 18 18Q20 23 12 20Q4 23 6 18Z'},
+  玩法:{icon:'M12 3v4 M12 17v4 M5 12H3 M21 12h-2 M7 7l-1.5-1.5 M18.5 18.5 17 17 M17 7l1.5-1.5 M5.5 18.5 7 17 M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0'},
   剧情:{icon:'M12 6Q8 3 2 5v15q6-2 10 1 4-3 10-1V5q-6-2-10 1v15',pages:{
     开场剧情:['intro','海鸥号 · 点击播放后可逐镜预览，按 Esc 跳过。']
   }},
@@ -187,6 +188,7 @@ const routes={
   素材:{view:'assets',pages:{全部素材:'all',自然:'nature',作物:'crops',建筑:'buildings',工具:'tools',物品:'items'}},
   角色:{view:'characters',pages:{角色编辑器:'creator',外观图鉴:'gallery'}},
   宠物:{view:'pets',pages:{全部宠物:'all',狗:'dog',猫:'cat',刺猬:'hedgehog',鸟:'bird',蛇:'snake'}},
+  玩法:{view:'design',pages:{核心循环:'loop',合成树:'tree'}},
   剧情:{view:'story',pages:{主线总览:'overview',开场剧情:'intro',求救进度:'rescue',循环线索:'loops'}},
   UI:{view:'ui',pages:{登录:'login',注册:'register',岛屿列表:'islands',小岛设置:'settings',改昵称:'nick',改密码:'password',游戏主界面:'hud',建造面板:'build'}}
 };
@@ -256,7 +258,7 @@ function showWorkspace(key,page){
   playing=false;
   aside.classList.remove('open');
   aside.hidden=$('library').hidden=!isLibrary;
-  const story=key==='剧情'&&page!=='开场剧情';
+  const story=(key==='剧情'&&page!=='开场剧情')||key==='玩法';
   $('story').hidden=!story;
   $('preview').hidden=isLibrary||key==='宠物'||story;
   $('t-pets').hidden=key!=='宠物';
@@ -276,6 +278,11 @@ function showWorkspace(key,page){
     $('categories').append(navLink(key,name,name===page));
   }
   if(isLibrary){render();return}
+  if(key==='玩法'){
+    const p=page||Object.keys(routes[key].pages)[0];
+    import('./studio-design.js').then(m=>m.showDesign($('story'),p)).catch(()=>toast('玩法页加载失败，请刷新后重试'));
+    return;
+  }
   if(story){showStory(page);return}
   if(key==='宠物'){
     const species=routes[key].pages[page];

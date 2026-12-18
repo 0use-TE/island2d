@@ -102,7 +102,7 @@ async function handleHttp(req, res) {
       const html = await fs.promises.readFile(path.join(GAME,'index.html'),'utf8');
       return send(res,200,html.replace('src="js/main.js"','src="/studio/studio-ui.js"'),MIME['.html'],'no-store');
     }
-    if (/^\/studio\/studio(?:-assets|-ui)?\.js$/.test(p)) return sendFile(res,path.join(GAME,'js',path.basename(p)),'no-store');
+    if (/^\/studio\/studio(?:-assets|-ui|-design)?\.js$/.test(p)) return sendFile(res,path.join(GAME,'js',path.basename(p)),'no-store');
     return send(res,404,'not found','text/plain');
   }
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'method not allowed', 'text/plain');
