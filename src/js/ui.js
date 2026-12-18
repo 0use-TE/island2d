@@ -88,6 +88,7 @@ export class UI {
     const ma = $('mA'); ma.textContent = '';
     for (const a of actions) { const b = document.createElement('button'); b.textContent = a.label; if (a.pri) b.className = 'pri'; if (a.dis) b.disabled = true; b.onclick = e => a.fn(e); ma.append(b); }
     $('modal').classList.add('on'); this.modalOpen = true; setTimeout(() => ma.lastChild && ma.lastChild.focus({ preventScroll: true }), 30);
+    this.decorate?.('modal', title);       // 游戏面板（背包、制作……）顶上加一排分页
   }
   closeModal() { $('modal').classList.remove('on'); this.modalOpen = $('panel').classList.contains('on'); const f = this._onClose; this._onClose = null; f?.(); }
   openBuild(list, afford, fmt, onPick, onDemo) {
@@ -100,6 +101,7 @@ export class UI {
     }
     $('bDemo').onclick = onDemo;
     $('panel').classList.add('on'); this.modalOpen = true;
+    this.decorate?.('panel', '建造');
   }
   closeBuild() { $('panel').classList.remove('on'); this.modalOpen = $('modal').classList.contains('on'); }
   buildBar(text) { $('buildbar').classList.toggle('on', !!text); if (text) $('bbText').textContent = text; }

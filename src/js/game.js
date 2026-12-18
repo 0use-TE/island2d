@@ -26,7 +26,7 @@ export class Game {
     this.updates = []; this.guards = []; this.poseDraw = {}; this.swimOk = null;   // 模块：每帧要做的事、能拦下动作的规则、特殊姿势的画法、哪些水能下（见 addUpdate / addGuard）   // 模块登记的「按 E 能做什么」和「画在地图上的东西」（见 addInteractable / addDraw）
     this.modSaves = { ...(save?.mods || {}) };      // 各模块自己的存档格子（见 modData / setModData）
     this.taken = new Map(Object.entries(save?.taken || {}));   // 全岛只有一份、已经被人拿走的东西：key → 谁（见 take）
-    this.W = world; this.ui = ui; this.me = '我'; this.net = null; this.others = new Map(); this.unread = 0;
+    this.W = world; this.ui = ui; ui.decorate = (w, t) => this.decoratePanel(w, t); this.me = '我'; this.net = null; this.others = new Map(); this.unread = 0;
     this.look = Object.assign({ shirt: '#a8473a', hair: '#3a2617', skin: '#f0c8a8', pants: '#4a4438', hs: 0 }, look || save?.look || {});
     this.sheet = charSheet(this.look);
     this.inv = save?.inv ? { ...save.inv } : {};     // 无人岛开局：背包是空的，东西都从残骸里翻
@@ -129,8 +129,10 @@ export class Game {
       audio();
       const c = e.code;
       if (this.ui.modalOpen) {
-        if (c === 'Escape' || (c === 'KeyI' && this.bagOpen && !e.repeat)) { this.ui.closeModal(); this.ui.closeBuild(); }
+        if (c === 'Escape' || (c === 'KeyI' && this.tabCur && !e.repeat)) { this.ui.closeModal(); this.ui.closeBuild(); }
+        else if ((c === 'KeyQ' || c === 'KeyE') && this.tabCur && !e.repeat && !e.target.closest?.('input,textarea')) this.stepTab(c === 'KeyQ' ? -1 : 1);
         else if (c === 'Tab' && this.bagOpen) { e.preventDefault(); this.nextRow(); }
+        else if (this.tabCur && !e.repeat) { const t = this.tabList().find(t => 'Key' + t[2] === c); if (t && t[0] !== this.tabCur) { SFX.pop(); t[3](); } }   // 面板里按别的分页的键直接跳过去
         return;
       }
       if (this.net && !e.repeat && (c === 'Enter' || c === 'KeyT') && !this.fishing) { e.preventDefault(); return this.openChat(); }
@@ -175,11 +177,7 @@ export class Game {
   openMenu() {
     const box = document.createElement('div'); box.className = 'menu';
     const item = (label, key, fn) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = '<span></span>' + (key ? `<kbd>${key}</kbd>` : ''); b.firstChild.textContent = label; b.onclick = fn; box.append(b); };
-    if (isOn('building')) item('建造', 'B', () => this.openBuild());
-    item('背包', 'I', () => this.openBag());
-    if (isOn('crafting')) item('制作', 'K', () => this.openCraft());
-    item('图鉴', 'C', () => this.openDex());
-    if (this.pets) item('宠物', 'P', () => this.pets.openPanel());
+    item(this.tabList().length > 1 ? '背包 · ' + this.tabList().slice(1).map(t => t[1]).join(' · ') : '背包', 'I', () => this.openBag());   // 游戏里的东西都在一个面板里
     if (this.net) item(this.unread ? `信件（${this.unread} 封新信）` : '信件', '', () => this.openNetMail());   // 岛上没有信箱，信从菜单看
     item('设置', '', () => this.openSettings());
     if (this.net) item('回到岛屿列表', '', () => { this.ui.closeModal(); this.leaveIsland(); });
@@ -210,6 +208,31 @@ export class Game {
     for (const b of ['master', 'music', 'sfx', 'amb']) setVol(b, s[b] / 100);
     this.r.showNames = s.names; this.r.weatherFx = s.weather; this.ui.uiSize = s.ui; this.ui.fit();
     if (k === 'zoom' || !k) { this.r.zb = s.zoom; this.r.resize(); }
+  }
+  // ------------------------------------------------------------ 游戏面板：背包、制作、建造、宠物、图鉴放在一个面板里，顶上一排分页（Q / E 左右切换）
+  tabList() {
+    return [['bag', '背包', 'I', () => this.openBag(), '背包'],
+      isOn('crafting') && ['craft', '制作', 'K', () => this.openCraft(), '制作'],
+      isOn('building') && ['build', '建造', 'B', () => this.openBuild(), '建造'],
+      this.pets && ['pets', '宠物', 'P', () => this.pets.openPanel(), '宠物小窝'],
+      ['dex', '图鉴', 'C', () => this.openDex(), '图鉴']].filter(Boolean);
+  }
+  decoratePanel(where, title) {
+    document.querySelectorAll('.ptabs').forEach(e => e.remove());
+    document.querySelectorAll('.sheet.tabbed').forEach(e => e.classList.remove('tabbed'));
+    const list = this.tabList(), cur = list.find(t => t[4] === title); this.tabCur = cur ? cur[0] : null;
+    if (!cur) return;
+    const sheet = document.querySelector(`#${where} .sheet`), nav = document.createElement('nav'); nav.className = 'ptabs';
+    for (const [id, label, key, open] of list) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = id === cur[0] ? 'on' : '';
+      b.innerHTML = '<span></span><kbd></kbd>'; b.firstChild.textContent = label; b.lastChild.textContent = key;
+      b.onclick = () => { if (id !== this.tabCur) { SFX.pop(); open(); } }; nav.append(b);
+    }
+    sheet.classList.add('tabbed'); sheet.prepend(nav);
+  }
+  stepTab(d) {
+    const list = this.tabList(), i = list.findIndex(t => t[0] === this.tabCur); if (i < 0) return false;
+    SFX.pop(); list[(i + d + list.length) % list.length][3](); return true;
   }
   // ------------------------------------------------------------ 背包：3 行 × 10 格，拖动交换；亮框那一行就是快捷栏
   openBag() {

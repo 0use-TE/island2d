@@ -141,7 +141,14 @@ kbd{font:700 11px/1 "Pixelify Sans",monospace;padding:2px 5px;border-radius:4px;
 @media(max-width:560px){.cr,#join .cr{grid-template-columns:1fr}.cr-prev{position:static}}
 @media(max-width:560px){.cr-row:has(.cr-sw){flex-wrap:wrap;padding-bottom:6px}.cr-row:has(.cr-sw) .cr-l{flex:1}.cr-row .cr-sw{order:3;width:100%;gap:4px}.cr-sw button,.cr-cu{width:22px;height:22px;min-height:22px}}
 .menu{display:flex;flex-direction:column;gap:8px}
-.sheet:has(.menu){width:min(300px,100%)}
+.sheet:has(.menu){width:min(340px,100%)}
+.ptabs{display:flex;gap:4px;margin:-16px -20px 12px;padding:10px 14px 0;border-bottom:3px solid var(--wood2);background:#ead3a2;position:sticky;top:-16px;z-index:2;border-radius:5px 5px 0 0}
+.ptabs button{flex:1;display:flex;justify-content:center;align-items:center;gap:6px;padding:7px 4px 6px;margin-bottom:-3px;border:3px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;background:none;box-shadow:none;font-weight:700;color:var(--wood);opacity:.7}
+.ptabs button:hover{opacity:1;background:rgba(255,255,255,.25)}
+.ptabs button.on{opacity:1;background:var(--paper,#fbecc8);border-color:var(--wood2);color:var(--wood2)}
+.ptabs kbd{font-size:11px;opacity:.6}
+.sheet.tabbed>h2{display:none}
+@media(max-width:520px){.ptabs kbd{display:none}.ptabs button{font-size:13px}}
 .sheet:has(.menu) .row{justify-content:stretch}.sheet:has(.menu) .row button{flex:1}
 .menu button{display:flex;justify-content:space-between;align-items:center}
 .lead{font-weight:700}
