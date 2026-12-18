@@ -27,14 +27,43 @@ export class UI {
     const im = document.createElement('img'); im.src = this.icons[k] || ''; im.alt = ITEMS[k].n;
     const b = document.createElement('b'); b.textContent = ITEMS[k].tool ? '' : n | 0; d.append(im, b); return d;
   }
-  // 物品栏：永远一行 12 格，放不下的在背包里；工具和别的东西一样放在里面，前 10 格对应数字键 1–9、0
-  hud(inv, sel) {
-    const N = 12, order = Object.keys(ITEMS).filter(k => k !== 'coin' && inv[k] > 0), el = $('inv'); el.textContent = '';
-    const shown = order.length > N ? order.slice(0, N - 1) : order; this.shown = shown;
-    shown.forEach((k, i) => { const d = this.slot(k, inv[k], sel); if (i < 10) { const n = document.createElement('i'); n.textContent = (i + 1) % 10; d.append(n); } el.append(d); });
+  // 一格：k 为空就是空格子；i 是在背包里的编号（拖动用）；num 是左上角的数字键
+  slotEl(k, n, sel, i, num) {
+    const d = k ? this.slot(k, n, sel) : document.createElement('div'); if (!k) d.className = 'slot empty';
+    d.dataset.i = i; if (num != null) { const t = document.createElement('i'); t.textContent = num; d.append(t); }
+    return d;
+  }
+  // 快捷栏：背包第 row 行的 10 格，最右边一个小按钮切换行（Tab）
+  hud(inv, sel, slots, row) {
+    const el = $('inv'); el.textContent = '';
+    for (let c = 0; c < 10; c++) { const i = row * 10 + c, k = slots[i]; el.append(this.slotEl(k, k ? inv[k] : 0, sel, i, (c + 1) % 10)); }
+    const r = document.createElement('div'); r.className = 'rowsw'; r.dataset.i = 'row'; r.title = '换一行（Tab）';
+    for (let n = 0; n < 3; n++) { const dot = document.createElement('i'); if (n === row) dot.className = 'on'; r.append(dot); }
+    el.append(r);
     const c = `${inv.coin | 0}`; if ($('coins').textContent !== c) $('coins').textContent = c;
-    if (order.length > N) { const d = document.createElement('div'); d.className = 'slot more'; d.dataset.more = '1'; d.title = '背包（I）'; d.textContent = '+' + (order.length - shown.length); el.append(d); }
-    for (let i = el.children.length; i < N; i++) { const d = document.createElement('div'); d.className = 'slot empty'; el.append(d); }
+  }
+  // 格子拖动：按住一格拖到另一格就交换（拖到空格就是挪过去）；没拖动就算点了一下
+  slotDrag(box, onSwap, onClick) {
+    box.onpointerdown = e => {
+      const from = e.target.closest('[data-i]'); if (!from || e.button) return;
+      const fi = from.dataset.i; if (fi === 'row' || !from.querySelector('img')) { const up = () => { removeEventListener('pointerup', up); onClick(fi === 'row' ? 'row' : +fi); }; addEventListener('pointerup', up); return; }
+      e.preventDefault();
+      const x0 = e.clientX, y0 = e.clientY; let ghost = null, over = null;
+      const at = ev => { const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-i]'); return el && el.dataset.i !== 'row' && (box.contains(el) || el.closest('#inv, .bag')) ? el : null; };
+      const move = ev => {
+        if (!ghost && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return;
+        if (!ghost) { ghost = from.querySelector('img').cloneNode(); ghost.className = 'slotghost'; document.body.append(ghost); from.classList.add('lifted'); }
+        ghost.style.left = ev.clientX + 'px'; ghost.style.top = ev.clientY + 'px';
+        const o = at(ev); if (o !== over) { over?.classList.remove('drop'); over = o; over?.classList.add('drop'); }
+      };
+      const up = ev => {
+        removeEventListener('pointermove', move); removeEventListener('pointerup', up);
+        from.classList.remove('lifted'); over?.classList.remove('drop');
+        if (!ghost) return onClick(+fi);
+        ghost.remove(); const to = at(ev); if (to) onSwap(+fi, +to.dataset.i);
+      };
+      addEventListener('pointermove', move); addEventListener('pointerup', up);
+    };
   }
   fit() {     // 界面像素大小固定，只有窗口放不下快捷栏时才整体缩小
     const auto = Math.min(1, (innerWidth - 16) / 652, (innerHeight - 8) / 420), hs = this.uiSize ? Math.min(this.uiSize, (innerWidth - 16) / 652) : auto;
@@ -52,14 +81,15 @@ export class UI {
     const icon = rain ? '雨' : h >= 6 && h < 18 ? '晴' : '夜', w = `${where} · ${icon}`;
     if ($('where').textContent !== w) $('where').textContent = w;
   }
-  openModal(title, body, actions) {
-    this.closeBuild();
+  // onClose：这个弹窗关掉（或被别的弹窗换掉）时调用
+  openModal(title, body, actions, onClose) {
+    this.closeBuild(); const prev = this._onClose; this._onClose = onClose; prev?.();
     $('mT').textContent = title; const mb = $('mB'); mb.textContent = ''; if (typeof body === 'string') mb.innerHTML = body; else mb.append(body);
     const ma = $('mA'); ma.textContent = '';
     for (const a of actions) { const b = document.createElement('button'); b.textContent = a.label; if (a.pri) b.className = 'pri'; if (a.dis) b.disabled = true; b.onclick = e => a.fn(e); ma.append(b); }
     $('modal').classList.add('on'); this.modalOpen = true; setTimeout(() => ma.lastChild && ma.lastChild.focus({ preventScroll: true }), 30);
   }
-  closeModal() { $('modal').classList.remove('on'); this.modalOpen = $('panel').classList.contains('on'); }
+  closeModal() { $('modal').classList.remove('on'); this.modalOpen = $('panel').classList.contains('on'); const f = this._onClose; this._onClose = null; f?.(); }
   openBuild(list, afford, fmt, onPick, onDemo) {
     this.closeModal();
     const c = $('cards'); c.textContent = '';

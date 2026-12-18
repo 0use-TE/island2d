@@ -550,6 +550,7 @@ function cleanMods(m) {
   }
   return o;
 }
+function cleanSlots(x) { if (!Array.isArray(x)) return null; return Array.from({ length: 30 }, (_, i) => (typeof x[i] === 'string' && /^[a-z]{1,12}$/.test(x[i]) ? x[i] : null)); }   // 背包格子的摆放（见 src/js/slots.js）
 function cleanItems(inv, max = 1e9) { const o = {}; if (!inv || typeof inv !== 'object') return o; let n = 0; for (const [k, v] of Object.entries(inv)) { if (!/^[a-z]{1,12}$/.test(k) || ++n > 80) continue; o[k] = int(v, 0, max); } return o; }
 const PXW = MW * 16, PXH = MH * 16;
 const cleanXY = p => p && typeof p === 'object' && Number.isFinite(p.x) && Number.isFinite(p.y) ? { x: Math.max(0, Math.min(PXW, p.x)), y: Math.max(0, Math.min(PXH, p.y)), d: int(p.d, 0, 3) } : null;
@@ -644,7 +645,7 @@ function onConnection(ws) {
     const otherPets = [...isl.clients.keys()].filter(n => n !== name).map(n => ({ name: n, pub: isl.petState.get(n) || null, pos: isl.petPos.get(n) || null })).filter(o => o.pub);
     ws.send({
       t: 'welcome', you: name, youNick: nickOf(u), island: st.meta.name, islandId: isl.id, kind: st.meta.kind, owner: st.meta.owner ? displayName(st.meta.owner) : null, seed: st.seed, clock: clockNow(st), now: Date.now(), first, since,
-      world: st.world, boatBy: isl.boatBy, me: first ? null : { inv: me.inv, player: me.player, mods: me.mods || {} },
+      world: st.world, boatBy: isl.boatBy, me: first ? null : { inv: me.inv, slots: me.slots || null, player: me.player, mods: me.mods || {} },
       pets: { mine: myPets, others: otherPets },
       others: Object.entries(st.players).filter(([n]) => n !== name).map(([n, p]) => ({ name: n, nick: p.nick || displayName(n.toLowerCase()), look: p.look, online: isl.clients.has(n), lastSeen: p.lastSeen, pos: isl.clients.has(n) ? isl.pos[n] || null : null })),
       mail: st.mail.slice(-80), log: re ? [] : st.log.filter(e => e.at > since && e.by !== name).slice(-40),
@@ -675,7 +676,7 @@ function onConnection(ws) {
         isl.pos[name] = p; broadcast(isl, p, name); break;
       }
       case 'me': {
-        const P = st.players[name]; P.inv = cleanItems(m.inv); P.player = cleanPlayer(m.player); if (m.mods) P.mods = cleanMods(m.mods);
+        const P = st.players[name]; P.inv = cleanItems(m.inv); P.slots = cleanSlots(m.slots); P.player = cleanPlayer(m.player); if (m.mods) P.mods = cleanMods(m.mods);
         if (m.boat && isl.boatBy === name) st.world.boat = cleanXY(m.boat);
         touch(isl); break;
       }

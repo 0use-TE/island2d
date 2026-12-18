@@ -89,9 +89,17 @@ kbd{font:700 11px/1 "Pixelify Sans",monospace;padding:2px 5px;border-radius:4px;
 .li button{min-height:32px;padding:0 10px;font-size:13px}
 .li small{color:var(--muted);font-size:12px;white-space:nowrap}
 .ico{width:32px;height:32px;image-rendering:pixelated}
-.bag{display:grid;grid-template-columns:repeat(auto-fill,52px);gap:4px}
-.bag .slot{cursor:default}
-.bag .slot.seed{cursor:pointer}
+.bag{display:flex;flex-direction:column;gap:6px}
+.bagrow{display:flex;gap:4px;padding:4px;border-radius:8px;border:2px dashed transparent}
+.bagrow.cur{border:2px solid #d8a040;background:rgba(255,220,140,.35)}
+.baginfo{margin:8px 2px 0;min-height:1.4em;font-weight:700;color:var(--wood2)}
+.slot.lifted{opacity:.35}
+.slot.drop{box-shadow:0 0 0 3px #7cc75c}
+.bag,#inv{touch-action:none}
+.slotghost{position:fixed;z-index:9999;width:40px;height:40px;image-rendering:pixelated;pointer-events:none;transform:translate(-50%,-50%) scale(1.15);filter:drop-shadow(0 3px 0 rgba(58,34,16,.35))}
+.rowsw{flex:none;width:14px;display:flex;flex-direction:column;justify-content:center;gap:5px;cursor:pointer;padding:0 2px}
+.rowsw i{display:block;width:8px;height:8px;border-radius:2px;background:#cfa86c}
+.rowsw i.on{background:#d8502a}
 .hearts{font-size:22px;color:#e8506e;letter-spacing:2px;margin:6px 0 2px}
 .dex h3{margin:10px 0 4px}
 .dexg{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}

@@ -1,4 +1,5 @@
 // 游戏核心：状态、移动、碰撞、面前那一格是什么、存档
+import { syncSlots, swapSlots, COLS, ROWS } from './slots.js';
 import { TILE, clamp, hash, SFX, audio, setVol } from './util.js';
 import { S, onSet, reset as resetSettings, settingsView } from './settings.js';
 import { creatorView, randomLook } from './creator.js';
@@ -10,7 +11,7 @@ import { ITEMS } from './ui.js';
 import { Renderer } from './render.js';
 import { Ambience } from './ambience.js';
 import { Bus } from './core/events.js';
-import { isOn } from './core/features.js';
+import { isOn, getMode } from './core/features.js';
 import { readModSave, writeModSave } from './core/save.js';
 
 export const DX = [0, -1, 1, 0], DY = [1, 0, 0, -1];      // 方向：0 下 1 左 2 右 3 上
@@ -28,6 +29,7 @@ export class Game {
     this.look = Object.assign({ shirt: '#a8473a', hair: '#3a2617', skin: '#f0c8a8', pants: '#4a4438', hs: 0 }, look || save?.look || {});
     this.sheet = charSheet(this.look);
     this.inv = save?.inv ? { ...save.inv } : {};     // 无人岛开局：背包是空的，东西都从残骸里翻
+    this.slots = syncSlots(save?.slots, this.inv); this.row = 0;   // 每样东西放在哪一格（见 slots.js）；row：快捷栏现在显示第几行
     this.clock = save?.clock ?? 420;
     this.ts = new Map(); for (const [k, v] of Object.entries(save?.tiles || {})) if (v) this.ts.set(+k, v);
     this.structs = []; this.occ = new Int32Array(MW * MH); this.floor = new Map(); this.sheets = new Map();
@@ -55,10 +57,10 @@ export class Game {
     document.addEventListener('fullscreenchange', () => { S.fullscreen = !!document.fullscreenElement; });
     this.bindInput();
     this.ui.icons = this.r.iconUrls;
-    this.ui.hud(this.inv, this.sel);
+    this.ui.hud(this.inv, this.sel, this.slots, this.row);
     document.getElementById('bMenu').onclick = () => { audio(); this.openMenu(); };
     document.getElementById('bbDone').onclick = () => this.stopBuild();
-    document.getElementById('inv').addEventListener('click', e => { if (e.target.closest('[data-more]')) return this.openBag(); const k = e.target.closest('[data-k]')?.dataset.k; if (k) this.select(k); });
+    this.ui.slotDrag(document.getElementById('inv'), (a, b) => this.moveSlot(a, b), i => { if (i === 'row') return this.nextRow(); const k = this.slots[i]; if (k) this.select(k); });
     addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
     addEventListener('beforeunload', () => this.save());
     if (!save && !window.ISLAND_NET) setTimeout(() => this.openHelp(true), 600);
@@ -91,7 +93,7 @@ export class Game {
     if (this.hintShown !== this.hintNext && (this.fishing || this.T0 - this.hintT > (this.hintNext ? .2 : .35))) { this.hintShown = this.hintNext; this.hintObj = null; }
     // 能做的事：在物体头上画一个 E 键（render.keycap），底部提示条不写字；做不了的（缺工具之类）还是写在底部
     const obj = !this.build && !this.fishing && t && !t.none && t.label === this.hintShown ? t : null;
-    if (obj !== this.hintObj || this.hintObjLabel !== this.hintShown) { this.hintObj = obj; this.hintObjLabel = this.hintShown; this.ui.hint(this.hintShown, !!obj); }
+    if (obj !== this.hintObj || this.hintObjLabel !== this.hintShown) { this.hintObj = obj; this.hintObjLabel = this.hintShown; this.ui.hint(this.hintShown, !!obj || !this.fishing); }
     for (const f of this.fx) { f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vz -= (f.g ?? 220) * dt; f.z += f.vz * dt; if (f.z < 0) { f.z = 0; f.vz *= -.35; f.vx *= .6; f.vy *= .6; } }
     this.fx = this.fx.filter(f => f.t < f.life);
     for (const f of this.falls) f.t += dt; this.falls = this.falls.filter(f => f.t < 1);
@@ -101,7 +103,7 @@ export class Game {
     if (this.every('req', 2)) this.reqPending = this.reqLeft();
     if (this.every('sprk', 8)) this.sprinklers();
     if (this.every('ui', .5)) { const h = this.clock; this.ui.clock(h, this.where(), this.rain); }
-    if (this.dirtyHud) { this.dirtyHud = false; this.ui.hud(this.inv, this.sel); }
+    if (this.dirtyHud) { this.dirtyHud = false; this.slots = syncSlots(this.slots, this.inv); this.ui.hud(this.inv, this.sel, this.slots, this.row); if (this.bagOpen) this.drawBag(); }
     const night = this.night();
     this.amb.update(dt, { night, rain: this.rainK, sea: this.nearSea() });
   }
@@ -124,7 +126,11 @@ export class Game {
       if (e.target.closest && e.target.closest('input,textarea,select')) return;
       audio();
       const c = e.code;
-      if (this.ui.modalOpen) { if (c === 'Escape') { this.ui.closeModal(); this.ui.closeBuild(); } return; }
+      if (this.ui.modalOpen) {
+        if (c === 'Escape' || (c === 'KeyI' && this.bagOpen && !e.repeat)) { this.ui.closeModal(); this.ui.closeBuild(); }
+        else if (c === 'Tab' && this.bagOpen) { e.preventDefault(); this.nextRow(); }
+        return;
+      }
       if (this.net && !e.repeat && (c === 'Enter' || c === 'KeyT') && !this.fishing) { e.preventDefault(); return this.openChat(); }
       this.held.add(c);
       if (c === 'KeyE' || c === 'Space' || c === 'Enter') { e.preventDefault(); this.primary(); }
@@ -134,7 +140,8 @@ export class Game {
       else if (c === 'KeyC' && !e.repeat) this.openDex();
       else if (c === 'KeyP' && !e.repeat) this.pets?.openPanel();
       else if (c === 'KeyQ' && !e.repeat) this.cycleSeed();
-      else if (/^Digit[0-9]$/.test(c) && !e.repeat) { const k = this.ui.shown?.[(+c[5] + 9) % 10]; if (k) this.select(k); }
+      else if (/^Digit[0-9]$/.test(c) && !e.repeat) { const k = this.slots[this.row * COLS + (+c[5] + 9) % 10]; if (k) this.select(k, true); else if (this.sel) { this.sel = null; this.dirtyHud = true; } }
+      else if (c === 'Tab' && !e.repeat) { e.preventDefault(); this.nextRow(); }
       else if (c === 'KeyK' && !e.repeat) this.openCraft();
       else if ((c === 'Equal' || c === 'NumpadAdd') && !e.repeat) this.r.zoom(1);
       else if ((c === 'Minus' || c === 'NumpadSubtract') && !e.repeat) this.r.zoom(-1);
@@ -171,14 +178,14 @@ export class Game {
     if (isOn('crafting')) item('制作', 'K', () => this.openCraft());
     item('图鉴', 'C', () => this.openDex());
     if (this.pets) item('宠物', 'P', () => this.pets.openPanel());
-    if (this.net) item('聊天', 'Enter', () => { this.ui.closeModal(); this.openChat(); });
     if (this.net) item(this.unread ? `信件（${this.unread} 封新信）` : '信件', '', () => this.openNetMail());   // 岛上没有信箱，信从菜单看
-    item('玩法', '', () => this.openHelp());
-    item('玩法大全（新页面）', '', () => open('guide.html', '_blank'));
-    if (this.net) item('回到岛屿列表', '', () => { this.ui.closeModal(); this.leaveIsland(); });
-    item('重看开场', '', () => { this.ui.closeModal(); import('./intro.js').then(m => m.playIntro(this.look)); });
-    item('外观', '', () => this.openLook());
     item('设置', '', () => this.openSettings());
+    if (this.net) item('回到岛屿列表', '', () => { this.ui.closeModal(); this.leaveIsland(); });
+    if (getMode() === 'sandbox') {      // 开发用：只在训练场里有，正式游戏不显示
+      item('玩法说明', '', () => this.openHelp());
+      item('重看开场', '', () => { this.ui.closeModal(); import('./intro.js').then(m => m.playIntro(this.look)); });
+      item('改外观', '', () => this.openLook());
+    }
     this.ui.openModal('菜单', box, [{ label: '回到游戏', pri: 1, fn: () => this.ui.closeModal() }]);
   }
   openLook() {
@@ -202,12 +209,30 @@ export class Game {
     this.r.showNames = s.names; this.r.weatherFx = s.weather; this.ui.uiSize = s.ui; this.ui.fit();
     if (k === 'zoom' || !k) { this.r.zb = s.zoom; this.r.resize(); }
   }
+  // ------------------------------------------------------------ 背包：3 行 × 10 格，拖动交换；亮框那一行就是快捷栏
   openBag() {
-    const box = document.createElement('div'); box.className = 'bag';
-    for (const k of Object.keys(ITEMS)) if (k !== 'coin' && this.inv[k] > 0) box.append(this.ui.slot(k, this.inv[k], this.sel));
-    box.onclick = e => { const k = e.target.closest('[data-k]')?.dataset.k; if (k) { this.select(k, true); this.openBag(); } };
-    this.ui.openModal('背包', box, [{ label: '关闭', pri: 1, fn: () => this.ui.closeModal() }]);
+    const box = document.createElement('div'); box.className = 'bagwrap';
+    this.bagBox = box; this.bagOpen = true; this.drawBag();
+    this.ui.openModal('背包', box, [{ label: '关闭', pri: 1, fn: () => this.ui.closeModal() }], () => { this.bagOpen = false; this.bagBox = null; });
   }
+  drawBag() {
+    const box = this.bagBox; if (!box) return;
+    box.textContent = '';
+    const grid = document.createElement('div'); grid.className = 'bag';
+    for (let r = 0; r < ROWS; r++) {
+      const row = document.createElement('div'); row.className = 'bagrow' + (r === this.row ? ' cur' : ''); row.dataset.row = r;
+      for (let c = 0; c < COLS; c++) { const i = r * COLS + c, k = this.slots[i]; row.append(this.ui.slotEl(k, k ? this.inv[k] : 0, this.sel, i, r === this.row ? (c + 1) % 10 : null)); }
+      grid.append(row);
+    }
+    const info = document.createElement('p'); info.className = 'baginfo';
+    const sel = this.sel && ITEMS[this.sel];
+    info.textContent = sel ? `${sel.n}${sel.d ? '：' + sel.d : ''}` : '拖动格子换位置；亮框那一行是快捷栏（Tab 切换）';
+    box.append(grid, info);
+    this.ui.slotDrag(grid, (a, b) => this.moveSlot(a, b), i => { const k = this.slots[i]; if (k) this.select(k, true); });
+    grid.querySelectorAll('.bagrow').forEach(el => el.addEventListener('dblclick', () => { this.row = +el.dataset.row; this.dirtyHud = true; }));
+  }
+  moveSlot(a, b) { this.slots = swapSlots(this.slots, a, b); this.dirtyHud = true; SFX.pop(); this.save(); }
+  nextRow() { this.row = (this.row + 1) % ROWS; const k = this.slots[this.row * COLS]; this.dirtyHud = true; SFX.pop(); }
   setMouse(e) { const r = this.r.toWorld(e.clientX, e.clientY); this.mouse = { wx: r.x, wy: r.y, tx: Math.floor(r.x / TILE), ty: Math.floor(r.y / TILE) }; }
   modAt(tx, ty) {      // 这一格（或下面一格）有没有模块能交互的东西：返回那一格
     for (const [x, y] of [[tx, ty], [tx, ty + 1]]) for (const h of this.interactables) if (h.find(x, y, x * TILE + 8, y * TILE + 8, true)) return [x, y];
@@ -386,7 +411,7 @@ export class Game {
   faceTarget() {
     const [tx, ty] = this.facing(), i = ty * MW + tx, t = { tx, ty, i }, b = this.boat, now = Date.now();
     const set = (kind, label, x = {}) => Object.assign(t, { kind, label }, x);
-    const need = (what, tool) => { const n = ITEMS[tool].n, at = (this.ui.shown || []).indexOf(tool); return set('none', !(this.inv[tool] > 0) ? (isOn('crafting') ? `${what} · 要${n}，按 K 制作` : `${what} · 要${n}`) : `${what} · 要拿${n}${at >= 0 && at < 10 ? `（按 ${(at + 1) % 10}）` : '（在物品栏选中）'}`, { none: 1, need: tool }); };
+    const need = (what, tool) => { const n = ITEMS[tool].n, at = this.slots.indexOf(tool) - this.row * COLS; return set('none', !(this.inv[tool] > 0) ? (isOn('crafting') ? `${what} · 要${n}，按 K 制作` : `${what} · 要${n}`) : `${what} · 要拿${n}${at >= 0 && at < 10 ? `（按 ${(at + 1) % 10}）` : '（在物品栏选中）'}`, { none: 1, need: tool }); };
     const wx = tx * TILE + 8, wy = ty * TILE + 8;
     if (b.on) {     // 船比人长：往前看三段，找能站人的岸
       const p = this.p, side = p.d === 1 || p.d === 2;
