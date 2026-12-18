@@ -14,7 +14,7 @@
 - **文件**：`logic.js` 规则（摆放、翻找，纯函数）、`data.js` 新物品绳子和破帆布（带图标）、`art.js` 残骸和沉船像素画、`index.js` 装到游戏上、`sandbox.js` 训练场场景 `wreck.beach`、`wreck.test.mjs`。
 - **用到的核心接口**：`game.addInteractable`（按 E 翻找）、`game.addDraw`（画残骸和沉船）、`game.modData / setModData`（存档）。
 - **发出的事件**：`wreck:search { id, loot }`。
-- **醒来**：开场动画最后一镜是抓着救生圈昏迷漂向小岛；放完后游戏发 `island:first`，本模块让人在出生点躺着（`game.p.pose = 'lie'`），4 秒或按键后起身。救生圈就在旁边，能看。
+- **醒来**：开场动画最后一镜是套着救生圈昏迷漂向小岛，一道闪电白光后结束；游戏发 `island:first`，本模块让人在出生点躺着（`game.p.pose = 'lie'`），一只螃蟹从海边爬过来夹一下，人疼醒跳起来，螃蟹逃回海里。按键能快进到夹的那一下。救生圈在脚边，能看。
 - **存档**：个人的残骸存在玩家自己的模块存档 `{ done: [...] }`（saveVersion 1）；共享的残骸用核心的 `game.take('wreck:<id>')` 问服务器，记在岛的 `world.taken` 里，别人拿走时收到 `island:take` 事件。
 - **联机测试**：`tests/wreck-online-test.mjs`（两人同时抢一处、通知、重进岛）。
 - **位置**：依据世界生成的 `W.beach`（登陆沙滩）和 `W.spawn`，同一座岛每次都一样。

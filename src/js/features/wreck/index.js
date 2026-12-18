@@ -3,10 +3,10 @@
 import { defineFeature } from '../../core/features.js';
 import { TILE } from '../../util.js';
 import { MW } from '../../world.js';
-import { SFX } from '../../util.js';
+import { SFX, tone } from '../../util.js';
 import { ITEMS } from '../../core/registry.js';
 import { placeDebris, placeShip, search, clean, fresh, DEBRIS, takeKey } from './logic.js';
-import { debrisArt, shipArt, foamArt, ringArt } from './art.js';
+import { debrisArt, shipArt, foamArt, ringArt, crabArt } from './art.js';
 import './data.js';
 import './sandbox.js';
 
@@ -24,7 +24,7 @@ const M = defineFeature({
 export default M;
 
 let art = null;
-const getArt = () => art || (art = { debris: Object.fromEntries(DEBRIS.map(d => [d.id, debrisArt(d.id)])), ship: shipArt(), ring: ringArt().canvas(), foam: [foamArt(0), foamArt(1)] });
+const getArt = () => art || (art = { debris: Object.fromEntries(DEBRIS.map(d => [d.id, debrisArt(d.id)])), ship: shipArt(), ring: ringArt().canvas(), crab: [0, 1, 2].map(crabArt), foam: [foamArt(0), foamArt(1)] });
 
 function install(game) {
   const W = game.W;
@@ -35,7 +35,7 @@ function install(game) {
   // 还在沙滩上的：个人的看自己的存档，共享的看全岛「已拿走」表
   const left = () => piles.filter(d => d.shared ? !game.taken.has(takeKey(d.id)) : !state.done.includes(d.id));
   // 抓着漂上岸的救生圈：就在醒来的地方旁边（开场动画最后一镜漂向的就是这里）
-  const ring = { x: W.spawn.x + 14, y: W.spawn.y + 2 };
+  const ring = { x: W.spawn.x - 34, y: W.spawn.y + 4 };      // 脚那一头；头那边留给螃蟹
   const ringT = [Math.floor(ring.x / TILE), Math.floor((ring.y - 3) / TILE)];
   game.wreck = { piles, ship, ring, get state() { return state; } };   // 给训练场和调试看
 
@@ -79,25 +79,51 @@ function install(game) {
     if (d) game.ui.toast(`${nick} 翻走了沙滩上的${d.n}`);
   });
 
-  // 第一次进岛：开场放完，人躺在沙滩上（昏迷着漂上来的），过一会儿自己醒，按键也能提前醒
+  // 第一次进岛：开场放完，人躺在沙滩上昏迷着（闪电白光褪掉后就是这个画面）。
+  // 一只螃蟹从海里横着爬过来，钳子一夹，人疼醒跳起来，螃蟹逃回海里。按键可以快进到夹那一下
+  let crab = null;
+  const PINCH = 4.2;
   game.events.on('island:first', () => {
     const p = game.p; p.pose = 'lie'; p.d = 0; hinted = true;
-    let up = false; const t0 = performance.now();
-    const wake = () => {
-      if (up) return; up = true; removeEventListener('keydown', key, true); removeEventListener('pointerdown', key, true);
-      p.pose = null; game.burst(p.x, p.y - 2, 'dirt', 6);
-      game.ui.toast('醒来的时候，雨已经停了。');
-      if (!state.done.length) setTimeout(() => game.ui.toast('沙滩上散着沉船冲上来的东西，过去翻翻看（按 E）'), 3200);
-    };
-    const key = () => { if (performance.now() - t0 > 1500) wake(); };   // 刚放完别被连按的键直接跳过
+    const t0 = game.T0, head = { x: p.x + 16, y: p.y - 6 };      // 躺着头朝右，螃蟹去夹脑袋旁边
+    crab = { t0, x: head.x + 30, y: head.y + 40, head, woke: false, run: 0 };
+    const key = () => { if (game.T0 - crab.t0 > 1 && game.T0 - crab.t0 < PINCH - .6) crab.t0 = game.T0 - (PINCH - .6); };
     addEventListener('keydown', key, true); addEventListener('pointerdown', key, true);
-    setTimeout(wake, 4000);
+    crab.unbind = () => { removeEventListener('keydown', key, true); removeEventListener('pointerdown', key, true); };
   });
+  const crabStep = () => {
+    const c = crab, t = game.T0 - c.t0, p = game.p;
+    if (t < 1.4) return;                                             // 先安静地躺一会儿
+    if (t < PINCH) {                                                 // 横着爬过来
+      const k = Math.min(1, (t - 1.4) / (PINCH - 1.8)); c.x = c.head.x + 30 - k * 24; c.y = c.head.y + 40 - k * 38; c.f = (t * 8 | 0) % 2; return;
+    }
+    if (!c.woke) {                                                   // 咔！夹一下
+      c.woke = true; c.f = 2; c.unbind();
+      tone(1400, .05, 'square', .06); tone(900, .06, 'square', .05, .5, .06);
+      game.ui.toast('哎哟！');
+    }
+    if (t > PINCH + .5 && p.pose) {                                  // 疼得跳起来
+      p.pose = null; p.d = 1; game.burst(p.x, p.y - 2, 'dirt', 8); SFX.pick?.();
+      setTimeout(() => game.ui.toast('醒来的时候，雨已经停了。'), 900);
+      if (!state.done.length) setTimeout(() => game.ui.toast('沙滩上散着沉船冲上来的东西，过去翻翻看（按 E）'), 4200);
+    }
+    if (t > PINCH + .7) { c.run += 1 / 60; c.x += 1.6; c.y += 1.1; c.f = (t * 12 | 0) % 2; }   // 螃蟹吓得逃回海里
+    if (t > PINCH + 3) crab = null;
+  };
 
   let hinted = false;
   game.addDraw((R, E) => {
     const A = getArt(), b = R.b, t = game.T0;
     if (!hinted) { hinted = true; if (!state.done.length) setTimeout(() => game.ui.toast('沙滩上散着沉船冲上来的东西，过去翻翻看（按 E）'), 1200); }
+    if (crab) {
+      crabStep();
+      if (crab) { const c = crab, im = A.crab[c.f | 0], x = Math.round(c.x - im.width / 2 - R.cx), y = Math.round(c.y - im.height - R.cy);
+        E.push({ y: c.y, f: () => b.drawImage(im, x, y) });
+        if (c.woke && game.T0 - c.t0 < PINCH + .5) E.push({ y: 1e9, f: () => {      // 头上冒个「!」
+          const hx = Math.round(c.head.x - 11 - R.cx), hy = Math.round(c.head.y - 22 - R.cy);
+          b.fillStyle = '#2a1a10'; b.fillRect(hx - 1, hy - 1, 4, 9); b.fillStyle = '#fff8d0'; b.fillRect(hx, hy, 2, 4); b.fillRect(hx, hy + 5, 2, 2);
+        } }); }
+    }
     if (ship) {
       const im = A.ship, x = Math.round(ship.tx * TILE + 8 - im.width / 2 - R.cx), y = Math.round((ship.ty + 1) * TILE - im.height + 6 - R.cy);
       if (x < R.bw + 20 && x + im.width > -20 && y < R.bh + 20 && y + im.height > -20)

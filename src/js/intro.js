@@ -1,4 +1,4 @@
-// 开场动画：海鸥号在暴雨夜撞上礁石，玩家趴在救生圈上昏迷着漂向小岛，一道闪电白光后醒在沙滩上。
+// 开场动画：海鸥号在暴雨夜撞上礁石，玩家套着救生圈昏迷着漂向小岛，一道闪电白光后躺在沙滩上（之后螃蟹把人夹醒，见沉船模块）。
 // 醒来那一段不在这里画：放完后游戏发 island:first，沉船模块让人在真正的出生点躺着醒来（每个人第一次进岛播放，可以跳过）
 // 全部在 256×144 的小画布上逐像素画，再放大显示；角色用玩家自己捏的外观
 import { P, pc, PAL } from './art.js';
@@ -219,6 +219,7 @@ export function playIntro(look = {}) {
   return new Promise(resolve => {
     const sheet = spr(charSheet(look)), SHIP = ship(), SHIPC = SHIP.canvas(), ISL = island(false), ISLL = island(true), ROCK = rocks(), CAB = cabinWall();
     const RS = spr(ringSide());
+    const SKIN = C(look.skin || '#e8b890'), SKIN2 = C('#b07850');
     const frame = (dir, f) => ({ w: sheet.w, h: sheet.h, d: sheet.d, sx: f * CW, sy: dir * CH, sw: CW, sh: CH });
     const person = (dir, f, x, y, o = {}) => { const fr = frame(dir, f); blit(sheet, x, y, { ...o, sx: fr.sx, sy: fr.sy, sw: CW, sh: CH }); };
     const snd = makeSound();
@@ -284,9 +285,11 @@ export function playIntro(look = {}) {
         blit(ISL, 178, hz - 33);                                  // 前面就是那座岛
         boatAt(28, hz + 1, -.24, null, .42);                      // 远处礁石上歪着的海鸥号
         const bx = 40 + t * 9, by = 104 + Math.sin(t * 1.2) * 2.5;
-        blit(RS, bx, by);                                         // 救生圈平躺在水面上（后半圈在人身后）
-        person(0, 0, bx - 6, by - 11, { rot: 1 });               // 人横着套在圈里，头朝岛，一动不动
-        blit(RS, bx, by + 5, { sy: 5, sh: 6 });                   // 前半圈挡在腰上
+        blit(RS, bx, by, { sh: 5 });                              // 救生圈后半圈（在人身后）
+        blit(sheet, bx + 5, by - 14, { sx: 0, sy: 0, sw: CW, sh: 22, tilt: .12 });   // 人竖着套在圈里，露出头和肩膀，脑袋歪着昏过去了
+        for (let y = by + 4; y <= by + 8; y++) for (let x = bx + 6; x <= bx + 24; x++) if (((x + .5 - bx - 15) / 8) ** 2 + ((y + .5 - by - 4) / 2.6) ** 2 <= 1) S(x, y, y === Math.round(by + 4) ? GL : SE[1]);   // 圈里的水面没过胸口
+        blit(RS, bx, by + 4, { sy: 4, sh: 7 });                   // 前半圈挡在胸口
+        for (const hx of [bx + 7, bx + 21]) { S(hx, by + 4, SKIN); S(hx + 1, by + 4, SKIN); S(hx, by + 5, SKIN2); S(hx + 1, by + 5, SKIN2); }   // 两只手搭在圈上
         for (let i = 0; i < 40; i++) if ((i + (t * 4 | 0)) % 6 < 4) S(bx - 8 + i, by + 7 + Math.sin(i * .6 + t * 2), GL);   // 水没过救生圈下半边
         rain(t * .7, .4);
         const strike = t > 7.4;

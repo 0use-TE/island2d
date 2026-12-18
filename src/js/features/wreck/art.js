@@ -160,3 +160,15 @@ export function ringSide() {
   p.outline('#0a0d16');
   return p;
 }
+
+// 小螃蟹（开局把人夹醒的那只）。f：0/1 走路换腿，2 举钳子夹人
+export function crabArt(f) {
+  const p = new P(15, 10), R = '#d8482f', R2 = '#a83020', HL = '#f48a5a';
+  for (let i = 0; i < 3; i++) { const up = (i + f) % 2 && f < 2; p.set(3 - i, 6 + (up ? 0 : 1), R2); p.set(11 + i, 6 + (up ? 1 : 0), R2); }   // 腿
+  p.ell(7, 6, 4.2, 2.6, R); p.rect(5, 4, 5, 1, HL); p.rect(4, 8, 7, 1, R2);   // 壳
+  p.set(5, 2, '#2a1a10'); p.set(9, 2, '#2a1a10'); p.set(5, 3, R2); p.set(9, 3, R2);   // 眼睛竖着
+  const cy = f === 2 ? 1 : 4;                                                  // 钳子：夹人时举起来
+  for (const [x, dir] of [[1, -1], [13, 1]]) { p.rect(x - (dir < 0 ? 0 : 1), cy, 2, 2, R); p.set(x + dir, cy - 1, R); p.set(x + dir, cy + 2, f === 2 ? HL : R); p.line(x - dir, cy + 2, x - dir * 2, 5, R2); }
+  p.outline('#3a1410');
+  return p.canvas();
+}
