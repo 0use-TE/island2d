@@ -172,6 +172,12 @@ const modules={
     开场剧情:['intro','海鸥号 · 点击播放后可逐镜预览，按 Esc 跳过。']
   }},
   UI:{icon:'M3 4h18v16H3z M3 9h18 M10 9v11',pages:{
+    登录:['ui?view=login','开始界面：海上看小岛的动画背景 + 登录框。示例数据，不会登录真实账号。'],
+    注册:['ui?view=register','英文账号 + 昵称 + 密码。'],
+    岛屿列表:['ui?view=islands','左边个人卡片（角色预览、换外观、改昵称、改密码、退出），右边按我的 / 好友 / 公共分组的岛。'],
+    小岛设置:['ui?view=settings','岛名、谁能上岛、人数上限、邀请好友、邀请链接。'],
+    改昵称:['ui?view=nick'],
+    改密码:['ui?view=password','密码框右边可以切换显示。'],
     游戏主界面:['ui?view=hud','示例物品栏与状态信息。点击物品切换选中状态。'],
     建造面板:['ui?view=build','使用示例背包检查配方和材料不足的显示效果。']
   }}
@@ -182,7 +188,7 @@ const routes={
   角色:{view:'characters',pages:{角色编辑器:'creator',外观图鉴:'gallery'}},
   宠物:{view:'pets',pages:{全部宠物:'all',狗:'dog',猫:'cat',刺猬:'hedgehog',鸟:'bird',蛇:'snake'}},
   剧情:{view:'story',pages:{主线总览:'overview',开场剧情:'intro',求救进度:'rescue',循环线索:'loops'}},
-  UI:{view:'ui',pages:{游戏主界面:'hud',建造面板:'build'}}
+  UI:{view:'ui',pages:{登录:'login',注册:'register',岛屿列表:'islands',小岛设置:'settings',改昵称:'nick',改密码:'password',游戏主界面:'hud',建造面板:'build'}}
 };
 function routeParams(key,page){
   const route=routes[key];
