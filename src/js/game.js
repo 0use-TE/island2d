@@ -88,7 +88,10 @@ export class Game {
     const moving = this.p.mv > 0, steady = t && /^(npc|friend|struct|boat|land)$/.test(t.kind);
     const want = this.build ? '' : this.fishing ? (this.fishing.phase === 'bite' ? '快按 E 收线！' : '等鱼上钩……') : t && t.label && (!moving || steady) ? t.label : '';
     if (want !== this.hintNext) { this.hintNext = want; this.hintT = this.T0; }
-    if (this.hintShown !== this.hintNext && (this.fishing || this.T0 - this.hintT > (this.hintNext ? .2 : .35))) { this.hintShown = this.hintNext; this.ui.hint(this.hintShown); }
+    if (this.hintShown !== this.hintNext && (this.fishing || this.T0 - this.hintT > (this.hintNext ? .2 : .35))) { this.hintShown = this.hintNext; this.hintObj = null; }
+    // 能做的事：在物体头上画一个 E 键（render.keycap），底部提示条不写字；做不了的（缺工具之类）还是写在底部
+    const obj = !this.build && !this.fishing && t && !t.none && t.label === this.hintShown ? t : null;
+    if (obj !== this.hintObj || this.hintObjLabel !== this.hintShown) { this.hintObj = obj; this.hintObjLabel = this.hintShown; this.ui.hint(this.hintShown, !!obj); }
     for (const f of this.fx) { f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vz -= (f.g ?? 220) * dt; f.z += f.vz * dt; if (f.z < 0) { f.z = 0; f.vz *= -.35; f.vx *= .6; f.vy *= .6; } }
     this.fx = this.fx.filter(f => f.t < f.life);
     for (const f of this.falls) f.t += dt; this.falls = this.falls.filter(f => f.t < 1);
@@ -373,7 +376,14 @@ export class Game {
     if (this.clickTile) return this.clickTile;
     return [Math.floor((p.x + p.fx * 13) / TILE), Math.floor((p.y - 6 + p.fy * 13) / TILE)];
   }
+  // 先看面前那一格；面前没什么能做的，再看身边一格内模块的东西（残骸之类，不用正对着）
   findTarget() {
+    const t = this.faceTarget(); if ((t && !t.none) || this.clickTile || this.boat.on) return t;
+    const [tx, ty] = this.facing();
+    for (const h of this.interactables) { const r = h.find(tx, ty, tx * TILE + 8, ty * TILE + 8, false); if (r) return { tx, ty, i: ty * MW + tx, kind: 'mod', label: r.label, h, r, none: r.none }; }
+    return t;
+  }
+  faceTarget() {
     const [tx, ty] = this.facing(), i = ty * MW + tx, t = { tx, ty, i }, b = this.boat, now = Date.now();
     const set = (kind, label, x = {}) => Object.assign(t, { kind, label }, x);
     const need = (what, tool) => { const n = ITEMS[tool].n, at = (this.ui.shown || []).indexOf(tool); return set('none', !(this.inv[tool] > 0) ? (isOn('crafting') ? `${what} · 要${n}，按 K 制作` : `${what} · 要${n}`) : `${what} · 要拿${n}${at >= 0 && at < 10 ? `（按 ${(at + 1) % 10}）` : '（在物品栏选中）'}`, { none: 1, need: tool }); };
@@ -389,7 +399,7 @@ export class Game {
       return null;
     }
     const petTarget = this.pets?.target(wx, wy); if (petTarget) return Object.assign(t, petTarget);
-    for (const h of this.interactables) { const r = h.find(tx, ty, wx, wy); if (r) return set('mod', r.label, { h, r, none: r.none }); }
+    for (const h of this.interactables) { const r = h.find(tx, ty, wx, wy, true); if (r) return set('mod', r.label, { h, r, none: r.none }); }
     for (const r of this.others.values()) if (r.online && r.has && !r.boat && Math.abs(r.x - wx) < 13 && Math.abs(r.y - 6 - wy) < 14) return set('friend', `向${r.nick || r.name}挥手`, { o: r });
     for (const n of this.npcs) if (n.out && Math.abs(n.x - wx) < 13 && Math.abs(n.y - 6 - wy) < 14) return set('npc', `和${n.name}聊天`, { o: n });
     const s = this.structAt(tx, ty);

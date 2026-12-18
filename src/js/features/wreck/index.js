@@ -45,8 +45,8 @@ function install(game) {
     find(tx, ty, wx, wy, exact) {
       const at = (x, y) => {
         const d = left().find(d => d.tx === x && d.ty === y);
-        if (d) return { label: `翻找${d.n}`, d };
-        if (x === ringT[0] && y === ringT[1]) return { label: '看看救生圈', ring: 1 };
+        if (d) return { label: `翻找${d.n}`, d, x: d.tx * TILE + 8, top: d.ty * TILE + 15 - getArt().debris[d.id].height };   // top：E 键画在图的顶上
+        if (x === ringT[0] && y === ringT[1]) return { label: '看看救生圈', ring: 1, x: ring.x, top: ring.y - 12 };
         return null;
       };
       const r = at(tx, ty); if (r || exact || game.clickTile) return r;

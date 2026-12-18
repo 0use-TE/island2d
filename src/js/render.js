@@ -226,6 +226,7 @@ export class Renderer {
     this.beam = null;
     // 光标 / 建造预览
     this.overlay(t, cx, cy);
+    this.keycap(t, cx, cy);
     // 物品弹出
     for (const q of this.pops) q.t += dt; this.pops = this.pops.filter(q => q.t < 1.1);
     this.pops.forEach((q, n) => { const y = Math.round(P.y - 40 - cy - q.t * 14 - n * 2), x = Math.round(P.x - 8 - cx + (n - (this.pops.length - 1) / 2) * 14); b.globalAlpha = Math.min(1, (1.1 - q.t) * 4); b.drawImage(AR.icon[q.k], x, y); this.num('+' + q.n, x + 14, y + 10); b.globalAlpha = 1; });
@@ -305,6 +306,21 @@ export class Renderer {
       this.corners(x, y, w, h, bd.demolish ? (bd.ok ? '#ffd860' : 'rgba(255,255,255,.5)') : bd.ok ? '#c8ffc8' : '#ffb0a8');
       return;
     }
+  }
+  // 头顶的「E」键帽：画在能交互的东西上方，轻轻上下浮动
+  keycap(t, cx, cy) {
+    const G = this.g, k = G.hintObj; if (!k || this.g.ui.touch) return;
+    let x = k.tx * TILE + 8, y = k.ty * TILE - 6;
+    if (k.r?.top != null) { x = k.r.x ?? x; y = k.r.top - 3; }
+    else if (k.kind === 'chop' || k.kind === 'shake') y = k.ty * TILE - 36;
+    else if ((k.kind === 'npc' || k.kind === 'friend') && k.o) { x = k.o.x; y = k.o.y - 38; }
+    else if (k.kind === 'boat') { x = G.boat.x; y = G.boat.y - 24; }
+    else if (k.kind === 'struct' && k.s) { x = (k.s.x + (k.s.w || 1) / 2) * TILE; y = k.s.y * TILE - 22; }
+    const b = this.b, X = Math.round(x - 5 - cx), Y = Math.round(y - 11 - cy + Math.sin(t * 4) * 1.2);
+    b.fillStyle = '#2a1a10'; b.fillRect(X + 1, Y, 9, 11); b.fillRect(X, Y + 1, 11, 9);          // 描边
+    b.fillStyle = '#c8b48a'; b.fillRect(X + 1, Y + 1, 9, 9);                                       // 键帽侧面
+    b.fillStyle = '#fff8e6'; b.fillRect(X + 1, Y + 1, 9, 7);                                       // 键帽顶面
+    b.fillStyle = '#3a2210'; b.fillRect(X + 4, Y + 2, 1, 5); b.fillRect(X + 4, Y + 2, 3, 1); b.fillRect(X + 4, Y + 4, 3, 1); b.fillRect(X + 4, Y + 6, 3, 1);   // E
   }
   corners(x, y, w, h, c) { const b = this.b; b.fillStyle = c; for (const [px, py, sx, sy] of [[x, y, 1, 1], [x + w - 1, y, -1, 1], [x, y + h - 1, 1, -1], [x + w - 1, y + h - 1, -1, -1]]) { b.fillRect(px + (sx < 0 ? -3 : 0), py, 4, 1); b.fillRect(px, py + (sy < 0 ? -3 : 0), 1, 4); } }
   ghost(k) {

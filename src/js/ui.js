@@ -40,8 +40,9 @@ export class UI {
     const auto = Math.min(1, (innerWidth - 16) / 652, (innerHeight - 8) / 420), hs = this.uiSize ? Math.min(this.uiSize, (innerWidth - 16) / 652) : auto;
     document.documentElement.style.setProperty('--hs', hs.toFixed(3));
   }
-  hint(t) {
-    const h = $('hint'), s = t ? (this.touch ? t : `E · ${t}`) : '';
+  // onObj：能做的事，按键提示画在物体头上（见 render 的 keycap），底部就不再写字；触屏还是靠右下角的按钮
+  hint(t, onObj) {
+    const h = $('hint'), s = !t || (onObj && !this.touch) ? '' : this.touch ? t : `E · ${t}`;
     if (h.textContent !== s) h.textContent = s;
     const a = $('act'), l = t ? t.replace(/（.*$/, '').slice(0, 5) : '互动'; if (a.textContent !== l) a.textContent = l;
   }
