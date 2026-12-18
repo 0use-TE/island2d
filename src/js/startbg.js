@@ -20,6 +20,7 @@ const C = {
 
 export function startBackground(host) {
   if (!host) return () => { };
+  if (host._bgStop) return host._bgStop;      // 页面一打开就先画上了（index.html 里单独加载），别再画第二遍
   const cv = document.createElement('canvas'); cv.className = 'startbg'; cv.setAttribute('aria-hidden', 'true');
   host.prepend(cv);
   const g = cv.getContext('2d');
@@ -176,6 +177,7 @@ export function startBackground(host) {
   };
   resize(); addEventListener('resize', resize);
   raf = requestAnimationFrame(loop);
+  host._bgStop = stop;
   function stop() { stopped = true; cancelAnimationFrame(raf); removeEventListener('resize', resize); cv.remove(); }
   return stop;
 }

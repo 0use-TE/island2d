@@ -277,6 +277,7 @@ body.touch #chatlog{bottom:240px}
   <div id="fade"></div>
   <div id="loading"><h1><span style="animation-delay:0.00s">我</span><span style="animation-delay:0.12s">们</span><span style="animation-delay:0.24s">的</span><span style="animation-delay:0.36s">小</span><span style="animation-delay:0.48s">岛</span></h1><p id="loadmsg">正在准备……</p></div>
 </div>
+<script type="module" async>import { startBackground } from '/js/startbg.js'; startBackground(document.getElementById('loading'));</script><!-- 海景先画：不用等整个游戏的代码下载完，免得先闪一下纯色底 -->
 <script type="module" src="js/main.js"></script>
 </body>
 </html>
