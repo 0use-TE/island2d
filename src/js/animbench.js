@@ -10,6 +10,21 @@ import { ITEMS } from './ui.js';
 export const BENCH = {
   斧头: { id: 'axe', tool: 'axe', verb: '砍树', dur: .42, at: .55 },
 };
+// 候选图标：一个字符一个像素，画完自动加一圈深色描边（和游戏里的 outline 一样）
+const IC_PAL = { W: '#ffffff', L: '#dfe6ea', M: '#a8b2ba', D: '#6c7680', K: '#454c56', a: '#d8a868', b: '#a06a3a', c: '#6a4022', g: '#4a2a18', r: '#8a5a32' };
+export const ICON_DRAFTS = {
+  axe: [
+    ['候选 A · 竖放', '像斧头剪影：刃朝左、刃口外凸，柄顶露出一截，握把缠皮条', [
+      '................', '.........ab.....', '....WL...ab.....', '...WLMM.DKKD....', '..WLMMMDDLKKD...', '..WLMMDDDKKKD...', '..WLMDDDDKKD....', '...WLDD..ab.....',
+      '....WD...ab.....', '.........ab.....', '.........ab.....', '.........rg.....', '.........gg.....', '.........rg.....', '.........gg.....', '................']],
+    ['候选 B · 斜放', '和镐、镰刀一样斜着放：刃朝左上、刃口和柄平行，柄三格粗', [
+      '................', '......WW........', '.....WLLL.......', '....WLMMLD..abc.', '...WLMMMDLKabc..', '..WLMMMDDKKKD...', '..WLMDDDKKKD....', '...WLDD.abc.....',
+      '....WD.abc......', '......abc.......', '.....abc........', '....rgg.........', '...ggg..........', '..rgg...........', '.ggg............', '................']],
+  ],
+};
+function draft(rows) {
+  const p = new A.P(16, 16); p.map(rows, 0, 0, IC_PAL); p.outline(A.PAL.ol); return p.canvas();
+}
 const DIRS = [['正面', 0], ['左侧', 1], ['右侧', 2], ['背面', 3]];
 const HELD = [['上', 'up'], ['右', 'right'], ['下', 'down'], ['左', 'left']];
 const CSS = `
@@ -19,6 +34,7 @@ const CSS = `
 .ab-row{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end;margin-top:12px}
 .ab-cell{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:#687d79}
 .ab-slot{background:#f3e6c8;border:2px solid #b88b56;border-radius:6px;display:grid;place-items:center}
+.ab-bar{display:flex;gap:4px;background:#5a3c26;padding:5px;border-radius:8px}
 .ab-check{background:repeating-conic-gradient(#eef2f0 0 25%,#fff 0 50%) 0 0/12px 12px;border:1px solid #dee6e3;border-radius:6px}
 .ab-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
 .ab-ctl button.on{background:#dff3eb;border-color:#98cfbd;color:#08765c;font-weight:650}
@@ -63,6 +79,7 @@ export function showBench(host, page) {
   const hitMs = Math.round(B.dur * B.at * 1000);
   root.innerHTML = `<div class="bar"><h1>${page}</h1></div><p class="sub">现在游戏里的样子 · 物品 id <code>${B.id}</code> · 画法在 <code>art.js</code> 的 <code>toolIcon</code> / <code>toolArt</code>，动作在 <code>render.js</code> 的 <code>swing()</code></p>
   <div class="ab-sec" id="ab-icon"><h2>背包图标</h2><p>16×16 像素。左边是游戏里实际大小，右边放大看像素。</p><div class="ab-row"></div></div>
+  <div class="ab-sec" id="ab-drafts" hidden><h2>新图标候选</h2><p>和现在的放在一起比。下面一排是放进快捷栏的样子，旁边是其他工具和材料，看风格搭不搭。</p><div id="ab-dlist"></div></div>
   <div class="ab-sec" id="ab-held"><h2>拿在手里的样子</h2><p>走路、其他动作时手上拿的四个方向（挥砍时用的是「上」那张，旋转着画）。</p><div class="ab-row"></div></div>
   <div class="ab-sec" id="ab-anim"><h2>${B.verb}动画</h2><p>一下 ${B.dur * 1000} 毫秒，第 ${hitMs} 毫秒砍中（树掉血、出声音）。两下之间站 0.3 秒，模拟连着砍。</p>
     <div class="ab-row" id="ab-panes"></div>
@@ -78,6 +95,27 @@ export function showBench(host, page) {
     const c = cv(16, 16, z); c.getContext('2d').drawImage(icon, 0, 0);
     const slot = document.createElement('div'); slot.className = z === 1 ? 'ab-slot' : 'ab-check'; slot.style.padding = Math.max(4, z) + 'px'; slot.append(c);
     iconRow.append(cell(slot, z === 1 ? '实际大小' : z + '×'));
+  }
+  // 候选
+  const drafts = ICON_DRAFTS[B.id];
+  if (drafts) {
+    root.querySelector('#ab-drafts').hidden = false; root.querySelector('#ab-icon').hidden = true;   // 「现在」那一行已经包含了
+    const list = root.querySelector('#ab-dlist');
+    const others = ['pick', 'sickle', 'wood', 'stone', 'fiber'].filter(k => ITEMS[k]).map(k => A.icon(k));
+    for (const [name, note, rows] of [['现在', '游戏里正在用的', null], ...drafts]) {
+      const im = rows ? draft(rows) : icon, box = document.createElement('div');
+      box.innerHTML = `<h3 style="margin:14px 0 2px">${name}</h3><p class="muted" style="margin:0">${note}</p>`;
+      const row = document.createElement('div'); row.className = 'ab-row';
+      for (const z of [1, 4, 8]) {
+        const c = cv(16, 16, z); c.getContext('2d').drawImage(im, 0, 0);
+        const w = document.createElement('div'); w.className = z === 1 ? 'ab-slot' : 'ab-check'; w.style.padding = Math.max(4, z) + 'px'; w.append(c);
+        row.append(cell(w, z === 1 ? '实际大小' : z + '×'));
+      }
+      const bar = document.createElement('div'); bar.className = 'ab-bar';
+      for (const ic of [im, ...others]) { const c = cv(16, 16, 3); c.getContext('2d').drawImage(ic, 0, 0); const s = document.createElement('div'); s.className = 'ab-slot'; s.style.padding = '6px'; s.append(c); bar.append(s); }
+      row.append(cell(bar, '快捷栏（3×）'));
+      box.append(row); list.append(box);
+    }
   }
   // 手持
   const heldRow = root.querySelector('#ab-held .ab-row');
