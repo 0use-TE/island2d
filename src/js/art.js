@@ -357,20 +357,19 @@ const IC = { a: '#d8a868', b: '#a06a3a', c: '#6a4022', g: '#4a2a18', w: '#ffffff
 function handleDiag(p, x0, y0, x1, grip = 4) {      // 两格粗的斜木柄，从 (x0,y0) 往右上到 x1；靠下几格是缠皮条的握把
   for (let i = 0; x0 + i <= x1; i++) { const x = x0 + i, y = y0 - i, g = i < grip; p.set(x, y, g ? (i % 2 ? IC.c : IC.b) : IC.a); p.set(x + 1, y, g ? IC.g : IC.b); p.set(x, y + 1, g ? IC.g : IC.c); }
 }
+const AXE_PAL = { k: '#2b2733', D: '#4d4a5c', E: '#5f5c70', M: '#7d7b8f', L: '#b3b5c6', W: '#eef1f6',
+  O: '#3a1f10', c: '#6b3a18', b: '#9c5b25', a: '#c98a3e', h: '#e6ad5c', g: '#4a2a18', r: '#7a4a28' };
+const AXE_ICON = [
+  '................', '................', '.........kk.OO..', '........kDEkbO..', '........kDEMMkk.', '........kDMMMMLk', '........kEEMMLWk', '.......OakEELWk.',
+  '......OabkELWk..', '.....OhbO.kWk...', '....OabO...k....', '...OgcO.........', '..OrgO..........', '.OgcO...........', 'OrgO............', '.OO.............'];
 export function toolIcon(k) {
   const p = new P(16, 16);
   if (k === 'axe') {
-    // 斧头：柄从左下斜到右上，斧头头跟柄垂直、刃朝左上；越往刃口越宽，刃口一道亮边；柄另一边一小块锤背。整个头都留在 16×16 里，描边不会被裁
-    handleDiag(p, 3, 13, 10);
-    const T = [8.4, 7.6], h = [Math.SQRT1_2, -Math.SQRT1_2], q = [-Math.SQRT1_2, -Math.SQRT1_2];
-    for (let y = 1; y < 15; y++) for (let x = 1; x < 15; x++) {
-      const dx = x + .5 - T[0], dy = y + .5 - T[1], a = dx * h[0] + dy * h[1], b = dx * q[0] + dy * q[1];
-      const edge = 5.9 - .08 * a * a, w = 1.5 + Math.max(0, b) * .42;
-      if (b > edge || b < -2.3 || Math.abs(a) > w) continue;
-      if (b < 0 && Math.abs(a) > 1.5) continue;
-      p.set(x, y, b > edge - 1 ? IC.w : b > edge - 2 ? IC.l : b < .7 ? IC.k : a > w - 1 ? IC.d : a < -w + 1 ? IC.l : IC.m);
-    }
-  } else if (k === 'pick') {
+    // 斧头：在 Studio「动画 → 工具」里一起定的（「头顶 1 · 拱尖+木头」）。逐像素画好，自带描边：
+    // 铁用深灰紫勾边、木头用深棕勾边，所以不走下面统一的 outline。刃朝右下、刃口一道亮线；铁头背面拱起一个小尖，右上角嵌着柄的末端
+    p.map(AXE_ICON, 0, 0, AXE_PAL); return p;
+  }
+  if (k === 'pick') {
     handleDiag(p, 2, 13, 9);
     const C = [9.6, 5.4], u = [Math.SQRT1_2, Math.SQRT1_2], n = [Math.SQRT1_2, -Math.SQRT1_2];
     for (let s = -1; s <= 1.0001; s += .02) {                      // 镐头：两头尖、往手柄这边弯
