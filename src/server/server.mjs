@@ -15,6 +15,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { cleanPetAccount, publicPet, cleanPetPos } from './pets.mjs';
 import { openDB } from './db.mjs';
+import { campAction } from './features/camp.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // 读 server/.env（KEY=VALUE 一行一个；已经在环境变量里的优先）
@@ -685,9 +686,21 @@ function onConnection(ws) {
         else if (m.op?.type === 'boat' && m.op.on) ws.send({ t: 'op', by: isl.boatBy, op: { type: 'boat', ...st.world.boat, by: isl.boatBy } });   // 船被别人抢先了
         break;
       }
+      case 'camp': {
+        const now = Date.now();
+        const result = campAction(isl, name, m.action, now, clockNow(st));
+        if (result.ok) {
+          addLog(isl, name, { tent: '修好了帐篷', fire: '生起了篝火', sleep: '在帐篷里睡到了天亮' }[m.action]);
+          touch(isl);
+          broadcast(isl, { t: 'op', by: name, op: result.op }, name);
+        }
+        ws.send({ t: 'campRes', ...result });
+        break;
+      }
       case 'take': {   // 全岛只有一份的东西：服务器说了算，先到先得。回给请求的人结果，再告诉其他人
         const key = typeof m.key === 'string' && /^[a-z0-9][a-z0-9:.-]{0,47}$/.test(m.key) ? m.key : null, rid = int(m.rid, 0, 1e9);
         if (!key) return;
+        if (key.startsWith('camp:')) { ws.send({ t: 'takeRes', rid, key, ok: false, by: null }); break; }
         const w = st.world; w.taken ||= {};
         if (w.taken[key] || Object.keys(w.taken).length >= 5000) { ws.send({ t: 'takeRes', rid, key, ok: false, by: w.taken[key] || null }); break; }
         w.taken[key] = name; ws.send({ t: 'takeRes', rid, key, ok: true, by: name });

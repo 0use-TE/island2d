@@ -4,9 +4,8 @@
 import { defineFeature } from '../../core/features.js';
 import { ITEMS } from '../../core/registry.js';
 import { TILE, SFX } from '../../util.js';
-import { MW } from '../../world.js';
 import * as A from '../../art.js';
-import { COST, ROPE_FIBER, TENT_W, TENT_H, placeCamp, inTent, missing, ropesFrom, fiberDrop, warm, takeKey, fresh, clean } from './logic.js';
+import { COST, ROPE_FIBER, TENT_W, TENT_H, campForWorld, inTent, missing, ropesFrom, fiberDrop, warm, takeKey, canSleep, fresh, clean } from './logic.js';
 import { brokenTent, coldFire } from './art.js';
 import './data.js';
 import './sandbox.js';
@@ -14,8 +13,8 @@ import './sandbox.js';
 const M = defineFeature({
   id: 'camp',
   name: '营地',
-  status: 'sandbox',
-  version: '0.1.0',
+  status: 'main',
+  version: '0.2.0',
   systems: ['08', '09', '12'],
   deps: ['base', 'wreck', 'vitals'],
   saveVersion: 1,
@@ -29,28 +28,44 @@ const getArt = () => art || (art = { broken: brokenTent(), cold: coldFire(), ten
 const list = c => Object.entries(c).map(([k, n]) => `${ITEMS[k]?.n || k}×${n}`).join('、');
 
 function install(game) {
-  const W = game.W;
   let state = clean(game.modData(M) || fresh());
   const save = () => game.setModData(M, state);
   const hintOnce = (id, text, delay = 0) => { if (state.hints.includes(id)) return; state.hints = [...state.hints, id]; save(); setTimeout(() => game.ui.toast(text), delay); };
 
   // ---- 放在哪：醒来的地方附近，避开残骸、救生圈和别的东西
-  const spawnT = { x: Math.floor(W.spawn.x / TILE), y: Math.floor((W.spawn.y - 3) / TILE) };
-  const wreckAt = (tx, ty) => (game.wreck?.piles || []).some(d => d.tx === tx && d.ty === ty) || (game.wreck && Math.floor(game.wreck.ring.x / TILE) === tx && Math.floor((game.wreck.ring.y - 3) / TILE) === ty);
-  const camp = placeCamp(spawnT, (tx, ty) => W.walk(tx, ty) && !W.water?.(tx, ty) && !game.obj(ty * MW + tx) && !game.structAt(tx, ty) && !wreckAt(tx, ty) && !(tx === spawnT.x && ty === spawnT.y));
+  const camp = campForWorld(game.W);
   if (!camp) { console.warn('营地：醒来的地方附近找不到空地'); return; }
   const fixed = k => game.taken.has(takeKey(k));
   game.camp = { camp, fixed, get state() { return state; } };       // 给训练场和调试看
 
   // ---- 修帐篷、生火：材料只扣修好的人；全岛只修一次（先到先得）
-  const asking = new Set();
   async function fix(k) {
-    if (fixed(k) || asking.has(k)) return;
-    const need = missing(game.inv, COST[k]);
+    if (fixed(k)) return;
+    const cost = COST[k], need = missing(game.inv, cost);
     if (need) return game.ui.toast(`还差：${list(need)}`);
-    asking.add(k); const t = await game.take(takeKey(k)); asking.delete(k);
-    if (!t.ok) return game.ui.toast(t.by ? `${game.nk?.(t.by) || t.by} 已经${k === 'tent' ? '修好了帐篷' : '把篝火生起来了'}` : '网络不太好，等一下再试');
-    game.pay(COST[k]); game.save();
+    if (game.net) {
+      const request = game.requestCamp(k);
+      if (!request) return;
+      // 等服务端确认期间先留出这笔材料，拒绝时退回。
+      for (const [item, count] of Object.entries(cost)) game.inv[item] -= count;
+      game.dirtyHud = true;
+      const result = await request;
+      if (!result) return;          // 断线后会重读服务器存档
+      if (!result.ok) {
+        for (const [item, count] of Object.entries(cost)) game.inv[item] = (game.inv[item] || 0) + count;
+        game.dirtyHud = true;
+        if (result.by && !fixed(k)) game.applyOp({ type: 'take', key: takeKey(k) }, result.by);
+        else if (result.reason !== 'fixed') game.ui.toast(result.reason === 'far' ? '靠近一点再试' : '材料还没准备好，再试一次');
+        game.save();
+        return;
+      }
+      game.taken.set(result.op.key, game.me);
+      game.events.emit('item:spend', { cost });
+    } else {
+      game.taken.set(takeKey(k), game.me);
+      game.pay(cost);
+    }
+    game.save();
     const at = k === 'tent' ? [(camp.tent.tx + 1.5) * TILE, (camp.tent.ty + 1.5) * TILE] : [(camp.fire.tx + .5) * TILE, (camp.fire.ty + .8) * TILE];
     game.burst(at[0], at[1], k === 'tent' ? 'wood' : 'spark', 12); SFX.pop?.(); setTimeout(() => SFX.coin?.(), 150);
     game.ui.toast(k === 'tent' ? '帐篷修好了！傍晚 6 点以后可以钻进去睡觉' : '篝火生起来了！可以做饭，夜里在旁边烤火能回体力');
@@ -61,14 +76,26 @@ function install(game) {
     if (key === takeKey('fire')) game.ui.toast(`${nick} 生起了篝火`);
   });
 
-  const night = () => game.clock >= 1080 || game.clock < 300;       // 18 点以后能睡（和老的帐篷一样）
+  async function sleepAtCamp() {
+    if (!game.net) return game.sleep();
+    if (!canSleep(game.clock)) return game.ui.toast('天还亮着，傍晚再来睡吧');
+    const request = game.requestCamp('sleep');
+    if (!request) return;
+    const result = await request;
+    if (!result) return;
+    if (!result.ok) return game.ui.toast(result.reason === 'day' ? '天还亮着，傍晚再来睡吧' : '靠近修好的帐篷再试');
+    game.applyOp(result.op, game.me);
+    game.events.emit('sleep', {});
+    game.save();
+    game.ui.fade(() => game.ui.toast('一觉睡到早上 6 点，新的一天！'));
+  }
   game.addInteractable({
     find(tx, ty, wx, wy, exact) {
       const at = (x, y) => {
         if (inTent(camp, x, y)) {
           const top = (camp.tent.ty + TENT_H) * TILE - 40;
           if (!fixed('tent')) return { label: `修帐篷（${list(COST.tent)}）`, k: 'tent', x: (camp.tent.tx + 1.5) * TILE, top };
-          return { label: night() ? '钻进帐篷，睡到天亮' : '帐篷（傍晚 6 点以后能睡）', k: 'sleep', x: (camp.tent.tx + 1.5) * TILE, top };
+          return { label: canSleep(game.clock) ? '钻进帐篷，睡到天亮' : '帐篷（傍晚 6 点以后能睡）', k: 'sleep', x: (camp.tent.tx + 1.5) * TILE, top };
         }
         if (x === camp.fire.tx && y === camp.fire.ty) {
           const top = (camp.fire.ty + 1) * TILE - 20;
@@ -91,7 +118,7 @@ function install(game) {
     use(r) {
       if (r.k === 'tent' || r.k === 'fire') return game.act(.5, null, () => fix(r.k), .6, 5);
       if (r.k === 'cook') return game.openCook();
-      if (r.k === 'sleep') return game.sleep();
+      if (r.k === 'sleep') return sleepAtCamp();
     },
   });
   game.addBlocker((tx, ty) => inTent(camp, tx, ty) || (tx === camp.fire.tx && ty === camp.fire.ty));
