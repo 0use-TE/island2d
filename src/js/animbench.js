@@ -197,6 +197,14 @@ export function showBench(host, toolId) {
   if (drafts) {
     root.querySelector('#ab-drafts').hidden = false; root.querySelector('#ab-icon').hidden = true;   // 「现在」那一行已经包含了
     const list = root.querySelector('#ab-dlist');
+    // 一排并排比较：每个都放大 4 倍
+    const strip = document.createElement('div'); strip.className = 'ab-row';
+    for (const [name, , rows] of [['现在', '', null], ...drafts]) {
+      const c = cv(16, 16, 4); c.getContext('2d').drawImage(rows ? draft(rows) : icon, 0, 0);
+      const w = document.createElement('div'); w.className = 'ab-check'; w.style.padding = '6px'; w.append(c);
+      strip.append(cell(w, name));
+    }
+    list.append(strip);
     const others = [...TOOLS.map(t => t.id).filter(k => k !== B.id && ITEMS[k]).slice(0, 3), 'wood', 'stone'].filter(k => ITEMS[k]).map(k => A.icon(k));
     for (const [name, note, rows] of [['现在', '游戏里正在用的', null], ...drafts]) {
       const im = rows ? draft(rows) : icon, box = document.createElement('div');
