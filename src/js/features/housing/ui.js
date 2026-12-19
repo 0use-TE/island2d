@@ -5,6 +5,7 @@ document.title = '海风小筑 · 我们的小岛';
 document.body.innerHTML = `<style>
 *{box-sizing:border-box}body{margin:0;background:#172f32;color:#ffecca;font:15px system-ui,"Microsoft Yahei";display:grid;min-height:100dvh;place-items:center;background-image:radial-gradient(ellipse at 40% 30%,#34534d,transparent 74%)}main{width:min(1150px,96vw);padding:16px 0}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}header{margin-bottom:14px}h1{font-size:24px;letter-spacing:3px;margin:0}small{font-size:13px;color:#add1b8}section{display:grid;grid-template-columns:minmax(0,1fr) 252px;gap:16px}article,aside{border:3px solid #34272a;border-radius:12px;box-shadow:0 5px #101f22,inset 0 0 0 3px #c48549;padding:9px;background:#99603b}article{align-self:center}canvas{image-rendering:pixelated;display:block;width:100%}#view{border:3px solid #52352c;border-radius:5px;cursor:crosshair;touch-action:manipulation}aside{background:#ffe9b9;color:#573720;display:flex;flex-direction:column;padding:17px;gap:12px}h2{font-size:20px;margin:0}p{margin:0;line-height:1.7;font-size:14px}button{background:#ffefca;color:#573720;font-family:inherit;font-size:14px;font-weight:650;cursor:pointer;border:2px solid #845433;box-shadow:0 2px #995f35;border-radius:7px;padding:8px 5px}button:hover{filter:brightness(1.07)}button:active{transform:translateY(2px)}button.on,.primary{background:#387264;color:#fff5cf;border-color:#274c43;box-shadow:0 2px #223e37}.primary{padding:12px;font-size:16px;margin-top:auto}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grid canvas{width:54px;margin:auto}.row button{flex:1}.palette{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.palette button{height:42px}.palette .on{outline:3px solid #fff4ce;outline-offset:-6px}footer{margin-top:18px;color:#ffdf9e}hr{border:0;border-top:2px dashed #cc9860;width:100%;margin:2px 0}#msg{min-height:24px}
 @media(max-width:830px){section{grid-template-columns:1fr}aside{gap:9px}.grid{grid-template-columns:repeat(4,1fr)}header,footer{flex-wrap:wrap}h1{font-size:20px}article{padding:5px}main{width:96vw}#view{height:auto}}
+aside{gap:8px}.grid{grid-template-columns:repeat(4,1fr);gap:4px}.grid button{font-size:12px;padding:5px 0}.grid canvas{width:44px}.styles button{font-size:13px;padding:6px 0}.styles canvas{width:60px;margin:auto}.styles{gap:5px}.styles button.on{box-shadow:0 0 0 2px #ce903b}aside b{font-size:14px}
 </style><main><header><h1>海风小筑</h1><small id="save">小岛家园　·　本机存档</small></header><section><article><canvas id="view" width="320" height="216" aria-label="小木屋场景"></canvas></article><aside></aside></section><footer><span id="msg"></span><small id="help"></small></footer></main>`;
 const $ = (s) => document.querySelector(s),
   v = $('#view'),
@@ -49,6 +50,7 @@ function reset() {
   hover = null;
 }
 function toggle() {
+  stopWalk();
   inside = !inside;
   edit = false;
   pos = door;
@@ -57,6 +59,7 @@ function toggle() {
   menu();
 }
 function mode() {
+  stopWalk();
   edit = !edit;
   pos = door;
   reset();
@@ -83,6 +86,30 @@ function group(cls) {
   el.className = cls;
   side.append(el);
   return el;
+}
+const choices = {};
+const labels = {
+  bed: ['海盐', '格纹', '星幕'],
+  sofa: ['珊瑚', '青梨', '丝绒'],
+  chair: ['原木', '软凳', '高背'],
+  plant: ['阔叶', '仙人掌', '风铃花'],
+  lamp: ['暖阳', '藤编', '星灯'],
+  book: ['满架', '抽屉', '双门'],
+  wall: ['木框', '竖栅', '星纹'],
+  table: ['咖啡', '竹席', '星盘'],
+};
+function preview(el, k, style) {
+  let icon = document.createElement('canvas');
+  icon.width = 64;
+  icon.height = 36;
+  let ctx = icon.getContext('2d'),
+    a = { k, style, r: 0, x: 0, y: 0 },
+    [w, h] = size(a),
+    scale = Math.min(1.5, 60 / (20 * w), 34 / (20 * h));
+  ctx.translate(32 - 10 * w * scale, 18 - 10 * h * scale);
+  ctx.scale(scale, scale);
+  furniture(ctx, a);
+  el.prepend(icon);
 }
 function menu() {
   side.innerHTML =
@@ -137,17 +164,39 @@ function menu() {
         tool === k ? 'on' : '',
         g,
       );
-      let icon = document.createElement('canvas');
-      icon.width = 64;
-      icon.height = 36;
-      let ctx = icon.getContext('2d'),
-        a = { k, r: 0, x: 0, y: 0 },
-        [w, h] = size(a),
-        scale = Math.min(1.5, 60 / (20 * w), 34 / (20 * h));
-      ctx.translate(32 - 10 * w * scale, 18 - 10 * h * scale);
-      ctx.scale(scale, scale);
-      furniture(ctx, a);
-      el.prepend(icon);
+      preview(el, k, choices[k] ?? 0);
+    }
+    if (catalog[tool]) {
+      const title = document.createElement('b');
+      title.textContent =
+        catalog[tool][0] + (moving < 0 ? ' · 选择款式' : ' · 原地换款');
+      side.append(title);
+      const row = group('row styles');
+      labels[tool].forEach((label, i) => {
+        let el = button(
+          label,
+          () => {
+            choices[tool] = i;
+            if (moving >= 0) {
+              change({
+                items: data.items.map((a, n) =>
+                  n === moving ? { ...a, style: i } : a,
+                ),
+              });
+            }
+            hover = null;
+            menu();
+            msg(
+              moving >= 0
+                ? '已原地换款，Esc 结束选择'
+                : '已选择' + label + '，点击空地摆放',
+            );
+          },
+          (choices[tool] ?? 0) === i ? 'on' : '',
+          row,
+        );
+        preview(el, tool, i);
+      });
     }
     for (let pair of [
       [
@@ -206,7 +255,7 @@ function action(k) {
   if (k === 'empty') msg('房间已清空，可撤销');
 }
 function candidate() {
-  return { k: tool, x: hover[0], y: hover[1], r };
+  return { k: tool, style: choices[tool] ?? 0, x: hover[0], y: hover[1], r };
 }
 function others() {
   return data.items.filter((_, i) => i !== moving);
@@ -223,8 +272,24 @@ function draw() {
     box(c, a.x * 20 + 1, a.y * 20 + 3, w * 20, h * 20, '#55322642');
     furniture(c, a);
   }
-  if (!edit) avatar(c, pos[0] * 20 + 10, pos[1] * 20 + 18, dir);
-  else if (hover) {
+  if (moving >= 0) {
+    const item = data.items[moving],
+      [w, h] = size(item);
+    c.strokeStyle = '#fffa98';
+    c.lineWidth = 2;
+    c.strokeRect(item.x * 20 + 1, item.y * 20 + 1, w * 20 - 2, h * 20 - 2);
+  }
+  if (!edit) {
+    const [x, y] = stride ? stride.from : pos;
+    const f = stride?.progress ?? 1;
+    avatar(
+      c,
+      Math.round((x + (pos[0] - x) * f) * 20) + 10,
+      Math.round((y + (pos[1] - y) * f) * 20) + 18,
+      dir,
+      stride && f < 0.65 ? foot : 0,
+    );
+  } else if (hover) {
     if (catalog[tool]) {
       let a = candidate(),
         [w, h] = size(a);
@@ -267,12 +332,46 @@ v.onpointerleave = () => {
   hover = null;
   draw();
 };
+let stride = null,
+  foot = 3,
+  request = 0;
+const held = new Map();
+function stopWalk() {
+  cancelAnimationFrame(request);
+  stride = null;
+  held.clear();
+}
+window.onblur = () => {
+  stopWalk();
+  draw();
+};
+window.onkeyup = (e) => held.delete(e.key.toLowerCase());
+function tick(now) {
+  stride.progress = Math.min(1, Math.max(0, (now - stride.start) / 185));
+  if (stride.progress < 1) {
+    draw();
+    request = requestAnimationFrame(tick);
+    return;
+  }
+  stride = null;
+  if (held.size) walk(...Array.from(held.values()).at(-1));
+  else draw();
+}
 function walk(dx, dy) {
-  let x = pos[0] + dx,
+  if (stride) return;
+  const x = pos[0] + dx,
     y = pos[1] + dy;
   dir = dx < 0 ? 1 : dx > 0 ? 2 : dy > 0 ? 0 : 3;
   if (x === 6 && y === 8) return toggle();
-  if (fits(data.items, { k: 'chair', x, y, r: 0 })) pos = [x, y];
+  if (
+    !(x === door[0] && y === door[1]) &&
+    !fits(data.items, { k: 'chair', x, y, r: 0 })
+  )
+    return draw();
+  stride = { from: pos, start: performance.now(), progress: 0 };
+  pos = [x, y];
+  foot = 4 - foot;
+  request = requestAnimationFrame(tick);
   draw();
 }
 v.onclick = (e) => {
@@ -307,6 +406,8 @@ v.onclick = (e) => {
       moving = index;
       tool = data.items[index].k;
       r = data.items[index].r;
+      choices[tool] = data.items[index].style ?? 0;
+      hover = null;
       menu();
     }
   }
@@ -341,7 +442,10 @@ window.onkeydown = (e) => {
   }[k];
   if (d) {
     e.preventDefault();
-    walk(...d);
+    if (!e.repeat) {
+      held.set(k, d);
+      walk(...d);
+    }
   }
 };
 menu();

@@ -16,3 +16,8 @@ test('旋转后重新判断边界', () => {
   assert.ok(fits([], item(12, 0, 1)));
   assert.ok(!fits([], item(12, 6, 1)));
 });
+test('三种款式占地相同，旧存档仍能读取', () => {
+  for (const style of [undefined, 0, 1, 2])
+    assert.ok(valid([{ ...item(1, 2), style }]));
+  assert.ok(!valid([{ ...item(1, 2), style: 3 }]));
+});

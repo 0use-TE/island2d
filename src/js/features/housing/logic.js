@@ -36,6 +36,7 @@ export function hit(a, x, y) {
   return x >= a.x && y >= a.y && x < a.x + w && y < a.y + h;
 }
 export function fits(list, a) {
+  if (a.style !== undefined && ![0, 1, 2].includes(a.style)) return false;
   if (!Object.hasOwn(catalog, a.k) || ![a.x, a.y, a.r].every(Number.isInteger))
     return false;
   let [w, h] = size(a);

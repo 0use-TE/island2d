@@ -20,6 +20,126 @@ export function furniture(c, a) {
   c.rotate((a.r * Math.PI) / 2);
   let b = (...v) => box(c, ...v),
     p = (...v) => panel(c, ...v);
+  if (a.style === 1 || a.style === 2) {
+    const night = a.style === 2,
+      base = night ? '#453859' : '#976338',
+      accent = night ? '#8273bc' : '#79a253',
+      shine = night ? '#b5b5ee' : '#cce984',
+      trim = night ? '#ffc669' : '#ffe7a8';
+    function star(x, y) {
+      b(x - 2, y, 5, 1, trim);
+      b(x, y - 2, 1, 5, trim);
+    }
+    switch (a.k) {
+      case 'bed':
+        p(-27, -28, 54, 57, base, trim);
+        for (let x of [-24, 2])
+          p(x, -22, 22, 11, night ? '#ccc4ed' : cream, '#ffffff');
+        p(-26, -11, 52, 36, accent, shine);
+        if (night) {
+          for (let x of [-29, 23]) {
+            p(x, -30, 6, 60, base, trim);
+            b(x + 2, -26, 1, 50, gold);
+          }
+          for (let x = -17; x <= 17; x += 17) star(x, 6);
+          p(-27, -30, 54, 7, base, shine);
+        } else {
+          for (let x = -24; x < 25; x += 8) b(x, -8, 3, 30, shine);
+          for (let y = -7; y < 23; y += 8) b(-25, y, 50, 2, cream);
+          p(-28, 20, 56, 9, wood);
+        }
+        break;
+      case 'sofa':
+        p(-28, -9, 56, 18, base, trim);
+        if (night) {
+          for (let x = -22; x <= 22; x += 8) star(x, -5);
+          p(-23, -1, 46, 9, accent, shine);
+        } else for (let x of [-23, 1]) p(x, -7, 22, 14, accent, shine);
+        for (let x of [-30, 22]) p(x, -6, 8, 15, base, trim);
+        break;
+      case 'table':
+        if (night) {
+          p(-16, -9, 32, 18, base, trim);
+          p(-20, -6, 40, 12, base, shine);
+          star(0, 0);
+          star(-12, 0);
+          star(12, 0);
+        } else {
+          for (let x of [-18, 14]) p(x, -6, 4, 16, wood);
+          p(-20, -9, 40, 15, '#e1a65d');
+          for (let x = -17; x < 20; x += 5) b(x, -6, 1, 10, wood);
+          b(-6, -8, 12, 13, accent);
+          b(-3, -6, 6, 6, cream);
+        }
+        break;
+      case 'chair':
+        if (night) {
+          p(-7, -10, 14, 19, base, trim);
+          star(0, -5);
+          p(-9, -1, 18, 9, accent, shine);
+        } else {
+          for (let x of [-6, 3]) b(x, -5, 3, 14, ink);
+          p(-9, -6, 18, 12, accent, shine);
+          b(-6, -2, 12, 2, cream);
+        }
+        break;
+      case 'plant':
+        p(-6, 2, 12, 8, base, trim);
+        if (night) {
+          for (let x of [-6, 0, 6]) {
+            let y = x ? -3 : -7;
+            b(x, y, 2, 3 - y, '#59805c');
+            b(x - 3, y - 1, 7, 3, accent);
+            b(x - 1, y - 3, 3, 7, shine);
+            b(x, y, 2, 2, gold);
+          }
+        } else {
+          p(-3, -9, 7, 13, '#38855e', shine);
+          for (let x of [-8, 4]) p(x, -5, 5, 7, accent, shine);
+          b(-2, -10, 5, 3, '#f17a6e');
+        }
+        break;
+      case 'lamp':
+        p(-6, 6, 12, 4, base, trim);
+        b(-1, -4, 2, 11, base);
+        if (night) {
+          p(-8, -7, 16, 9, base, shine);
+          star(0, -3);
+          b(-5, -10, 10, 3, trim);
+          b(-4, 2, 8, 1, trim);
+        } else {
+          for (let y = 0; y < 10; y++)
+            b(-4 - (y >> 1), y - 10, 8 + 2 * (y >> 1), 1, y % 2 ? cream : gold);
+          b(-9, 0, 18, 2, wood);
+        }
+        break;
+      case 'wall':
+        p(-10, -10, 20, 20, base, trim);
+        if (night) {
+          p(-7, -7, 14, 14, accent, shine);
+          star(0, 0);
+        } else for (let x = -8; x < 9; x += 4) b(x, -7, 2, 15, '#e8b871');
+        break;
+      case 'book':
+        p(-20, -10, 40, 20, base, trim);
+        if (night) {
+          for (let x of [-18, 1]) {
+            p(x, -7, 17, 15, accent, shine);
+            star(x + 8, 0);
+          }
+        } else {
+          for (let x = -17; x < 2; x += 4)
+            b(x, -6, 3, 12 - (x % 3), x % 8 === -1 ? accent : cream);
+          for (let y of [-7, 0]) {
+            p(4, y, 14, 8, wood);
+            b(9, y + 3, 4, 1, cream);
+          }
+        }
+        break;
+    }
+    c.restore();
+    return;
+  }
   switch (a.k) {
     case 'bed':
       p(-29, -30, 58, 60, wood);
@@ -100,9 +220,9 @@ const person = charSheet(),
   ),
   flowers = Array.from({ length: 4 }, (_, i) => flower(i, 4)),
   houses = ROOFS.map((v) => house(v, true));
-export function avatar(c, x, y, dir) {
+export function avatar(c, x, y, dir, frame = 0) {
   box(c, x - 7, y - 2, 14, 3, '#36263455');
-  c.drawImage(person, 0, 32 * dir, 16, 32, x - 8, y - 30, 16, 32);
+  c.drawImage(person, 16 * frame, 32 * dir, 16, 32, x - 8, y - 30, 16, 32);
 }
 export function garden(c, roof) {
   let b = (...v) => box(c, ...v);
