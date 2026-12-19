@@ -47,6 +47,9 @@ const CSS = `
 .ab-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
 .ab-ctl button.on{background:#dff3eb;border-color:#98cfbd;color:#08765c;font-weight:650}
 .ab-ctl input[type=range]{flex:1;min-width:200px}
+.ab-sticky{position:sticky;top:-24px;z-index:2;background:#f6f8f7;padding:10px 0;margin:0 0 12px}
+.ab-head{display:flex;align-items:center;gap:12px}.ab-head .grow{flex:1}.ab-head h2{margin:0}.ab-ico{display:flex;gap:8px;align-items:center}
+.ab-body{display:flex;flex-wrap:wrap;gap:14px 26px;align-items:flex-end;margin-top:12px}.ab-held,.ab-anim{display:flex;gap:8px;align-items:flex-end}
 .ab-time{font:13px monospace;color:#49625c;min-width:190px}
 .ab-grid{display:grid;grid-template-columns:auto repeat(5,1fr);gap:8px 10px;align-items:center;margin-top:12px;font-size:13px}
 .ab-grid canvas{width:100% !important;height:auto !important;max-width:180px}
@@ -75,21 +78,83 @@ function phases(B) {
 }
 const ms = (B, u) => Math.round(u * B.dur * 1000);
 
-export function showBench(host, toolId) {
-  if (!styled) { styled = true; const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); }
-  const B = TOOLS.find(t => t.id === toolId) || TOOLS[0], hasItem = !!ITEMS[B.id];
-  const tools = A.toolArt(), held = tools[B.id], S = SWING[B.id], ph = phases(B);
-  const sheet = charSheet({ ...A.LOOK_DEF });
-  // 借 Renderer 的 swing() / person() 来画：它们只用到 this.b、this.art.tools 和镜头位置 cx/cy
-  const fake = { b: null, art: { tools }, cx: 0, cy: 0 };
-  const draw = (g, d, t) => {
+// 画工具动作的一帧：借 Renderer 的 swing() / person()，它们只用到 this.b、this.art.tools 和镜头位置 cx/cy
+let shared;
+function kit() {
+  if (!shared) {
+    const tools = A.toolArt();
+    shared = { tools, sheet: charSheet({ ...A.LOOK_DEF }), fake: { b: null, art: { tools }, cx: 0, cy: 0 }, iconOf: id => ITEMS[id] ? A.icon(id) : tools[id].up };
+  }
+  return shared;
+}
+function drawer(B) {
+  const { sheet, fake } = kit(), S = SWING[B.id];
+  return (g, d, t) => {
     grass(g); fake.b = g;
     const act = { tool: B.id, t, dur: B.dur, at: B.at };
     if (t >= B.dur) g.drawImage(sheet, 0, d * 34, 20, 34, X - 2, Y - 6, 20, 34);   // 两下之间站着
     else if (S) Renderer.prototype.swing.call(fake, sheet, X, Y, d, act);
     else Renderer.prototype.person.call(fake, sheet, X + 8, Y + 25, d, t < B.dur * .45 ? 4 : 5, act, null, 0);
   };
-  const iconOf = id => ITEMS[id] ? A.icon(id) : tools[id].up;
+}
+const style = () => { if (!styled) { styled = true; const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); } };
+
+// 播放控制（暂停、速度、逐帧、进度条），总览页和单个工具页共用。onTime(t) 每帧被调用，t 是从开始算起的秒数
+function player(ctl, loop, onTime) {
+  ctl.innerHTML = `<button data-k="play">❚❚ 暂停</button><button data-sp="1" class="on">1×</button><button data-sp=".5">½×</button><button data-sp=".25">¼×</button><button data-sp=".1">1/10×</button>
+    <button data-k="prev">‹ 上一帧</button><button data-k="next">下一帧 ›</button><input type="range" min="0" max="${loop}" step="${1 / 60}" value="0"><span class="ab-time"></span>`;
+  const q = k => ctl.querySelector(`[data-k=${k}]`), slider = ctl.querySelector('input'), now = ctl.querySelector('.ab-time');
+  let t = 0, speed = 1, running = true, last = performance.now();
+  const show = () => { slider.value = t; now.textContent = onTime(t) || ''; };
+  const setRun = r => { running = r; q('play').textContent = r ? '❚❚ 暂停' : '▷ 播放'; last = performance.now(); };
+  q('play').onclick = () => setRun(!running);
+  ctl.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { speed = +b.dataset.sp; ctl.querySelectorAll('[data-sp]').forEach(x => x.classList.toggle('on', x === b)); setRun(true); });
+  q('prev').onclick = () => { setRun(false); t = (t - 1 / 60 + loop) % loop; show(); };
+  q('next').onclick = () => { setRun(false); t = (t + 1 / 60) % loop; show(); };
+  slider.oninput = () => { setRun(false); t = +slider.value; show(); };
+  const tick = ms => {
+    if (!ctl.isConnected) return;   // 离开这页就停
+    if (running) { t = (t + (ms - last) / 1000 * speed) % loop; show(); }
+    last = ms; requestAnimationFrame(tick);
+  };
+  show(); requestAnimationFrame(tick);
+}
+const toolLink = id => { const q = new URLSearchParams({ view: 'anim', category: 'tools', tool: id }); return '/studio?' + q; };
+
+// 总览：所有工具一张卡片，图标、手持、四个方向的动作同时播放，一起比风格
+export function showOverview(host) {
+  style();
+  const { tools, iconOf } = kit();
+  const root = document.createElement('div'); root.className = 'ab'; host.replaceChildren(root); host.scrollTop = 0;
+  const loop = Math.max(...TOOLS.map(t => t.dur)) + .3;
+  root.innerHTML = `<div class="bar"><h1>全部工具</h1></div><p class="sub">游戏里现在的样子，全部直接调用游戏的绘制代码。所有动作同一刻开始，短的做完先站着；点「单独看」进去改。</p>
+    <div class="ab-ctl ab-sticky"></div><div id="ab-cards"></div>`;
+  const panes = [];
+  for (const B of TOOLS) {
+    const card = document.createElement('div'); card.className = 'ab-sec ab-card';
+    card.innerHTML = `<div class="ab-head"><div class="ab-ico"></div><div class="grow"><h2>${B.name}</h2><small>${B.verb} · ${B.dur * 1000} ms，第 ${ms(B, B.at)} ms 生效 · ${SWING[B.id] ? '挥动（swing）' : '举起 / 放下两帧'}</small></div><a href="${toolLink(B.id)}" data-tool="${B.id}">单独看 ›</a></div>
+      <div class="ab-body"><div class="ab-held"></div><div class="ab-anim"></div></div>`;
+    const ico = card.querySelector('.ab-ico');
+    for (const z of [1, 3]) { const c = cv(16, 16, z); c.getContext('2d').drawImage(iconOf(B.id), 0, 0); const w = document.createElement('div'); w.className = z === 1 ? 'ab-slot' : 'ab-check'; w.style.padding = '4px'; w.append(c); ico.append(w); }
+    for (const [n, k] of HELD) { const im = tools[B.id][k], c = cv(im.width, im.height, 2); c.getContext('2d').drawImage(im, 0, 0); const w = document.createElement('div'); w.className = 'ab-check'; w.style.padding = '3px'; w.append(c); card.querySelector('.ab-held').append(cell(w, n)); }
+    const draw = drawer(B);
+    for (const [n, d] of DIRS) { const c = cv(PW, PH, 2); card.querySelector('.ab-anim').append(cell(c, n)); panes.push([c.getContext('2d'), d, draw, B]); }
+    root.querySelector('#ab-cards').append(card);
+  }
+  root.addEventListener('click', e => {
+    const a = e.target.closest('a[data-tool]'); if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault(); history.pushState(null, '', a.href); dispatchEvent(new PopStateEvent('popstate'));
+  });
+  player(root.querySelector('.ab-ctl'), loop, t => {
+    for (const [g, d, draw] of panes) draw(g, d, t);   // 一起开始；短的做完就站着等
+    return `${Math.round(t * 1000)} ms`;
+  });
+}
+
+export function showBench(host, toolId) {
+  style();
+  const B = TOOLS.find(t => t.id === toolId) || TOOLS[0], hasItem = !!ITEMS[B.id];
+  const { tools, iconOf } = kit(), held = tools[B.id], S = SWING[B.id], ph = phases(B), draw = drawer(B);
 
   const root = document.createElement('div'); root.className = 'ab'; host.replaceChildren(root); host.scrollTop = 0;
   root.innerHTML = `<div class="bar"><h1>工具</h1></div><p class="sub">现在游戏里的样子，全部直接调用游戏的绘制代码。图标和手持图在 <code>art.js</code>（<code>toolIcon</code> / <code>tool</code> / <code>toolArt</code>），动作在 <code>render.js</code>（${S ? '<code>swing()</code>' : '<code>person()</code>'}）。</p>
@@ -99,8 +164,7 @@ export function showBench(host, toolId) {
   <div class="ab-sec" id="ab-held"><h2>拿在手里的样子</h2><p>走路、做动作时手上拿的四个方向${S ? '（挥砍时用的是「上」那张，旋转着画）' : ''}。</p><div class="ab-row"></div></div>
   <div class="ab-sec" id="ab-anim"><h2>${B.verb}动画</h2><p>一下 ${B.dur * 1000} 毫秒，第 ${ms(B, B.at)} 毫秒生效（出声音、地块变化）。两下之间站 0.3 秒，模拟连着做。</p>
     <div class="ab-row" id="ab-panes"></div>
-    <div class="ab-ctl"><button id="ab-play">❚❚ 暂停</button><button data-sp="1" class="on">1×</button><button data-sp=".5">½×</button><button data-sp=".25">¼×</button><button data-sp=".1">1/10×</button>
-      <button id="ab-prev">‹ 上一帧</button><button id="ab-next">下一帧 ›</button><input type="range" id="ab-t" min="0" max="${B.dur + .3}" step="${1 / 60}" value="0"><span class="ab-time" id="ab-now"></span></div></div>
+    <div class="ab-ctl"></div></div>
   <div class="ab-sec"><h2>关键帧</h2><p>${S ? '动作由五张关键帧拼成，每张停一段时间（像素游戏的做法，不是平滑转动）。' : '现在只有两张：举起、放下，工具贴在手上不转。'}下面是每张在四个方向的样子。</p><div class="ab-grid" id="ab-keys" style="grid-template-columns:auto repeat(${ph.length},1fr)"></div>
     ${S ? `<table><tr><th>关键帧</th><th>时间（毫秒）</th><th>工具角度</th><th>手举多高</th></tr>${ph.map(([n, a, b], i) => `<tr><td>${n}</td><td>${ms(B, a)}–${ms(B, b)}</td><td>${[S.raise, S.back, S.mid, S.hit, S.end][i]}°</td><td>${[.6, 1, .2, 0, 0][i]}</td></tr>`).join('')}</table>
     <p class="muted">角度：0° 是工具竖直朝上，正数往身前倒，负数往背后倒。背面方向最多画到 25°。</p>` : ''}</div>`;
@@ -158,20 +222,6 @@ export function showBench(host, toolId) {
 
   // 播放
   const panes = DIRS.map(([n, d]) => { const c = cv(PW, PH, 3); root.querySelector('#ab-panes').append(cell(c, n)); return [c.getContext('2d'), d]; });
-  const loop = B.dur + .3, slider = root.querySelector('#ab-t'), now = root.querySelector('#ab-now'), play = root.querySelector('#ab-play');
-  let t = 0, speed = 1, running = true, last = performance.now();
   const name = t => t >= B.dur ? '站着' : ph.find(([, a, b]) => t / B.dur >= a && t / B.dur < b)?.[0] || ph.at(-1)[0];
-  const show = () => { for (const [g, d] of panes) draw(g, d, t); slider.value = t; now.textContent = `${Math.round(t * 1000)} ms · ${name(t)}`; };
-  const setRun = r => { running = r; play.textContent = r ? '❚❚ 暂停' : '▷ 播放'; last = performance.now(); };
-  play.onclick = () => setRun(!running);
-  root.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { speed = +b.dataset.sp; root.querySelectorAll('[data-sp]').forEach(x => x.classList.toggle('on', x === b)); setRun(true); });
-  root.querySelector('#ab-prev').onclick = () => { setRun(false); t = (t - 1 / 60 + loop) % loop; show(); };
-  root.querySelector('#ab-next').onclick = () => { setRun(false); t = (t + 1 / 60) % loop; show(); };
-  slider.oninput = () => { setRun(false); t = +slider.value; show(); };
-  const tick = ms => {
-    if (!root.isConnected) return;   // 离开这页就停
-    if (running) { t = (t + (ms - last) / 1000 * speed) % loop; show(); }
-    last = ms; requestAnimationFrame(tick);
-  };
-  show(); requestAnimationFrame(tick);
+  player(root.querySelector('#ab-anim .ab-ctl'), B.dur + .3, t => { for (const [g, d] of panes) draw(g, d, t); return `${Math.round(t * 1000)} ms · ${name(t)}`; });
 }

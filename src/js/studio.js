@@ -188,7 +188,7 @@ const modules={
 let workspace='素材';
 const routes={
   素材:{view:'assets',pages:{全部素材:'all',自然:'nature',作物:'crops',建筑:'buildings',工具:'tools',物品:'items'}},
-  动画:{view:'anim',pages:{工具:'tools'}},
+  动画:{view:'anim',pages:{全部工具:'all',单个工具:'tools'}},
   角色:{view:'characters',pages:{角色编辑器:'creator',外观图鉴:'gallery'}},
   宠物:{view:'pets',pages:{全部宠物:'all',狗:'dog',猫:'cat',刺猬:'hedgehog',鸟:'bird',蛇:'snake'}},
   玩法:{view:'design',pages:{核心循环:'loop',合成树:'tree',全部系统:'systems',训练场:'sandbox','01 外观':'sys01','02 烹饪':'sys02','03 宠物':'sys03','04 采集':'sys04','05 钓鱼':'sys05','06 农业':'sys06','07 畜牧':'sys07','08 制作':'sys08','09 建造':'sys09','10 环境':'sys10','11 探索':'sys11','12 剧情':'sys12','13 图鉴':'sys13','14 社交':'sys14'},
@@ -294,7 +294,7 @@ function showWorkspace(key,page){
     return;
   }
   if(key==='动画'){
-    import('/js/animbench.js').then(m=>m.showBench($('story'),new URLSearchParams(location.search).get('tool'))).catch(()=>toast('动画页加载失败，请刷新后重试'));
+    import('/js/animbench.js').then(m=>(page==='全部工具'?m.showOverview($('story')):m.showBench($('story'),new URLSearchParams(location.search).get('tool')))).catch(()=>toast('动画页加载失败，请刷新后重试'));
     return;
   }
   if(story){showStory(page);return}
