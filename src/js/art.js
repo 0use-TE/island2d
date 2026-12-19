@@ -333,6 +333,10 @@ const AXE_HELD = [
 const PICK_HELD = [
   '.......OO.......', '....kkkhbkkk....', '..kkLWWEEWWLkk..', '.kLMMMDEEDMMMLk.', 'kLDDkkDEEDkkDDLk', 'kLkk..kDDk..kkLk', '.k....OabO....k.', '......OabO......',
   '......OabO......', '......OhbO......', '......OabO......', '......OrgO......', '......OgcO......', '......OrgO......', '......OgcO......', '.......OO.......'];
+// 镰刀拿在手里的样子（竖着、月牙往左弯过头顶，刀尖朝下，刀根套在铁箍里）
+const SICKLE_HELD = [
+  '....kkkk........', '..kkDDDDkk......', '.kLLLLMMDDk.....', '.kWWWWWLMDk.....', 'kWkkkkkWLMDk....', '.k.....kWLDk....', '......kEDkk.....', '......kEDk......',
+  '......OabO......', '......OhbO......', '......OabO......', '......OrgO......', '......OgcO......', '......OrgO......', '......OgcO......', '.......OO.......'];
 function tool(k) {
   const p = new P(16, 16), hd = '#7a5a3a', hl = '#a07a4a', m = '#9aa4ae', ml = '#d4dce2', md = '#5c6670';
   const handle = (x0, y0, y1) => { for (let y = y0; y <= y1; y++) { p.set(x0, y, hl); p.set(x0 + 1, y, hd); } };
@@ -346,23 +350,22 @@ function tool(k) {
   if (k === 'hoe') { handle(7, 3, 15); p.rect(3, 2, 6, 2, m); p.rect(3, 4, 2, 3, ml); p.rect(3, 2, 6, 1, ml); }
   else if (k === 'shovel') { handle(7, 6, 15); p.rect(5, 0, 6, 6, m); p.rect(5, 0, 2, 6, ml); p.rect(6, 6, 4, 1, md); p.rect(6, 14, 4, 2, hd); }
   else if (k === 'can') { p.rect(3, 6, 9, 7, '#5c8ec0'); p.rect(3, 6, 3, 7, '#8fb8e0'); p.rect(11, 7, 1, 6, '#3a6a9a'); p.line(12, 8, 15, 5, '#3a6a9a'); p.rect(5, 3, 5, 1, '#3a6a9a'); p.set(4, 4, '#3a6a9a'); p.set(10, 4, '#3a6a9a'); }
-  else if (k === 'sickle') { handle(7, 8, 15); for (const [x, y] of [[8, 7], [9, 6], [10, 5], [10, 4], [10, 3], [9, 2], [8, 1], [7, 1], [6, 1], [5, 2], [4, 2], [3, 3]]) p.set(x, y, m); for (const [x, y] of [[9, 5], [9, 4], [9, 3], [8, 2], [7, 2], [6, 2], [5, 3]]) p.set(x, y, ml); p.rect(6, 7, 4, 2, md); }
+  else if (k === 'sickle') { p.map(SICKLE_HELD, 0, 0, TOOL_PAL); return p; }   // 镰刀：和斧头同一套画法，手握在 (8,13)
   else if (k === 'hand') { const s = '#f0c49a', sd = '#c8946a'; p.rect(4, 7, 8, 7, s); for (const x of [4, 6, 8, 10]) p.rect(x, 3 + (x === 4 || x === 10 ? 1 : 0), 2, 5, s); p.rect(12, 8, 2, 4, s); p.line(11, 8, 11, 12, sd); for (const x of [5, 7, 9]) p.line(x + 1, 4, x + 1, 7, sd); p.rect(4, 13, 8, 1, sd); }
   else if (k === 'rod') { p.line(7, 15, 9, 0, '#8a5a32'); p.line(8, 15, 10, 0, '#b8844a'); p.rect(6, 12, 3, 2, '#3a3a3a'); }
   else if (k === 'basket') { p.rect(3, 8, 10, 6, '#b8864a'); p.rect(3, 8, 10, 1, '#dcae74'); p.line(4, 8, 8, 3, '#8a5a32'); p.line(12, 8, 8, 3, '#8a5a32'); }
   p.outline(PAL.ol); return p;
 }
-// 物品栏里的工具图标：斜 45° 摆放（手柄左下、工具头右上），比手里拿的竖直样子好认
-const IC = { a: '#d8a868', b: '#a06a3a', c: '#6a4022', g: '#4a2a18', w: '#ffffff', l: '#dfe6ea', m: '#a8b2ba', d: '#6c7680', k: '#454c56' };
-function handleDiag(p, x0, y0, x1, grip = 4) {      // 两格粗的斜木柄，从 (x0,y0) 往右上到 x1；靠下几格是缠皮条的握把
-  for (let i = 0; x0 + i <= x1; i++) { const x = x0 + i, y = y0 - i, g = i < grip; p.set(x, y, g ? (i % 2 ? IC.c : IC.b) : IC.a); p.set(x + 1, y, g ? IC.g : IC.b); p.set(x, y + 1, g ? IC.g : IC.c); }
-}
+// 物品栏里的工具图标：斜 45° 摆放（手柄左下、工具头右上），比手里拿的竖直样子好认。都是在 Studio 里逐像素定的，三件的柄一模一样
 const AXE_ICON = [
   '................', '................', '.........kk.OO..', '........kDEkbO..', '........kDEMMkk.', '........kDMMMMLk', '........kEEMMLWk', '.......OakEELWk.',
   '......OabkELWk..', '.....OhbO.kWk...', '....OabO...k....', '...OgcO.........', '..OrgO..........', '.OgcO...........', 'OrgO............', '.OO.............'];
 const PICK_ICON = [
   '................', '.......kkkk.....', '......kLWWLkOO..', '.....kLMMMLWacO.', '......kkDDMLWk..', '........kkDMLWk.', '........OhkDMWk.', '.......OabOkDLWk',
   '......OabO..kDLk', '.....OhbO...kLk.', '....OabO.....k..', '...OgcO.........', '..OrgO..........', '.OgcO...........', 'OrgO............', '.OO.............'];
+const SICKLE_ICON = [
+  '.....kkkkk......', '....kDDDDDk.....', '...kLLLLLLDk....', '..kWWWkkWWLDk...', '.kWkkk..kkWLDk..', '.kWk.....kkWLk..', '..k.....kEWLk...', '.......kEDLk....',
+  '......OakOk.....', '.....OhbO.......', '....OabO........', '...OgcO.........', '..OrgO..........', '.OgcO...........', 'OrgO............', '.OO.............'];
 export function toolIcon(k) {
   const p = new P(16, 16);
   if (k === 'axe') {
@@ -375,14 +378,8 @@ export function toolIcon(k) {
     p.map(PICK_ICON, 0, 0, TOOL_PAL); return p;
   }
   if (k === 'sickle') {
-    handleDiag(p, 2, 13, 7);
-    for (let a = -.35; a <= 3.5; a += .02) {                          // 镰刀：一弯月牙，刃口在里侧发亮，越往尖越细
-      const t = (a + .35) / 3.85, r = 5, cx = 8.3, cy = 7, x = cx + Math.cos(a) * r, y = cy - Math.sin(a) * r;
-      p.set(Math.round(x), Math.round(y), IC.m);
-      if (t < .8) p.set(Math.round(cx + Math.cos(a) * (r - 1)), Math.round(cy - Math.sin(a) * (r - 1)), t < .55 ? IC.l : IC.w);
-      if (t < .5) p.set(Math.round(cx + Math.cos(a) * (r + 1)), Math.round(cy - Math.sin(a) * (r + 1)), IC.d);
-    }
-    p.rect(8, 7, 2, 2, IC.k);                                         // 刀和柄接在一起的铁箍
+    // 镰刀：在 Studio 里定的（「镰刀 2 · 大月牙」）。柄和斧头一样；刀身一弯月牙，中间宽、刀尖细，刃口在里侧发亮，刀根套在铁箍里
+    p.map(SICKLE_ICON, 0, 0, TOOL_PAL); return p;
   }
   p.outline(PAL.ol); return p;
 }
@@ -397,6 +394,7 @@ export function toolArt() {
   // 不可枚举：素材库会把 up/right/down/left 一张张列出来，这组挥动图不混进去
   Object.defineProperty(o.axe, 'swing', { value: toolSwing(AXE_HELD, AXE_ICON, [1.5, 5], [13, 8]) });
   Object.defineProperty(o.pick, 'swing', { value: toolSwing(PICK_HELD, PICK_ICON, [1.5, 5.5], [13.5, 9.5]) });
+  Object.defineProperty(o.sickle, 'swing', { value: toolSwing(SICKLE_HELD, SICKLE_ICON, [1.5, 4.5], [2.5, 5.5], true) });
   return o;
 }
 
@@ -405,12 +403,15 @@ export function toolArt() {
 // 每张记下双手握在哪（g）和砍中的地方（e：斧头是刃口中间，镐是往前的那个尖），图里的坐标、可以是半格，跟着图一起转、翻。
 // 侧面的名字是「朝右砍时斧柄和竖直朝上的夹角」：b 往后 45°、0 竖直、45 往前上、90 水平往前、135 往前下。
 const shorten = rows => ['................', '................', '................', ...rows.slice(0, 10), ...rows.slice(13)];   // 柄指向镜头或远处时看着短一截：抽掉中间三行柄
-// held：竖着的手持图（头朝上、手握 (8,13)）；icon：斜 45° 的背包图标（柄和斧头一样）；eh、ei：两张图里砍中的地方
-function toolSwing(held, icon, eh, ei) {
+// held：竖着的手持图（头朝上、手握 (8,13)）；icon：斜 45° 的背包图标（柄和斧头一样）；eh、ei：两张图里砍中的地方。
+// flip：图标里工具头弯向柄的另一边（镰刀）时，先沿柄的方向翻过来，不然挥到 45° 那帧刀身会突然翻到另一侧
+function toolSwing(held, icon, eh, ei, flip = false) {
   const pose = (rows, g, e) => ({ p: new P(16, 16).map(rows, 0, 0, TOOL_PAL), g, e });
   const cw = o => ({ p: o.p.rot90(), g: [16 - o.g[1], o.g[0]], e: [16 - o.e[1], o.e[0]] });     // 顺时针转 90°
   const fl = o => ({ p: o.p.flip(), g: [16 - o.g[0], o.g[1]], e: [16 - o.e[0], o.e[1]] });       // 左右翻
-  const V = pose(held, [8, 13.5], eh), I = pose(icon, [3, 13.5], ei), S = pose(shorten(held), [8, 13.5], [eh[0], eh[1] + 3]);
+  const V = pose(held, [8, 13.5], eh), S = pose(shorten(held), [8, 13.5], [eh[0], eh[1] + 3]);
+  let I = pose(icon, [3, 13.5], ei);
+  if (flip) I = fl(cw(cw(cw(I))));                                                               // 沿柄的斜线翻：(x, y) → (16 - y, 16 - x)
   const VR = fl(V);                                                                              // 竖着、刃（尖）朝前（右）
   const side = { b: cw(cw(cw(I))), 0: VR, 45: I, 90: cw(VR), 135: cw(I) };
   const white = q => { const w = new P(16, 16); for (let i = 0; i < 256; i++) if (q.d[i]) w.d[i] = pc('#ffffff'); return w.canvas(); };   // 白色剪影，挥动时当残影用

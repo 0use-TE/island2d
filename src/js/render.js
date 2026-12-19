@@ -6,7 +6,7 @@ import { charSheet } from './farmer.js';
 import { ITEMS } from './ui.js';
 // 抡起来用的工具，每个关键帧的角度：举起、举过头顶、挥到一半、砍中、收回（度，0 是竖直朝上，正数往前）
 export const SWING = { axe: { raise: -20, back: -45, mid: 45, hit: 125, end: 95 }, pick: { raise: -15, back: -55, mid: 40, hit: 130, end: 100 } };
-// 斧头、镐的挥动：参考像素农场游戏的做法。工具不旋转，每个关键帧换一张画好角度的图（见 art.js 的 toolSwing）；
+// 斧头、镐、镰刀的挥动：参考像素农场游戏的做法。工具不旋转，每个关键帧换一张画好角度的图（见 art.js 的 toolSwing）；
 // 身体只用两种动作帧：4 举手、5 双手前伸，手的位置照这两帧里手画在哪，所以双手一直握在柄上。
 // 节奏：举起 → 举过头顶停住蓄力（最久）→ 下劈一闪而过 → 砍中停住、身子一顶、出火星和碎屑（斧头木屑、镐碎石）→ 收回。
 // 每个方向五帧，每帧：[身体帧, 工具图（null = 被身体挡住看不见）, 手的位置 hx, hy（相对人物 X, Y）, 工具画在身体前面？]
@@ -17,7 +17,13 @@ export const SWING_KEYS = {
   down: [[4, 'up', 8, 0, 0], [4, 'up', 8, -1, 0], [4, 'sup', 8, 6, 1], [5, 'down', 8, 16.5, 1], [5, 'down', 8, 15.5, 1]],
   up: [[4, 'up', 8, 0, 0], [4, 'up', 8, -1, 0], [5, null, 8, 16.5, 0], [5, 'sup', 8, 1.5, 0], [5, 'sup', 8, 2.5, 0]],
 };
-SWING_KEYS.left = SWING_KEYS.right.map(([f, t, hx, hy, fr]) => [f, 'L' + t.slice(1), 16 - hx, hy, fr]);
+const mirror = keys => keys.map(([f, t, hx, hy, fr]) => [f, 'L' + t.slice(1), 16 - hx, hy, fr]);
+SWING_KEYS.left = mirror(SWING_KEYS.right);
+// 镰刀割草：正面、背面和砍的一样；侧面不往前劈，而是从脑后拉过来、往前下方横扫，扫到脚前的草，割到时溅几点草屑
+export const SWEEP_KEYS = { ...SWING_KEYS, names: ['举起', '往后拉', '横扫', '割到', '收回'],
+  right: [[4, 'R0', 2, 6, 1], [4, 'Rb', 2, 5, 0], [5, 'R90', 11.5, 15.5, 1], [5, 'R135', 11.5, 16.5, 1], [5, 'R135', 10.5, 16.5, 1]] };
+SWEEP_KEYS.left = mirror(SWEEP_KEYS.right);
+export const keysFor = tool => tool === 'sickle' ? SWEEP_KEYS : SWING_KEYS;
 
 const DN = ['down', 'left', 'right', 'up'];
 const AMB = [[0, 58, 68, 128], [4.6, 58, 68, 128], [5.6, 140, 116, 150], [6.4, 255, 200, 165], [7.4, 255, 255, 255], [16.8, 255, 255, 255], [18, 255, 218, 176], [19, 222, 156, 142], [20, 104, 100, 158], [21, 58, 68, 128], [24, 58, 68, 128]];
@@ -281,7 +287,7 @@ export class Renderer {
   }
   person(sheet, x, y, d, f, act, fishing, oy) {
     const b = this.b, X = Math.round(x - 8 - this.cx), Y = Math.round(y - 25 - this.cy + oy), tl = this.art.tools;
-    if (act?.tool && SWING[act.tool]) return this.swing(sheet, X, Y, d, act);
+    if (act?.tool && (SWING[act.tool] || tl[act.tool]?.swing)) return this.swing(sheet, X, Y, d, act);
     const tool = act?.tool ? tl[act.tool] : fishing ? tl.rod : null;
     let tp = null;
     if (tool) {
@@ -345,10 +351,10 @@ export class Renderer {
       b.fillRect(hx - k, hy, k * 2 + 1, 1); b.fillRect(hx, hy - k, 1, k * 2 + 1);
     }
   }
-  // 按 SWING_KEYS 画一帧（斧头、镐）。k：第几个关键帧；时间分段和旧的一样，act.at 是砍中的时刻
+  // 按 SWING_KEYS / SWEEP_KEYS 画一帧（斧头、镐、镰刀）。k：第几个关键帧；时间分段和旧的一样，act.at 是砍中的时刻
   swingPose(sheet, X, Y, d, act) {
     const b = this.b, P = this.art.tools[act.tool].swing, A = act.at ?? .55, u = Math.min(1, act.t / act.dur);
-    const keys = SWING_KEYS[['down', 'left', 'right', 'up'][d]], ends = [A * .3, A * .8, A, A + .25, 1];
+    const keys = keysFor(act.tool)[['down', 'left', 'right', 'up'][d]], ends = [A * .3, A * .8, A, A + .25, 1];
     let k = 0; while (k < 4 && u >= ends[k]) k++;
     const hit = k === 3 ? 1 - (u - A) / .25 : 0, side = d === 1 || d === 2, dir = d === 1 ? -1 : 1;
     const nudge = hit > .5 ? 1 : 0;                                                     // 砍中那一下身子往前一顶
@@ -365,9 +371,9 @@ export class Renderer {
     if (cur[4]) tool(cur, 1);
     if (hit > .2 && cur[1]) {                                                         // 砍中的地方一颗火星，几粒碎屑往外蹦
       const [x, y] = at(cur), e = P[cur[1]].e, ex = Math.round(x + e[0]), ey = Math.round(y + e[1]), s = hit > .7 ? 2 : 1, t = 1 - hit;
-      const pick = act.tool === 'pick';
-      b.fillStyle = pick ? '#fff3b0' : '#ffffff'; b.fillRect(ex - s, ey, s * 2 + 1, 1); b.fillRect(ex, ey - s, 1, s * 2 + 1);
-      b.fillStyle = pick ? '#9a9aa8' : '#c98a3e';
+      const FX = { pick: ['#fff3b0', '#9a9aa8'], sickle: ['#ffffff', '#e2f59a'] }, [spark, chip] = FX[act.tool] || ['#ffffff', '#c98a3e'];   // 火星、碎屑的颜色；镰刀是刀尖一闪、溅浅色草屑（深绿在草地上看不见）
+      if (spark) { b.fillStyle = spark; b.fillRect(ex - s, ey, s * 2 + 1, 1); b.fillRect(ex, ey - s, 1, s * 2 + 1); }
+      b.fillStyle = chip;
       for (const [vx, vy] of [[3, -5], [-2, -6], [5, -2]]) b.fillRect(Math.round(ex + (side ? dir : 1) * vx * t * 2), Math.round(ey + vy * t * 2 + 9 * t * t), 1, 1);
     }
   }
