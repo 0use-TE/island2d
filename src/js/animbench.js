@@ -41,21 +41,15 @@ export const ICON_DRAFTS = {
       '......OabO.kMMLk', '.....OhbO..kMMLk', '....OabO...kWWWk', '...OgcO.....kkk.', '..OrgO..........', '.OgcO...........', 'OrgO............', '.OO.............'], { own: true }],
   ],
   can: [
-    ['水壶 A · 矮胖铁皮', '矮胖宽肚，从斜上方能看到壶口；把手是背后一个空心圈；壶嘴短粗往右上翘，莲蓬头张开', [
-      '................', '................', '................', '................', '.............kk.', '......kkkk..kWWk', '.....kLLLLkkLWWk', '..kkkLkkkkEkkLWk',
-      '.kLLkWWWWMMkkLLk', 'kL.kLWMMMMEDkLMk', 'kL.kLWMMMMEDLMk.', 'kM.kLWMMMMEDMk..', 'kM.kLMMMMMEDk...', '.kEEkEEEEEDk....', '..kk.kkkkkk.....', '................'], { own: true }],
-    ['水壶 B · 矮胖蓝漆', '和 A 一样，刷蓝漆', [
-      '................', '................', '................', '................', '.............kk.', '......kkkk..kyyk', '.....kxxxxkkxyyk', '..kkkxkkkkvkkxyk',
-      '.kxxkyyyywwkkxxk', 'kx.kxywwwwvukxwk', 'kx.kxywwwwvuxwk.', 'kw.kxywwwwvuwk..', 'kw.kxwwwwwvuk...', '.kvvkvvvvvuk....', '..kk.kkkkkk.....', '................'], { own: true }],
-    ['水壶 C · 矮胖铜', '和 A 一样，铜色', [
-      '................', '................', '................', '................', '.............kk.', '......kkkk..kJJk', '.....kjjjjkkjJJk', '..kkkjkkkkfkkjJk',
-      '.kjjkJJJJiikkjjk', 'kj.kjJiiiifekjik', 'kj.kjJiiiifejik.', 'ki.kjJiiiifeik..', 'ki.kjiiiiifek...', '.kffkfffffek....', '..kk.kkkkkk.....', '................'], { own: true }],
-    ['水壶 D · 铁皮小嘴', '莲蓬头不张开，壶嘴细一点', [
-      '................', '................', '................', '................', '................', '......kkkk....k.', '.....kLLLLk..kWk', '..kkkLkkkkEk.kWk',
-      '.kLLkWWWWMMkkLLk', 'kL.kLWMMMMEDkLMk', 'kL.kLWMMMMEDLMk.', 'kM.kLWMMMMEDMk..', 'kM.kLMMMMMEDk...', '.kEEkEEEEEDk....', '..kk.kkkkkk.....', '................'], { own: true }],
-    ['水壶 E · 蓝漆小嘴', '和 D 一样，刷蓝漆', [
-      '................', '................', '................', '................', '................', '......kkkk....k.', '.....kxxxxk..kyk', '..kkkxkkkkvk.kyk',
-      '.kxxkyyyywwkkxxk', 'kx.kxywwwwvukxwk', 'kx.kxywwwwvuxwk.', 'kw.kxywwwwvuwk..', 'kw.kxwwwwwvuk...', '.kvvkvvvvvuk....', '..kk.kkkkkk.....', '................'], { own: true }],
+    ['水壶 A · 铁皮', '矮胖宽肚、斜上方看得到壶口；把手是贴在壶身中段的小圈（一格粗、中间空两格）；壶嘴短，往右平伸，头上翘一个小莲蓬', [
+      '................', '................', '................', '................', '................', '......kkkk....k.', '.....kLLLLk..kWk', '....kLWkkWEkkLWk',
+      '.kk.kWWWWMMkLLLk', 'kWkkLWMMMMEDMMEk', 'kL.kLWMMMMEDkkk.', 'kM.kLWMMMMEDk...', 'kMkkLMMMMMEDk...', '.kk.kEEEEEDk....', '.....kkkkkk.....', '................'], { own: true }],
+    ['水壶 B · 蓝漆', '和 A 一样，刷蓝漆', [
+      '................', '................', '................', '................', '................', '......kkkk....k.', '.....kxxxxk..kyk', '....kxykkyvkkxyk',
+      '.kk.kyyyywwkxxxk', 'kykkxywwwwvuwwvk', 'kx.kxywwwwvukkk.', 'kw.kxywwwwvuk...', 'kwkkxwwwwwvuk...', '.kk.kvvvvvuk....', '.....kkkkkk.....', '................'], { own: true }],
+    ['水壶 C · 铜', '和 A 一样，铜色', [
+      '................', '................', '................', '................', '................', '......kkkk....k.', '.....kjjjjk..kJk', '....kjJkkJfkkjJk',
+      '.kk.kJJJJiikjjjk', 'kJkkjJiiiifeiifk', 'kj.kjJiiiifekkk.', 'ki.kjJiiiifek...', 'kikkjiiiiifek...', '.kk.kfffffek....', '.....kkkkkk.....', '................'], { own: true }],
   ],
 };
 // 自带描边的配色：铁用深灰紫勾边（k），木头用深棕勾边（O），不再统一套一圈黑边
