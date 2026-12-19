@@ -345,14 +345,14 @@ const HOE_HELD = [
 const SHOVEL_HELD = [
   '.......kk.......', '......kWWk......', '.....kLWWDk.....', '....kLLMMMDk....', '....kLLMMMDk....', '....kLLMMDDk....', '.....kkEDkk.....', '......kEDk......',
   '......OabO......', '......OhbO......', '......OabO......', '......OrgO......', '......OgcO......', '......OrgO......', '......OgcO......', '.......OO.......'];
-// 水壶（在 Studio 里定的「水壶 A · 铁皮」）：侧面看、壶嘴朝右；把手是背后贴着壶身中段的小圈。背包图标和手上拿的是同一张
+// 水壶（定的「水壶 A · 铁皮」，后来加高一圈，在快捷栏里不显小）：侧面看、壶嘴朝右；把手是背后贴着壶身中段的小圈。背包图标和手上拿的是同一张
 const CAN_ICON = [
-  '................', '................', '................', '................', '................', '......kkkk....k.', '.....kLLLLk..kWk', '....kLWkkWEkkLWk',
-  '.kk.kWWWWMMkLLLk', 'kWkkLWMMMMEDMMEk', 'kL.kLWMMMMEDkkk.', 'kM.kLWMMMMEDk...', 'kMkkLMMMMMEDk...', '.kk.kEEEEEDk....', '.....kkkkkk.....', '................'];
+  '................', '................', '................', '................', '......kkkk......', '.....kLLLLk.....', '....kLWkkWEk..k.', '....kWWWWMMk.kWk',
+  '.kkkLWMMMMEDkLWk', 'kWkkLWMMMMEDLLLk', 'kL.kLWMMMMEDMMEk', 'kL.kLWMMMMEDkkk.', 'kMkkLWMMMMEDk...', '.kkkLMMMMMEDk...', '....kEEEEEDk....', '.....kkkkkk.....'];
 // 浇水时倾斜的那张：每一列往下错半格（像素保持干净），莲蓬头改成朝右下
 const CAN_TILT = [
-  '................', '................', '................', '......k.........', '.k...kLkk.......', 'kWk.kLWLLk......', 'kL.kLWWkkLk.....', 'kM.kLWMWWWEk....',
-  'kMkkLWMMMMMkkkk.', '.k.kLWMMMMEkLLLk', '....kMMMMMEDMLWk', '....kEEMMMEDkMWk', '.....kkEEMEDkkLk', '.......kkEDDk.k.', '.........kkk....', '................'];
+  '................', '................', '......k.........', '.....kLkk.......', '.k..kLWLLk......', 'kWkkLWWkkLk.....', 'kL.kLWMWWWEk....', 'kL.kLWMMMMMk....',
+  'kMkkLWMMMMEk....', '.k.kLWMMMMEDkkk.', '...kLWMMMMEDLLLk', '....kMMMMMEDMLWk', '....kEEMMMEDkMWk', '.....kkEEMEDkkLk', '.......kkEDDk.k.', '.........kkk....'];
 function tool(k) {
   const p = new P(16, 16);
   if (k === 'axe') {         // 斧头：竖着拿，刃朝左。和背包图标同一套画法（自带描边，见 AXE_HELD），挥砍时手握在 (8,13)
@@ -457,7 +457,7 @@ function canPour() {
   const white = q => { const w = new P(16, 16); for (let i = 0; i < 256; i++) if (q.d[i]) w.d[i] = pc('#ffffff'); return w.canvas(); };
   const mk = (rows, g, e) => { const a = new P(16, 16).map(rows, 0, 0, TOOL_PAL), b = a.flip();
     return [{ c: a.canvas(), w: white(a), g, e }, { c: b.canvas(), w: white(b), g: [16 - g[0], g[1]], e: [16 - e[0], e[1]] }]; };
-  const [R0, L0] = mk(CAN_ICON, [1.5, 10.5], [15, 7]), [R30, L30] = mk(CAN_TILT, [1.5, 6.5], [15, 13]);
+  const [R0, L0] = mk(CAN_ICON, [1.5, 10.5], [15, 7]), [R30, L30] = mk(CAN_TILT, [1.5, 6.5], [15, 14]);
   return { R0, L0, R30, L30 };
 }
 
