@@ -41,24 +41,21 @@ export const ICON_DRAFTS = {
       '......OabO.kMMLk', '.....OhbO..kMMLk', '....OabO...kWWWk', '...OgcO.....kkk.', '..OrgO..........', '.OgcO...........', 'OrgO............', '.OO.............'], { own: true }],
   ],
   can: [
-    ['水壶 1 · 铁皮', '侧面看：直筒壶身、腰上一道箍，把手从壶顶往后拱再接回壶身（中间空心），壶嘴从右下斜着往上，头上一块莲蓬', [
-      '................', '................', '..kkkkk.........', '.kLLLLLk........', 'kM....Mkk.......', 'kM...kLLEkk...k.', 'kM.kLLLLLLEk.kLk', 'kM.kLWMMMEDkkLWk',
-      'kM.kLWMMMEDkkLWk', 'kM.kMLEEEDDkkLMk', '.kEELWMMMEDkLEk.', '..kkLWMMMEDLEk..', '...kLWMMMEDMk...', '...kLWMMMEDk....', '...kEEEEEEDk....', '....kkkkkkk.....'], { own: true }],
-    ['水壶 2 · 蓝漆', '和 1 一样，刷蓝漆，一看就和水有关', [
-      '................', '................', '..kkkkk.........', '.kxxxxxk........', 'kw....wkk.......', 'kw...kxxvkk...k.', 'kw.kxxxxxxvk.kxk', 'kw.kxywwwvukkxyk',
-      'kw.kxywwwvukkxyk', 'kw.kwxvvvuukkxwk', '.kvvxywwwvukxvk.', '..kkxywwwvuxvk..', '...kxywwwvuwk...', '...kxywwwvuk....', '...kvvvvvvuk....', '....kkkkkkk.....'], { own: true }],
-    ['水壶 3 · 绿漆', '和 1 一样，刷绿漆，像园艺用的', [
-      '................', '................', '..kkkkk.........', '.ktttttk........', 'ks....skk.......', 'ks...kttqkk...k.', 'ks.kttttttqk.ktk', 'ks.ktzsssqpkktzk',
-      'ks.ktzsssqpkktzk', 'ks.kstqqqppkktsk', '.kqqtzsssqpktqk.', '..kktzsssqptqk..', '...ktzsssqpsk...', '...ktzsssqpk....', '...kqqqqqqpk....', '....kkkkkkk.....'], { own: true }],
-    ['水壶 4 · 铜圆肚', '壶身收圆，铜色', [
-      '................', '................', '..kkkkk.........', '.kjjjjjk........', 'ki....ikk.......', 'ki...kjjfk....k.', 'ki..kjjjjfk..kjk', 'ki.kjJiiifekkjJk',
-      'ki.kjJiiifekkjJk', 'ki.kjJiiifekkjik', '.kffjJiiifekjfk.', '..kkjJiiifejfk..', '...kjjiiifeik...', '...kjjiiifek....', '....kjjifek.....', '.....kkkkk......'], { own: true }],
-    ['水壶 5 · 铁皮圆肚', '壶身收圆，铁皮', [
-      '................', '................', '..kkkkk.........', '.kLLLLLk........', 'kM....Mkk.......', 'kM...kLLEk....k.', 'kM..kLLLLEk..kLk', 'kM.kLWMMMEDkkLWk',
-      'kM.kLWMMMEDkkLWk', 'kM.kLWMMMEDkkLMk', '.kEELWMMMEDkLEk.', '..kkLWMMMEDLEk..', '...kLLMMMEDMk...', '...kLLMMMEDk....', '....kLLMEDk.....', '.....kkkkk......'], { own: true }],
-    ['水壶 6 · 蓝漆圆肚', '壶身收圆，蓝漆', [
-      '................', '................', '..kkkkk.........', '.kxxxxxk........', 'kw....wkk.......', 'kw...kxxvk....k.', 'kw..kxxxxvk..kxk', 'kw.kxywwwvukkxyk',
-      'kw.kxywwwvukkxyk', 'kw.kxywwwvukkxwk', '.kvvxywwwvukxvk.', '..kkxywwwvuxvk..', '...kxxwwwvuwk...', '...kxxwwwvuk....', '....kxxwvuk.....', '.....kkkkk......'], { own: true }],
+    ['水壶 A · 矮胖铁皮', '矮胖宽肚，从斜上方能看到壶口；把手是背后一个空心圈；壶嘴短粗往右上翘，莲蓬头张开', [
+      '................', '................', '................', '................', '.............kk.', '......kkkk..kWWk', '.....kLLLLkkLWWk', '..kkkLkkkkEkkLWk',
+      '.kLLkWWWWMMkkLLk', 'kL.kLWMMMMEDkLMk', 'kL.kLWMMMMEDLMk.', 'kM.kLWMMMMEDMk..', 'kM.kLMMMMMEDk...', '.kEEkEEEEEDk....', '..kk.kkkkkk.....', '................'], { own: true }],
+    ['水壶 B · 矮胖蓝漆', '和 A 一样，刷蓝漆', [
+      '................', '................', '................', '................', '.............kk.', '......kkkk..kyyk', '.....kxxxxkkxyyk', '..kkkxkkkkvkkxyk',
+      '.kxxkyyyywwkkxxk', 'kx.kxywwwwvukxwk', 'kx.kxywwwwvuxwk.', 'kw.kxywwwwvuwk..', 'kw.kxwwwwwvuk...', '.kvvkvvvvvuk....', '..kk.kkkkkk.....', '................'], { own: true }],
+    ['水壶 C · 矮胖铜', '和 A 一样，铜色', [
+      '................', '................', '................', '................', '.............kk.', '......kkkk..kJJk', '.....kjjjjkkjJJk', '..kkkjkkkkfkkjJk',
+      '.kjjkJJJJiikkjjk', 'kj.kjJiiiifekjik', 'kj.kjJiiiifejik.', 'ki.kjJiiiifeik..', 'ki.kjiiiiifek...', '.kffkfffffek....', '..kk.kkkkkk.....', '................'], { own: true }],
+    ['水壶 D · 铁皮小嘴', '莲蓬头不张开，壶嘴细一点', [
+      '................', '................', '................', '................', '................', '......kkkk....k.', '.....kLLLLk..kWk', '..kkkLkkkkEk.kWk',
+      '.kLLkWWWWMMkkLLk', 'kL.kLWMMMMEDkLMk', 'kL.kLWMMMMEDLMk.', 'kM.kLWMMMMEDMk..', 'kM.kLMMMMMEDk...', '.kEEkEEEEEDk....', '..kk.kkkkkk.....', '................'], { own: true }],
+    ['水壶 E · 蓝漆小嘴', '和 D 一样，刷蓝漆', [
+      '................', '................', '................', '................', '................', '......kkkk....k.', '.....kxxxxk..kyk', '..kkkxkkkkvk.kyk',
+      '.kxxkyyyywwkkxxk', 'kx.kxywwwwvukxwk', 'kx.kxywwwwvuxwk.', 'kw.kxywwwwvuwk..', 'kw.kxwwwwwvuk...', '.kvvkvvvvvuk....', '..kk.kkkkkk.....', '................'], { own: true }],
   ],
 };
 // 自带描边的配色：铁用深灰紫勾边（k），木头用深棕勾边（O），不再统一套一圈黑边
