@@ -341,9 +341,12 @@ const SICKLE_HELD = [
 const HOE_HELD = [
   '................', '.......OO.......', '...kkkkhbO......', '..kLMMMEDk......', '..kLMDkEDk......', '..kLMDkabO......', '..kLMDkabO......', '..kLMDkabO......',
   '..kWWWkabO......', '...kkkOhbO......', '......OabO......', '......OrgO......', '......OgcO......', '......OrgO......', '......OgcO......', '.......OO.......'];
+// 铲子拿在手里的样子（竖着、铲头接在柄上往上收成尖，尖上一道亮边）
+const SHOVEL_HELD = [
+  '.......kk.......', '......kWWk......', '.....kLWWDk.....', '....kLLMMMDk....', '....kLLMMMDk....', '....kLLMMDDk....', '.....kkEDkk.....', '......kEDk......',
+  '......OabO......', '......OhbO......', '......OabO......', '......OrgO......', '......OgcO......', '......OrgO......', '......OgcO......', '.......OO.......'];
 function tool(k) {
-  const p = new P(16, 16), hd = '#7a5a3a', hl = '#a07a4a', m = '#9aa4ae', ml = '#d4dce2', md = '#5c6670';
-  const handle = (x0, y0, y1) => { for (let y = y0; y <= y1; y++) { p.set(x0, y, hl); p.set(x0 + 1, y, hd); } };
+  const p = new P(16, 16);
   if (k === 'axe') {         // 斧头：竖着拿，刃朝左。和背包图标同一套画法（自带描边，见 AXE_HELD），挥砍时手握在 (8,13)
     p.map(AXE_HELD, 0, 0, TOOL_PAL); return p;
   }
@@ -351,7 +354,7 @@ function tool(k) {
     p.map(PICK_HELD, 0, 0, TOOL_PAL); return p;
   }
   if (k === 'hoe') { p.map(HOE_HELD, 0, 0, TOOL_PAL); return p; }   // 锄头：和斧头同一套画法，手握在 (8,13)
-  else if (k === 'shovel') { handle(7, 6, 15); p.rect(5, 0, 6, 6, m); p.rect(5, 0, 2, 6, ml); p.rect(6, 6, 4, 1, md); p.rect(6, 14, 4, 2, hd); }
+  else if (k === 'shovel') { p.map(SHOVEL_HELD, 0, 0, TOOL_PAL); return p; }   // 铲子：和斧头同一套画法，手握在 (8,13)
   else if (k === 'can') { p.rect(3, 6, 9, 7, '#5c8ec0'); p.rect(3, 6, 3, 7, '#8fb8e0'); p.rect(11, 7, 1, 6, '#3a6a9a'); p.line(12, 8, 15, 5, '#3a6a9a'); p.rect(5, 3, 5, 1, '#3a6a9a'); p.set(4, 4, '#3a6a9a'); p.set(10, 4, '#3a6a9a'); }
   else if (k === 'sickle') { p.map(SICKLE_HELD, 0, 0, TOOL_PAL); return p; }   // 镰刀：和斧头同一套画法，手握在 (8,13)
   else if (k === 'hand') { const s = '#f0c49a', sd = '#c8946a'; p.rect(4, 7, 8, 7, s); for (const x of [4, 6, 8, 10]) p.rect(x, 3 + (x === 4 || x === 10 ? 1 : 0), 2, 5, s); p.rect(12, 8, 2, 4, s); p.line(11, 8, 11, 12, sd); for (const x of [5, 7, 9]) p.line(x + 1, 4, x + 1, 7, sd); p.rect(4, 13, 8, 1, sd); }
@@ -372,6 +375,9 @@ const SICKLE_ICON = [
 const HOE_ICON = [
   '................', '................', '............OO..', '...........kack.', '..........kEDMLk', '.........kEDMMLk', '........OhkkMMLk', '.......OabOkMMLk',
   '......OabO.kMMLk', '.....OhbO..kMMLk', '....OabO...kWWWk', '...OgcO.....kkk.', '..OrgO..........', '.OgcO...........', 'OrgO............', '.OO.............'];
+const SHOVEL_ICON = [
+  '............kkk.', '...........kLWWk', '..........kLLMMk', '.........kLLMMMk', '..........kMMMDk', '.........kEDMDk.', '........Ohkkkk..', '.......OabO.....',
+  '......OabO......', '.....OhbO.......', '....OabO........', '...OgcO.........', '..OrgO..........', '.OgcO...........', 'OrgO............', '.OO.............'];
 export function toolIcon(k) {
   const p = new P(16, 16);
   if (k === 'axe') {
@@ -391,9 +397,13 @@ export function toolIcon(k) {
     // 锄头：在 Studio 里定的（「锄头 4 · 宽刃」）。柄和斧头一样斜着；刀片三格宽、竖直往下（对齐像素格，不歪），最下面一道亮刃口，柄头露一点木头
     p.map(HOE_ICON, 0, 0, TOOL_PAL); return p;
   }
+  if (k === 'shovel') {
+    // 铲子：在 Studio 里定的（「铲子 4 · 小尖头」）。柄和斧头一样；铲头接在柄的延长线上，两边是整齐的 45° 台阶，往前收成尖
+    p.map(SHOVEL_ICON, 0, 0, TOOL_PAL); return p;
+  }
   p.outline(PAL.ol); return p;
 }
-const ICON_DIAG = ['axe', 'pick', 'sickle', 'hoe'];
+const ICON_DIAG = ['axe', 'pick', 'sickle', 'hoe', 'shovel'];
 const TOOL_ICONS = ['axe', 'pick', 'hoe', 'can', 'sickle', 'shovel'];
 export function toolArt() {
   const o = {};
@@ -406,10 +416,11 @@ export function toolArt() {
   Object.defineProperty(o.pick, 'swing', { value: toolSwing(PICK_HELD, PICK_ICON, [1.5, 5.5], [13.5, 9.5]) });
   Object.defineProperty(o.sickle, 'swing', { value: toolSwing(SICKLE_HELD, SICKLE_ICON, [1.5, 4.5], [2.5, 5.5], true) });
   Object.defineProperty(o.hoe, 'swing', { value: toolSwing(HOE_HELD, HOE_ICON, [4.5, 8.5], [13.5, 10.5]) });
+  Object.defineProperty(o.shovel, 'swing', { value: toolSwing(SHOVEL_HELD, SHOVEL_ICON, [8, 1.5], [14, 1.5]) });
   return o;
 }
 
-// 抡斧头、镐、镰刀、锄头用的几张图。像素游戏的做法：工具不做任意角度的旋转（转出来的像素会糊、会歪），
+// 抡斧头、镐、镰刀、锄头、铲子用的几张图。像素游戏的做法：工具不做任意角度的旋转（转出来的像素会糊、会歪），
 // 而是只用竖着的手持图和斜 45° 的背包图标，转 90°、左右翻，拼出挥动时需要的每个角度。
 // 每张记下双手握在哪（g）和砍中的地方（e：斧头是刃口中间，镐是往前的那个尖），图里的坐标、可以是半格，跟着图一起转、翻。
 // 侧面的名字是「朝右砍时斧柄和竖直朝上的夹角」：b 往后 45°、0 竖直、45 往前上、90 水平往前、135 往前下。
