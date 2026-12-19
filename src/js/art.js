@@ -322,19 +322,20 @@ export function charSheet(look = {}, opt = {}) {
   return sheet.canvas();
 }
 // ---------------------------------------------------------------- 工具（手柄朝下、头朝上，16×16）
+const AXE_PAL = { k: '#2b2733', D: '#4d4a5c', E: '#5f5c70', M: '#7d7b8f', L: '#b3b5c6', W: '#eef1f6',
+  O: '#3a1f10', c: '#6b3a18', b: '#9c5b25', a: '#c98a3e', h: '#e6ad5c', g: '#4a2a18', r: '#7a4a28' };
+// 斧头拿在手里的样子（竖着、刃朝左），其他三个方向由 toolArt 转出来
+const AXE_HELD = [
+  '.k.....OO.......', 'kWkk..khbk......', 'kWLLkkEDDEk.....', 'kWLMMEDDDEEk....', 'kWLMMEDDDEEk....', 'kWLMEEDDDEEk....', 'kWLEEEDDDEk.....', 'kWLkkkkabk......',
+  'kWk...OabO......', '.k....OhbO......', '......OabO......', '......OrgO......', '......OgcO......', '......OrgO......', '......OgcO......', '.......OO.......'];
 function tool(k) {
   const p = new P(16, 16), hd = '#7a5a3a', hl = '#a07a4a', m = '#9aa4ae', ml = '#d4dce2', md = '#5c6670';
   const handle = (x0, y0, y1) => { for (let y = y0; y <= y1; y++) { p.set(x0, y, hl); p.set(x0 + 1, y, hd); } };
   const grip = (y0, y1) => { for (let y = y0; y <= y1; y++) { p.set(7, y, y % 2 ? '#6a4228' : '#8a5a34'); p.set(8, y, y % 2 ? '#3e2414' : '#5a3820'); } p.set(7, 15, '#3e2414'); p.set(8, 15, '#2a180c'); };   // 缠着皮条的握把
-  if (k === 'axe') {         // 斧头：刃口外张成弧形，刃边磨得发亮；背后一小块锤背；木楔从斧眼上面露出来
-    handle(7, 0, 15); grip(11, 14); p.set(7, 0, '#c89a5a'); p.set(8, 0, hl);
-    for (let x = 1; x <= 6; x++) {                                    // 刃：靠柄窄、刃口宽，上下两个角往外翘
-      const hh = 1.2 + (6 - x) ** 1.5 * .22, top = Math.round(4.5 - hh), bot = Math.round(4.5 + hh);
-      for (let y = top; y <= bot; y++) p.set(x, y, x === 1 ? '#ffffff' : x === 2 ? ml : x === 6 ? md : y === top ? ml : y >= bot - 1 ? md : m);
-    }
-    p.rect(9, 3, 2, 3, m); p.set(9, 3, ml); p.set(10, 3, ml); p.rect(9, 5, 2, 1, md);   // 方方的锤背
-    p.set(6, 4, '#3a3f46');                                            // 铆钉
-  } else if (k === 'pick') {  // 镐：一根两头尖、往下弯的铁条，中间铁箍套在柄上
+  if (k === 'axe') {         // 斧头：竖着拿，刃朝左。和背包图标同一套画法（自带描边，见 AXE_HELD），挥砍时手握在 (8,13)
+    p.map(AXE_HELD, 0, 0, AXE_PAL); return p;
+  }
+  if (k === 'pick') {  // 镐：一根两头尖、往下弯的铁条，中间铁箍套在柄上
     handle(7, 3, 15); grip(11, 14);
     for (let x = 0; x <= 15; x++) {
       const d = Math.abs(x - 7.5) / 7.5, y0 = Math.round(1 + d * d * 4), th = d > .8 ? 1 : 2;
@@ -357,8 +358,6 @@ const IC = { a: '#d8a868', b: '#a06a3a', c: '#6a4022', g: '#4a2a18', w: '#ffffff
 function handleDiag(p, x0, y0, x1, grip = 4) {      // 两格粗的斜木柄，从 (x0,y0) 往右上到 x1；靠下几格是缠皮条的握把
   for (let i = 0; x0 + i <= x1; i++) { const x = x0 + i, y = y0 - i, g = i < grip; p.set(x, y, g ? (i % 2 ? IC.c : IC.b) : IC.a); p.set(x + 1, y, g ? IC.g : IC.b); p.set(x, y + 1, g ? IC.g : IC.c); }
 }
-const AXE_PAL = { k: '#2b2733', D: '#4d4a5c', E: '#5f5c70', M: '#7d7b8f', L: '#b3b5c6', W: '#eef1f6',
-  O: '#3a1f10', c: '#6b3a18', b: '#9c5b25', a: '#c98a3e', h: '#e6ad5c', g: '#4a2a18', r: '#7a4a28' };
 const AXE_ICON = [
   '................', '................', '.........kk.OO..', '........kDEkbO..', '........kDEMMkk.', '........kDMMMMLk', '........kEEMMLWk', '.......OakEELWk.',
   '......OabkELWk..', '.....OhbO.kWk...', '....OabO...k....', '...OgcO.........', '..OrgO..........', '.OgcO...........', 'OrgO............', '.OO.............'];
