@@ -3,7 +3,7 @@
 // 放在 /js/ 下而不是 studio-*.js：服务器只放行固定几个 studio 文件名，加新文件要重启服务器。
 import * as A from './art.js';
 import { charSheet } from './farmer.js';
-import { Renderer, SWING, keysFor } from './render.js';
+import { Renderer, SWING, keysFor, keyEnds } from './render.js';
 import { ITEMS } from './ui.js';
 
 // 每样工具：动作时长和砍中时刻（和 actions.js 里 act(dur, tool, fn, at) 一致）。顺序就是页面顶上切换栏的顺序。
@@ -39,17 +39,6 @@ export const ICON_DRAFTS = {
     ['锄头 F · 不露木头', '和现在一样，只是柄头不露出来', [
       '................', '................', '................', '...........kkkk.', '..........kEDMLk', '.........kEDMMLk', '........OhkkMMLk', '.......OabOkMMLk',
       '......OabO.kMMLk', '.....OhbO..kMMLk', '....OabO...kWWWk', '...OgcO.....kkk.', '..OrgO..........', '.OgcO...........', 'OrgO............', '.OO.............'], { own: true }],
-  ],
-  can: [
-    ['水壶 A · 铁皮', '矮胖宽肚、斜上方看得到壶口；把手是贴在壶身中段的小圈（一格粗、中间空两格）；壶嘴短，往右平伸，头上翘一个小莲蓬', [
-      '................', '................', '................', '................', '................', '......kkkk....k.', '.....kLLLLk..kWk', '....kLWkkWEkkLWk',
-      '.kk.kWWWWMMkLLLk', 'kWkkLWMMMMEDMMEk', 'kL.kLWMMMMEDkkk.', 'kM.kLWMMMMEDk...', 'kMkkLMMMMMEDk...', '.kk.kEEEEEDk....', '.....kkkkkk.....', '................'], { own: true }],
-    ['水壶 B · 蓝漆', '和 A 一样，刷蓝漆', [
-      '................', '................', '................', '................', '................', '......kkkk....k.', '.....kxxxxk..kyk', '....kxykkyvkkxyk',
-      '.kk.kyyyywwkxxxk', 'kykkxywwwwvuwwvk', 'kx.kxywwwwvukkk.', 'kw.kxywwwwvuk...', 'kwkkxwwwwwvuk...', '.kk.kvvvvvuk....', '.....kkkkkk.....', '................'], { own: true }],
-    ['水壶 C · 铜', '和 A 一样，铜色', [
-      '................', '................', '................', '................', '................', '......kkkk....k.', '.....kjjjjk..kJk', '....kjJkkJfkkjJk',
-      '.kk.kJJJJiikjjjk', 'kJkkjJiiiifeiifk', 'kj.kjJiiiifekkk.', 'ki.kjJiiiifek...', 'kikkjiiiiifek...', '.kk.kfffffek....', '.....kkkkkk.....', '................'], { own: true }],
   ],
 };
 // 自带描边的配色：铁用深灰紫勾边（k），木头用深棕勾边（O），不再统一套一圈黑边
@@ -106,10 +95,10 @@ function grass(g) {
 function phases(B) {
   const at = B.at;
   const nm = kit().tools[B.id]?.swing ? keysFor(B.id).names : ['举起', '举过头顶', '挥到一半', '砍中', '收回'];
-  return SWING[B.id] || kit().tools[B.id]?.swing ? [[nm[0], 0, at * .3], [nm[1], at * .3, at * .8], [nm[2], at * .8, at], [nm[3], at, at + .25], [nm[4], at + .25, 1]]
+  return SWING[B.id] || kit().tools[B.id]?.swing ? keyEnds(B.id, at).map((e, i, E) => [nm[i], i ? E[i - 1] : 0, e])
     : [['举起', 0, .45], ['放下', .45, 1]];
 }
-const POSE_NAME = { R0: '竖直', Rb: '往后斜 45°', R45: '往前斜 45°', R90: '水平往前', R135: '往前下斜' };   // 斧头、镐、镰刀每帧用哪张图（见 render.js 的 SWING_KEYS / SWEEP_KEYS）
+const POSE_NAME = { R0: '竖直', Rb: '往后斜 45°', R45: '往前斜 45°', R90: '水平往前', R135: '往前下斜', R30: '倾斜（倒水）' };   // 斧头、镐、镰刀每帧用哪张图（见 render.js 的 SWING_KEYS / SWEEP_KEYS）
 const ms = (B, u) => Math.round(u * B.dur * 1000);
 
 // 画工具动作的一帧：借 Renderer 的 swing() / person()，它们只用到 this.b、this.art.tools 和镜头位置 cx/cy

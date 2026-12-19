@@ -345,6 +345,14 @@ const HOE_HELD = [
 const SHOVEL_HELD = [
   '.......kk.......', '......kWWk......', '.....kLWWDk.....', '....kLLMMMDk....', '....kLLMMMDk....', '....kLLMMDDk....', '.....kkEDkk.....', '......kEDk......',
   '......OabO......', '......OhbO......', '......OabO......', '......OrgO......', '......OgcO......', '......OrgO......', '......OgcO......', '.......OO.......'];
+// 水壶（在 Studio 里定的「水壶 A · 铁皮」）：侧面看、壶嘴朝右；把手是背后贴着壶身中段的小圈。背包图标和手上拿的是同一张
+const CAN_ICON = [
+  '................', '................', '................', '................', '................', '......kkkk....k.', '.....kLLLLk..kWk', '....kLWkkWEkkLWk',
+  '.kk.kWWWWMMkLLLk', 'kWkkLWMMMMEDMMEk', 'kL.kLWMMMMEDkkk.', 'kM.kLWMMMMEDk...', 'kMkkLMMMMMEDk...', '.kk.kEEEEEDk....', '.....kkkkkk.....', '................'];
+// 浇水时倾斜的那张：每一列往下错半格（像素保持干净），莲蓬头改成朝右下
+const CAN_TILT = [
+  '................', '................', '................', '......k.........', '.k...kLkk.......', 'kWk.kLWLLk......', 'kL.kLWWkkLk.....', 'kM.kLWMWWWEk....',
+  'kMkkLWMMMMMkkkk.', '.k.kLWMMMMEkLLLk', '....kMMMMMEDMLWk', '....kEEMMMEDkMWk', '.....kkEEMEDkkLk', '.......kkEDDk.k.', '.........kkk....', '................'];
 function tool(k) {
   const p = new P(16, 16);
   if (k === 'axe') {         // 斧头：竖着拿，刃朝左。和背包图标同一套画法（自带描边，见 AXE_HELD），挥砍时手握在 (8,13)
@@ -355,7 +363,7 @@ function tool(k) {
   }
   if (k === 'hoe') { p.map(HOE_HELD, 0, 0, TOOL_PAL); return p; }   // 锄头：和斧头同一套画法，手握在 (8,13)
   else if (k === 'shovel') { p.map(SHOVEL_HELD, 0, 0, TOOL_PAL); return p; }   // 铲子：和斧头同一套画法，手握在 (8,13)
-  else if (k === 'can') { p.rect(3, 6, 9, 7, '#5c8ec0'); p.rect(3, 6, 3, 7, '#8fb8e0'); p.rect(11, 7, 1, 6, '#3a6a9a'); p.line(12, 8, 15, 5, '#3a6a9a'); p.rect(5, 3, 5, 1, '#3a6a9a'); p.set(4, 4, '#3a6a9a'); p.set(10, 4, '#3a6a9a'); }
+  else if (k === 'can') { p.map(CAN_ICON, 0, 0, TOOL_PAL); return p; }
   else if (k === 'sickle') { p.map(SICKLE_HELD, 0, 0, TOOL_PAL); return p; }   // 镰刀：和斧头同一套画法，手握在 (8,13)
   else if (k === 'hand') { const s = '#f0c49a', sd = '#c8946a'; p.rect(4, 7, 8, 7, s); for (const x of [4, 6, 8, 10]) p.rect(x, 3 + (x === 4 || x === 10 ? 1 : 0), 2, 5, s); p.rect(12, 8, 2, 4, s); p.line(11, 8, 11, 12, sd); for (const x of [5, 7, 9]) p.line(x + 1, 4, x + 1, 7, sd); p.rect(4, 13, 8, 1, sd); }
   else if (k === 'rod') { p.line(7, 15, 9, 0, '#8a5a32'); p.line(8, 15, 10, 0, '#b8844a'); p.rect(6, 12, 3, 2, '#3a3a3a'); }
@@ -397,13 +405,14 @@ export function toolIcon(k) {
     // 锄头：在 Studio 里定的（「锄头 4 · 宽刃」）。柄和斧头一样斜着；刀片三格宽、竖直往下（对齐像素格，不歪），最下面一道亮刃口，柄头露一点木头
     p.map(HOE_ICON, 0, 0, TOOL_PAL); return p;
   }
+  if (k === 'can') { p.map(CAN_ICON, 0, 0, TOOL_PAL); return p; }
   if (k === 'shovel') {
     // 铲子：在 Studio 里定的（「铲子 4 · 小尖头」）。柄和斧头一样；铲头接在柄的延长线上，两边是整齐的 45° 台阶，往前收成尖
     p.map(SHOVEL_ICON, 0, 0, TOOL_PAL); return p;
   }
   p.outline(PAL.ol); return p;
 }
-const ICON_DIAG = ['axe', 'pick', 'sickle', 'hoe', 'shovel'];
+const ICON_DIAG = ['axe', 'pick', 'sickle', 'hoe', 'shovel', 'can'];
 const TOOL_ICONS = ['axe', 'pick', 'hoe', 'can', 'sickle', 'shovel'];
 export function toolArt() {
   const o = {};
@@ -417,6 +426,7 @@ export function toolArt() {
   Object.defineProperty(o.sickle, 'swing', { value: toolSwing(SICKLE_HELD, SICKLE_ICON, [1.5, 4.5], [2.5, 5.5], true) });
   Object.defineProperty(o.hoe, 'swing', { value: toolSwing(HOE_HELD, HOE_ICON, [4.5, 8.5], [13.5, 10.5]) });
   Object.defineProperty(o.shovel, 'swing', { value: toolSwing(SHOVEL_HELD, SHOVEL_ICON, [8, 1.5], [14, 1.5]) });
+  Object.defineProperty(o.can, 'swing', { value: canPour() });
   return o;
 }
 
@@ -441,6 +451,15 @@ function toolSwing(held, icon, eh, ei, flip = false) {
   const out = { up: fin(V), down: fin(cw(cw(V))), sup: fin(S), sdown: fin(cw(cw(S))) };
   for (const [k, o] of Object.entries(side)) { out['R' + k] = fin(o); out['L' + k] = fin(fl(o)); }
   return out;
+}
+
+// 浇水用的几张：R0 端平（壶嘴朝前）、R30 倾斜；L 开头的是朝左的镜像。g：手握的把手，e：莲蓬头出水的地方
+function canPour() {
+  const white = q => { const w = new P(16, 16); for (let i = 0; i < 256; i++) if (q.d[i]) w.d[i] = pc('#ffffff'); return w.canvas(); };
+  const mk = (rows, g, e) => { const a = new P(16, 16).map(rows, 0, 0, TOOL_PAL), b = a.flip();
+    return [{ c: a.canvas(), w: white(a), g, e }, { c: b.canvas(), w: white(b), g: [16 - g[0], g[1]], e: [16 - e[0], e[1]] }]; };
+  const [R0, L0] = mk(CAN_ICON, [1.5, 10.5], [15, 7]), [R30, L30] = mk(CAN_TILT, [1.5, 6.5], [15, 13]);
+  return { R0, L0, R30, L30 };
 }
 
 // ---------------------------------------------------------------- 树

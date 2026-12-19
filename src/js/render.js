@@ -6,7 +6,7 @@ import { charSheet } from './farmer.js';
 import { ITEMS } from './ui.js';
 // 抡起来用的工具，每个关键帧的角度：举起、举过头顶、挥到一半、砍中、收回（度，0 是竖直朝上，正数往前）
 export const SWING = { axe: { raise: -20, back: -45, mid: 45, hit: 125, end: 95 }, pick: { raise: -15, back: -55, mid: 40, hit: 130, end: 100 } };
-// 斧头、镐、镰刀、锄头、铲子的动作：参考像素农场游戏的做法。工具不旋转，每个关键帧换一张画好角度的图（见 art.js 的 toolSwing）；
+// 斧头、镐、镰刀、锄头、铲子、水壶的动作：参考像素农场游戏的做法。工具不旋转，每个关键帧换一张画好角度的图（见 art.js 的 toolSwing）；
 // 身体只用两种动作帧：4 举手、5 双手前伸，手的位置照这两帧里手画在哪，所以双手一直握在柄上。
 // 节奏：举起 → 举过头顶停住蓄力（最久）→ 下劈一闪而过 → 砍中停住、身子一顶、出火星和碎屑（斧头木屑、镐碎石）→ 收回。
 // 每个方向五帧，每帧：[身体帧, 工具图（null = 被身体挡住看不见）, 手的位置 hx, hy（相对人物 X, Y）, 工具画在身体前面？]
@@ -33,7 +33,15 @@ export const DIG_KEYS = { names: ['提起', '提高', '铲下去', '铲进土里
   down: [[5, 'down', 8, 14.5, 1], [5, 'down', 8, 12.5, 1], [5, 'down', 8, 16.5, 1], [5, 'down', 8, 17.5, 1], [5, 'sdown', 8, 16.5, 1]],
   up: [[5, 'sup', 8, 4.5, 0], [5, 'sup', 8, 2.5, 0], [5, 'sup', 8, 5.5, 0], [5, 'sup', 8, 6.5, 0], [5, 'sup', 8, 3.5, 0]] };
 DIG_KEYS.left = mirror(DIG_KEYS.right);
-const KEYS = { sickle: SWEEP_KEYS, hoe: HOE_KEYS, shovel: DIG_KEYS };
+// 水壶浇水：手握背后的把手、壶嘴朝前。提起来 → 端平 → 往前倾 → 倾着浇一会儿（莲蓬头往下滴水）→ 放回去
+export const POUR_KEYS = { names: ['提起', '端平', '倾斜', '浇水', '放下'],
+  right: [[5, 'R0', 11.5, 17.5, 1], [5, 'R0', 11.5, 15.5, 1], [5, 'R30', 11.5, 15.5, 1], [5, 'R30', 11.5, 15.5, 1], [5, 'R0', 11.5, 16.5, 1]],
+  down: [[5, 'R0', 3, 17.5, 1], [5, 'R0', 3, 15.5, 1], [5, 'R30', 3, 15.5, 1], [5, 'R30', 3, 15.5, 1], [5, 'R0', 3, 16.5, 1]],
+  up: [[5, 'R0', 3, 14.5, 0], [5, 'R0', 3, 12.5, 0], [5, 'R30', 3, 12.5, 0], [5, 'R30', 3, 12.5, 0], [5, 'R0', 3, 13.5, 0]] };
+POUR_KEYS.left = mirror(POUR_KEYS.right);
+const KEYS = { sickle: SWEEP_KEYS, hoe: HOE_KEYS, shovel: DIG_KEYS, can: POUR_KEYS };
+// 五个关键帧各自在哪一刻结束（0～1）。A：生效的时刻。浇水慢慢倒，倾着的那帧长一些
+export const keyEnds = (tool, A) => tool === 'can' ? [A * .3, A * .6, A * .8, Math.min(.92, A + .4), 1] : [A * .3, A * .8, A, A + .25, 1];
 export const keysFor = tool => KEYS[tool] || SWING_KEYS;
 
 const DN = ['down', 'left', 'right', 'up'];
@@ -365,21 +373,30 @@ export class Renderer {
   // 按 SWING_KEYS / SWEEP_KEYS 画一帧（斧头、镐、镰刀）。k：第几个关键帧；时间分段和旧的一样，act.at 是砍中的时刻
   swingPose(sheet, X, Y, d, act) {
     const b = this.b, P = this.art.tools[act.tool].swing, A = act.at ?? .55, u = Math.min(1, act.t / act.dur);
-    const keys = keysFor(act.tool)[['down', 'left', 'right', 'up'][d]], ends = [A * .3, A * .8, A, A + .25, 1];
+    const pour = act.tool === 'can';                                                    // 浇水：没有残影、不往前顶
+    const keys = keysFor(act.tool)[['down', 'left', 'right', 'up'][d]], ends = keyEnds(act.tool, A);
     let k = 0; while (k < 4 && u >= ends[k]) k++;
-    const hit = k === 3 ? 1 - (u - A) / .25 : 0, side = d === 1 || d === 2, dir = d === 1 ? -1 : 1;
+    const hit = k === 3 && !pour ? 1 - (u - A) / .25 : 0, side = d === 1 || d === 2, dir = d === 1 ? -1 : 1;
     const nudge = hit > .5 ? 1 : 0;                                                     // 砍中那一下身子往前一顶
     const bx = X + (side ? dir * nudge : 0), by = Y + (d === 0 ? nudge : d === 3 ? -nudge : 0);
     const at = ([, t, hx, hy]) => { const o = P[t]; return [Math.round(bx + hx - o.g[0]), Math.round(by + hy - o.g[1])]; };
     const tool = (key, alpha) => { if (!key[1]) return; const [x, y] = at(key); if (alpha < 1) { b.save(); b.globalAlpha = alpha; } b.drawImage(alpha < 1 ? P[key[1]].w : P[key[1]].c, x, y); if (alpha < 1) b.restore(); };
     const cur = keys[k];
     // 残影：下劈和刚砍中时，上一张斧头的位置留一道淡白的影子，看着有速度
-    const ghost = k === 2 ? keys[1] : k === 3 && hit > .6 ? keys[2] : null;
+    const ghost = pour ? null : k === 2 ? keys[1] : k === 3 && hit > .6 ? keys[2] : null;
+    const water = () => {                                                              // 莲蓬头往下滴水：几道水珠一直往下落（壶在身后时先画，被身子挡住）
+      if (!pour || k !== 3) return;
+      const [x, y] = at(cur), e = P[cur[1]].e, ex = Math.round(x + e[0]), ey = Math.round(y + e[1]), ph = u * 60;
+      for (let i = 0; i < 4; i++) { const fy = (ph + i * 2.5) % 10, fx = ex + (i % 2 ? 1 : -1) * (i > 1 ? 2 : 0) + (side ? dir * Math.round(fy * .2) : 0);
+        b.fillStyle = i % 2 ? '#8fd0ff' : '#e4f6ff'; b.fillRect(fx, Math.round(ey + fy), 1, 2); }
+    };
     if (ghost && !ghost[4]) tool(ghost, .4);
     if (!cur[4]) tool(cur, 1);
+    if (!cur[4]) water();
     b.drawImage(sheet, cur[0] * 20, d * 34, 20, 34, bx - 2, by - 6, 20, 34);
     if (ghost && ghost[4]) tool(ghost, .4);
     if (cur[4]) tool(cur, 1);
+    if (cur[4]) water();
     if (hit > .2 && cur[1]) {                                                         // 砍中的地方一颗火星，几粒碎屑往外蹦
       const [x, y] = at(cur), e = P[cur[1]].e, ex = Math.round(x + e[0]), ey = Math.round(y + e[1]), s = hit > .7 ? 2 : 1, t = 1 - hit;
       const FX = { pick: ['#fff3b0', '#9a9aa8'], sickle: ['#ffffff', '#e2f59a'], hoe: [null, '#8a5a34'], shovel: [null, '#8a5a34'] }, [spark, chip] = FX[act.tool] || ['#ffffff', '#c98a3e'];   // 火星、碎屑的颜色；镰刀是刀尖一闪、溅浅色草屑（深绿在草地上看不见）；锄头、铲子只溅土
