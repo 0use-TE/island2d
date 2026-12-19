@@ -322,29 +322,28 @@ export function charSheet(look = {}, opt = {}) {
   return sheet.canvas();
 }
 // ---------------------------------------------------------------- 工具（手柄朝下、头朝上，16×16）
-const AXE_PAL = { k: '#2b2733', D: '#4d4a5c', E: '#5f5c70', M: '#7d7b8f', L: '#b3b5c6', W: '#eef1f6',
+// 重画过的工具（斧头、镐）共用一套颜色：铁用深灰紫勾边，木头用深棕勾边
+const TOOL_PAL = { k: '#2b2733', D: '#4d4a5c', E: '#5f5c70', M: '#7d7b8f', L: '#b3b5c6', W: '#eef1f6',
   O: '#3a1f10', c: '#6b3a18', b: '#9c5b25', a: '#c98a3e', h: '#e6ad5c', g: '#4a2a18', r: '#7a4a28' };
 // 斧头拿在手里的样子（竖着、刃朝左），其他三个方向由 toolArt 转出来
 const AXE_HELD = [
   '.k.....OO.......', 'kWkk..khbk......', 'kWLLkkEDDEk.....', 'kWLMMEDDDEEk....', 'kWLMMEDDDEEk....', 'kWLMEEDDDEEk....', 'kWLEEEDDDEk.....', 'kWLkkkkabk......',
   'kWk...OabO......', '.k....OhbO......', '......OabO......', '......OrgO......', '......OgcO......', '......OrgO......', '......OgcO......', '.......OO.......'];
+// 镐拿在手里的样子（竖着、铁头横在柄顶、两头往下弯成尖，柄头从铁头上面露一点）
+const PICK_HELD = [
+  '.......OO.......', '....kkkhbkkk....', '..kkLWWEEWWLkk..', '.kLMMMDEEDMMMLk.', 'kLDDkkDEEDkkDDLk', 'kLkk..kDDk..kkLk', '.k....OabO....k.', '......OabO......',
+  '......OabO......', '......OhbO......', '......OabO......', '......OrgO......', '......OgcO......', '......OrgO......', '......OgcO......', '.......OO.......'];
 function tool(k) {
   const p = new P(16, 16), hd = '#7a5a3a', hl = '#a07a4a', m = '#9aa4ae', ml = '#d4dce2', md = '#5c6670';
   const handle = (x0, y0, y1) => { for (let y = y0; y <= y1; y++) { p.set(x0, y, hl); p.set(x0 + 1, y, hd); } };
   const grip = (y0, y1) => { for (let y = y0; y <= y1; y++) { p.set(7, y, y % 2 ? '#6a4228' : '#8a5a34'); p.set(8, y, y % 2 ? '#3e2414' : '#5a3820'); } p.set(7, 15, '#3e2414'); p.set(8, 15, '#2a180c'); };   // 缠着皮条的握把
   if (k === 'axe') {         // 斧头：竖着拿，刃朝左。和背包图标同一套画法（自带描边，见 AXE_HELD），挥砍时手握在 (8,13)
-    p.map(AXE_HELD, 0, 0, AXE_PAL); return p;
+    p.map(AXE_HELD, 0, 0, TOOL_PAL); return p;
   }
-  if (k === 'pick') {  // 镐：一根两头尖、往下弯的铁条，中间铁箍套在柄上
-    handle(7, 3, 15); grip(11, 14);
-    for (let x = 0; x <= 15; x++) {
-      const d = Math.abs(x - 7.5) / 7.5, y0 = Math.round(1 + d * d * 4), th = d > .8 ? 1 : 2;
-      for (let j = 0; j < th; j++) p.set(x, y0 + j, j === 0 ? (x < 8 ? ml : m) : md);
-    }
-    p.set(0, 5, '#ffffff'); p.set(15, 5, ml);                         // 两个尖头亮一点
-    p.rect(6, 0, 4, 4, '#4a525c'); p.rect(6, 0, 4, 1, '#7a848e'); p.set(7, 2, '#c8d0d6');   // 铁箍和铆钉
+  if (k === 'pick') {        // 镐：和斧头同一套画法（自带描边，见 PICK_HELD），手握在 (8,13)
+    p.map(PICK_HELD, 0, 0, TOOL_PAL); return p;
   }
-  else if (k === 'hoe') { handle(7, 3, 15); p.rect(3, 2, 6, 2, m); p.rect(3, 4, 2, 3, ml); p.rect(3, 2, 6, 1, ml); }
+  if (k === 'hoe') { handle(7, 3, 15); p.rect(3, 2, 6, 2, m); p.rect(3, 4, 2, 3, ml); p.rect(3, 2, 6, 1, ml); }
   else if (k === 'shovel') { handle(7, 6, 15); p.rect(5, 0, 6, 6, m); p.rect(5, 0, 2, 6, ml); p.rect(6, 6, 4, 1, md); p.rect(6, 14, 4, 2, hd); }
   else if (k === 'can') { p.rect(3, 6, 9, 7, '#5c8ec0'); p.rect(3, 6, 3, 7, '#8fb8e0'); p.rect(11, 7, 1, 6, '#3a6a9a'); p.line(12, 8, 15, 5, '#3a6a9a'); p.rect(5, 3, 5, 1, '#3a6a9a'); p.set(4, 4, '#3a6a9a'); p.set(10, 4, '#3a6a9a'); }
   else if (k === 'sickle') { handle(7, 8, 15); for (const [x, y] of [[8, 7], [9, 6], [10, 5], [10, 4], [10, 3], [9, 2], [8, 1], [7, 1], [6, 1], [5, 2], [4, 2], [3, 3]]) p.set(x, y, m); for (const [x, y] of [[9, 5], [9, 4], [9, 3], [8, 2], [7, 2], [6, 2], [5, 3]]) p.set(x, y, ml); p.rect(6, 7, 4, 2, md); }
@@ -361,23 +360,21 @@ function handleDiag(p, x0, y0, x1, grip = 4) {      // 两格粗的斜木柄，�
 const AXE_ICON = [
   '................', '................', '.........kk.OO..', '........kDEkbO..', '........kDEMMkk.', '........kDMMMMLk', '........kEEMMLWk', '.......OakEELWk.',
   '......OabkELWk..', '.....OhbO.kWk...', '....OabO...k....', '...OgcO.........', '..OrgO..........', '.OgcO...........', 'OrgO............', '.OO.............'];
+const PICK_ICON = [
+  '................', '.......kkkk.....', '......kLWWLkOO..', '.....kLMMMLWacO.', '......kkDDMLWk..', '........kkDMLWk.', '........OhkDMWk.', '.......OabOkDLWk',
+  '......OabO..kDLk', '.....OhbO...kLk.', '....OabO.....k..', '...OgcO.........', '..OrgO..........', '.OgcO...........', 'OrgO............', '.OO.............'];
 export function toolIcon(k) {
   const p = new P(16, 16);
   if (k === 'axe') {
     // 斧头：在 Studio「动画 → 工具」里一起定的（「头顶 1 · 拱尖+木头」）。逐像素画好，自带描边：
     // 铁用深灰紫勾边、木头用深棕勾边，所以不走下面统一的 outline。刃朝右下、刃口一道亮线；铁头背面拱起一个小尖，右上角嵌着柄的末端
-    p.map(AXE_ICON, 0, 0, AXE_PAL); return p;
+    p.map(AXE_ICON, 0, 0, TOOL_PAL); return p;
   }
   if (k === 'pick') {
-    handleDiag(p, 2, 13, 9);
-    const C = [9.6, 5.4], u = [Math.SQRT1_2, Math.SQRT1_2], n = [Math.SQRT1_2, -Math.SQRT1_2];
-    for (let s = -1; s <= 1.0001; s += .02) {                      // 镐头：两头尖、往手柄这边弯
-      const bow = (1 - s * s) * 2.1, x = C[0] + u[0] * s * 6.3 + n[0] * bow, y = C[1] + u[1] * s * 7.5 + n[1] * bow;
-      p.set(Math.round(x), Math.round(y), Math.abs(s) > .85 ? IC.l : IC.m);
-      if (Math.abs(s) < .75) { p.set(Math.round(x - n[0]), Math.round(y - n[1]), IC.d); p.set(Math.round(x + n[0] * .8), Math.round(y + n[1] * .8), IC.l); }
-    }
-    p.rect(8, 5, 3, 3, IC.k); p.set(9, 6, IC.d);                     // 套在柄上的铁箍
-  } else if (k === 'sickle') {
+    // 镐：在 Studio 里定的（「镐 2 · 柄头露木」）。柄和斧头一模一样，镐头和斧头铁头一样大：两头尖、往柄这边弯，右上角露出柄的末端
+    p.map(PICK_ICON, 0, 0, TOOL_PAL); return p;
+  }
+  if (k === 'sickle') {
     handleDiag(p, 2, 13, 7);
     for (let a = -.35; a <= 3.5; a += .02) {                          // 镰刀：一弯月牙，刃口在里侧发亮，越往尖越细
       const t = (a + .35) / 3.85, r = 5, cx = 8.3, cy = 7, x = cx + Math.cos(a) * r, y = cy - Math.sin(a) * r;
@@ -397,21 +394,24 @@ export function toolArt() {
     const a = tool(k), r1 = a.rot90(), r2 = r1.rot90(), r3 = r2.rot90();
     o[k] = { up: a.canvas(), right: r1.canvas(), down: r2.canvas(), left: r3.canvas() };
   }
-  Object.defineProperty(o.axe, 'swing', { value: axeSwing() });   // 不可枚举：素材库会把 up/right/down/left 一张张列出来，这组挥动图不混进去
+  // 不可枚举：素材库会把 up/right/down/left 一张张列出来，这组挥动图不混进去
+  Object.defineProperty(o.axe, 'swing', { value: toolSwing(AXE_HELD, AXE_ICON, [1.5, 5], [13, 8]) });
+  Object.defineProperty(o.pick, 'swing', { value: toolSwing(PICK_HELD, PICK_ICON, [1.5, 5.5], [13.5, 9.5]) });
   return o;
 }
 
-// 抡斧头用的几张图。像素游戏的做法：工具不做任意角度的旋转（转出来的像素会糊、会歪），
+// 抡斧头、镐用的几张图。像素游戏的做法：工具不做任意角度的旋转（转出来的像素会糊、会歪），
 // 而是只用竖着的手持图和斜 45° 的背包图标，转 90°、左右翻，拼出挥动时需要的每个角度。
-// 每张记下双手握在哪（g）和刃口中间在哪（e），图里的坐标、可以是半格，跟着图一起转、翻。
+// 每张记下双手握在哪（g）和砍中的地方（e：斧头是刃口中间，镐是往前的那个尖），图里的坐标、可以是半格，跟着图一起转、翻。
 // 侧面的名字是「朝右砍时斧柄和竖直朝上的夹角」：b 往后 45°、0 竖直、45 往前上、90 水平往前、135 往前下。
-const AXE_SHORT = ['................', '................', '................', ...AXE_HELD.slice(0, 10), ...AXE_HELD.slice(13)];   // 斧柄指向镜头或远处时看着短一截：抽掉中间三行柄
-function axeSwing() {
-  const pose = (rows, g, e) => ({ p: new P(16, 16).map(rows, 0, 0, AXE_PAL), g, e });
+const shorten = rows => ['................', '................', '................', ...rows.slice(0, 10), ...rows.slice(13)];   // 柄指向镜头或远处时看着短一截：抽掉中间三行柄
+// held：竖着的手持图（头朝上、手握 (8,13)）；icon：斜 45° 的背包图标（柄和斧头一样）；eh、ei：两张图里砍中的地方
+function toolSwing(held, icon, eh, ei) {
+  const pose = (rows, g, e) => ({ p: new P(16, 16).map(rows, 0, 0, TOOL_PAL), g, e });
   const cw = o => ({ p: o.p.rot90(), g: [16 - o.g[1], o.g[0]], e: [16 - o.e[1], o.e[0]] });     // 顺时针转 90°
   const fl = o => ({ p: o.p.flip(), g: [16 - o.g[0], o.g[1]], e: [16 - o.e[0], o.e[1]] });       // 左右翻
-  const V = pose(AXE_HELD, [8, 13.5], [1.5, 5]), I = pose(AXE_ICON, [3, 13.5], [13, 8]), S = pose(AXE_SHORT, [8, 13.5], [1.5, 8]);
-  const VR = fl(V);                                                                              // 竖着、刃朝前（右）
+  const V = pose(held, [8, 13.5], eh), I = pose(icon, [3, 13.5], ei), S = pose(shorten(held), [8, 13.5], [eh[0], eh[1] + 3]);
+  const VR = fl(V);                                                                              // 竖着、刃（尖）朝前（右）
   const side = { b: cw(cw(cw(I))), 0: VR, 45: I, 90: cw(VR), 135: cw(I) };
   const white = q => { const w = new P(16, 16); for (let i = 0; i < 256; i++) if (q.d[i]) w.d[i] = pc('#ffffff'); return w.canvas(); };   // 白色剪影，挥动时当残影用
   const fin = o => ({ c: o.p.canvas(), w: white(o.p), g: o.g, e: o.e });

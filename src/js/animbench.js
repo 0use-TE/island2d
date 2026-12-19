@@ -3,7 +3,7 @@
 // 放在 /js/ 下而不是 studio-*.js：服务器只放行固定几个 studio 文件名，加新文件要重启服务器。
 import * as A from './art.js';
 import { charSheet } from './farmer.js';
-import { Renderer, SWING, AXE_KEYS } from './render.js';
+import { Renderer, SWING, SWING_KEYS } from './render.js';
 import { ITEMS } from './ui.js';
 
 // 每样工具：动作时长和砍中时刻（和 actions.js 里 act(dur, tool, fn, at) 一致）。顺序就是页面顶上切换栏的顺序。
@@ -20,17 +20,6 @@ export const TOOLS = [
 const IC_PAL = { W: '#ffffff', L: '#dfe6ea', M: '#a8b2ba', D: '#6c7680', K: '#454c56', a: '#d8a868', b: '#a06a3a', c: '#6a4022', g: '#4a2a18', r: '#8a5a32' };
 export const ICON_DRAFTS = {
   // 比稿：id: [['名字', '说明', [16 行字符串], { own: true }], ...]。定稿后写进 art.js，这里清掉
-  pick: [
-    ['镐 1 · 弯尖', '柄和斧头一模一样长；镐头和斧头铁头差不多大，两头尖、往柄这边弯', [
-      '................', '.......kkkk.....', '......kLWWLk....', '.....kLMMMLWk...', '......kkDDMLWk..', '........kkDMLWk.', '........OhkDMWk.', '.......OabOkDLWk',
-      '......OabO..kDLk', '.....OhbO...kLk.', '....OabO.....k..', '...OgcO.........', '..OrgO..........', '.OgcO...........', 'OrgO............', '.OO.............'], { own: true }],
-    ['镐 2 · 柄头露木', '镐 1，右上角露出柄的末端（和斧头一样）', [
-      '................', '.......kkkk.....', '......kLWWLkOO..', '.....kLMMMLWacO.', '......kkDDMLWk..', '........kkDMLWk.', '........OhkDMWk.', '.......OabOkDLWk',
-      '......OabO..kDLk', '.....OhbO...kLk.', '....OabO.....k..', '...OgcO.........', '..OrgO..........', '.OgcO...........', 'OrgO............', '.OO.............'], { own: true }],
-    ['镐 3 · 细头', '铁头再细一点', [
-      '................', '.......kkk......', '......kLWWk.....', '.....kLMMLWkk...', '......kkkDMLWk..', '.........kDLWk..', '........OhkDMWk.', '.......OabOkDLk.',
-      '......OabO..kLk.', '.....OhbO....k..', '....OabO........', '...OgcO.........', '..OrgO..........', '.OgcO...........', 'OrgO............', '.OO.............'], { own: true }],
-  ],
 };
 // 自带描边的配色：铁用深灰紫勾边（k），木头用深棕勾边（O），不再统一套一圈黑边
 const IC_PAL2 = { k: '#2b2733', D: '#4d4a5c', E: '#5f5c70', M: '#7d7b8f', L: '#b3b5c6', W: '#eef1f6',
@@ -81,11 +70,11 @@ function grass(g) {
 // 其他工具用 frameOf()：前 45% 举起（第 4 帧），后面放下（第 5 帧）
 function phases(B) {
   const at = B.at;
-  const nm = B.id === 'axe' ? AXE_KEYS.names : ['举起', '举过头顶', '挥到一半', '砍中', '收回'];
+  const nm = kit().tools[B.id]?.swing ? SWING_KEYS.names : ['举起', '举过头顶', '挥到一半', '砍中', '收回'];
   return SWING[B.id] ? [[nm[0], 0, at * .3], [nm[1], at * .3, at * .8], [nm[2], at * .8, at], [nm[3], at, at + .25], [nm[4], at + .25, 1]]
     : [['举起', 0, .45], ['放下', .45, 1]];
 }
-const POSE_NAME = { R0: '竖直', Rb: '往后斜 45°', R45: '往前斜 45°', R90: '水平往前', R135: '往前下斜' };   // 斧头每帧用哪张图（见 render.js 的 AXE_KEYS）
+const POSE_NAME = { R0: '竖直', Rb: '往后斜 45°', R45: '往前斜 45°', R90: '水平往前', R135: '往前下斜' };   // 斧头、镐每帧用哪张图（见 render.js 的 SWING_KEYS）
 const ms = (B, u) => Math.round(u * B.dur * 1000);
 
 // 画工具动作的一帧：借 Renderer 的 swing() / person()，它们只用到 this.b、this.art.tools 和镜头位置 cx/cy
@@ -171,12 +160,12 @@ export function showBench(host, toolId) {
   <div class="ab-tabs" id="ab-tabs"></div>
   <div class="ab-sec" id="ab-icon"${hasItem ? '' : ' hidden'}><h2>${B.name} · 背包图标</h2><p>16×16 像素。左边是游戏里实际大小，右边放大看像素。</p><div class="ab-row"></div></div>
   <div class="ab-sec" id="ab-drafts" hidden><h2>${B.name} · 新图标候选</h2><p>和现在的放在一起比。下面一排是放进快捷栏的样子，旁边是其他工具和材料，看风格搭不搭。</p><div id="ab-dlist"></div></div>
-  <div class="ab-sec" id="ab-held"><h2>拿在手里的样子</h2><p>走路、做动作时手上拿的四个方向${B.id === 'axe' ? '（挥砍时另有几张画好角度的图，见下面关键帧）' : S ? '（挥砍时用的是「上」那张，旋转着画）' : ''}。</p><div class="ab-row"></div></div>
+  <div class="ab-sec" id="ab-held"><h2>拿在手里的样子</h2><p>走路、做动作时手上拿的四个方向${held?.swing ? '（挥动时另有几张画好角度的图，见下面关键帧）' : S ? '（挥砍时用的是「上」那张，旋转着画）' : ''}。</p><div class="ab-row"></div></div>
   <div class="ab-sec" id="ab-anim"><h2>${B.verb}动画</h2><p>一下 ${B.dur * 1000} 毫秒，第 ${ms(B, B.at)} 毫秒生效（出声音、地块变化）。两下之间站 0.3 秒，模拟连着做。</p>
     <div class="ab-row" id="ab-panes"></div>
     <div class="ab-ctl"></div></div>
-  <div class="ab-sec"><h2>关键帧</h2><p>${S ? '动作由五张关键帧拼成，每张停一段时间（像素游戏的做法，不是平滑转动）。' + (B.id === 'axe' ? '斧头不旋转，每帧换一张画好角度的图，双手一直握在柄上。' : '') : '现在只有两张：举起、放下，工具贴在手上不转。'}下面是每张在四个方向的样子。</p><div class="ab-grid" id="ab-keys" style="grid-template-columns:auto repeat(${ph.length},1fr)"></div>
-    ${B.id === 'axe' ? `<table><tr><th>关键帧</th><th>时间（毫秒）</th><th>侧面的斧柄</th><th>身体</th></tr>${ph.map(([n, a, b], i) => `<tr><td>${n}</td><td>${ms(B, a)}–${ms(B, b)}</td><td>${POSE_NAME[AXE_KEYS.right[i][1]]}</td><td>${AXE_KEYS.right[i][0] === 4 ? '举手' : '双手前伸'}</td></tr>`).join('')}` : S ? `<table><tr><th>关键帧</th><th>时间（毫秒）</th><th>工具角度</th><th>手举多高</th></tr>${ph.map(([n, a, b], i) => `<tr><td>${n}</td><td>${ms(B, a)}–${ms(B, b)}</td><td>${[S.raise, S.back, S.mid, S.hit, S.end][i]}°</td><td>${[.6, 1, .2, 0, 0][i]}</td></tr>`).join('')}</table>
+  <div class="ab-sec"><h2>关键帧</h2><p>${S ? '动作由五张关键帧拼成，每张停一段时间（像素游戏的做法，不是平滑转动）。' + (held?.swing ? '工具不旋转，每帧换一张画好角度的图，双手一直握在柄上。' : '') : '现在只有两张：举起、放下，工具贴在手上不转。'}下面是每张在四个方向的样子。</p><div class="ab-grid" id="ab-keys" style="grid-template-columns:auto repeat(${ph.length},1fr)"></div>
+    ${held?.swing ? `<table><tr><th>关键帧</th><th>时间（毫秒）</th><th>侧面的工具柄</th><th>身体</th></tr>${ph.map(([n, a, b], i) => `<tr><td>${n}</td><td>${ms(B, a)}–${ms(B, b)}</td><td>${POSE_NAME[SWING_KEYS.right[i][1]]}</td><td>${SWING_KEYS.right[i][0] === 4 ? '举手' : '双手前伸'}</td></tr>`).join('')}` : S ? `<table><tr><th>关键帧</th><th>时间（毫秒）</th><th>工具角度</th><th>手举多高</th></tr>${ph.map(([n, a, b], i) => `<tr><td>${n}</td><td>${ms(B, a)}–${ms(B, b)}</td><td>${[S.raise, S.back, S.mid, S.hit, S.end][i]}°</td><td>${[.6, 1, .2, 0, 0][i]}</td></tr>`).join('')}</table>
     <p class="muted">角度：0° 是工具竖直朝上，正数往身前倒，负数往背后倒。背面方向最多画到 25°。</p>` : ''}</div>`;
 
   // 切换栏
