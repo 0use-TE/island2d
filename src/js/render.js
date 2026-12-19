@@ -208,7 +208,7 @@ export class Renderer {
       if (!pd) sub(() => b.drawImage(AR.sh.s, Math.round(P.x - 5 - cx), Math.round(P.y - 3 - cy)))();
       if (pd) E.push({ y: P.y, f: sub(() => pd(this, { x: Math.round(P.x), y: Math.round(P.y), d: P.d, mv: P.mv, sheet: G.sheet, look: G.look, me: true }, cx, cy, t)) });   // 模块的姿势（游泳……）
       else if (P.pose === 'lie') E.push({ y: P.y, f: () => { b.save(); b.translate(Math.round(P.x - cx), Math.round(P.y - 6 - cy)); b.rotate(Math.PI / 2); b.drawImage(G.sheet, 0, 0, 20, 34, -17, -10, 20, 34); b.restore(); } });   // 躺在地上，头朝右
-      else E.push({ y: sit ? (sit.y + sit.h) * TILE : P.y, f: sub(() => this.person(G.sheet, P.x, P.y, sit ? 0 : P.d, this.frameOf(P, t), P.act, G.fishing, sit ? -4 : 0)) });
+      else E.push({ y: sit ? (sit.y + sit.h) * TILE : P.y, f: sub(() => this.person(G.sheet, P.x, P.y, sit ? 0 : P.d, this.frameOf(P, t), P.act, sit ? -4 : 0)) });
       if (night > .2) L.push({ x: P.x - cx, y: P.y - 12 - cy, r: 50, a: .55 });
     }
     for (const r of G.others.values()) {
@@ -216,13 +216,13 @@ export class Renderer {
       if (r.boat) { const bt = { x: r.bx, y: r.by, d: r.d }; this.boatEnt(bt, { sheet: r.sheet, d: r.d }, E, t); continue; }
       if (r.sw && G.poseDraw.swim) { E.push({ y: r.y, f: () => G.poseDraw.swim(this, { x: Math.round(r.x), y: Math.round(r.y), d: r.d, mv: r.mv, sheet: r.sheet, look: r.look }, cx, cy, t) }); continue; }   // 别人在游泳
       b.drawImage(AR.sh.s, Math.round(r.x - 5 - cx), Math.round(r.y - 3 - cy));
-      E.push({ y: r.y, f: () => this.person(r.sheet, r.x, r.y, r.d, this.frameOf(r, t), r.act, r.fishing ? { x: r.fx, y: r.fy, phase: 'wait', t: 0 } : null, 0) });
+      E.push({ y: r.y, f: () => this.person(r.sheet, r.x, r.y, r.d, this.frameOf(r, t), r.act, 0) });
       if (night > .2) L.push({ x: r.x - cx, y: r.y - 12 - cy, r: 44, a: .5 });
     }
     for (const n of G.npcs) {
       if (!n.out) continue; const sh = G.sheetFor(n.s.id, n.look);
       b.drawImage(AR.sh.s, Math.round(n.x - 5 - cx), Math.round(n.y - 3 - cy));
-      E.push({ y: n.y, f: () => this.person(sh, n.x, n.y, n.d, n.mv > 1 ? [1, 0, 3, 0][Math.floor(n.anim) & 3] : 0, null, null, 0) });
+      E.push({ y: n.y, f: () => this.person(sh, n.x, n.y, n.d, n.mv > 1 ? [1, 0, 3, 0][Math.floor(n.anim) & 3] : 0, null, 0) });
     }
     G.pets?.drawWorld(this, E);
     for (const f of G.drawHooks) try { f(this, E); } catch (e) { console.error('模块画图出错', e); }
@@ -300,17 +300,16 @@ export class Renderer {
   frameOf(r, t) {
     if (r.act) { if (r.act.frame != null) return r.act.frame; return r.act.t < r.act.dur * .45 ? 4 : 5; }
     if (r.waveT > 0) return 6;
-    if (r === this.g.p && this.g.fishing) return 5;
     if (r.mv > 1) return [1, 0, 3, 0][Math.floor(r.anim) & 3];
     return 0;
   }
-  person(sheet, x, y, d, f, act, fishing, oy) {
+  person(sheet, x, y, d, f, act, oy) {
     const b = this.b, X = Math.round(x - 8 - this.cx), Y = Math.round(y - 25 - this.cy + oy), tl = this.art.tools;
     if (act?.tool && (SWING[act.tool] || tl[act.tool]?.swing)) return this.swing(sheet, X, Y, d, act);
-    const tool = act?.tool ? tl[act.tool] : fishing ? tl.rod : null;
+    const tool = act?.tool ? tl[act.tool] : null;
     let tp = null;
     if (tool) {
-      const can = act?.tool === 'can', up = f === 4 && !fishing;
+      const can = act?.tool === 'can', up = f === 4;
       if (d === 0) tp = up ? [tool.up, X + 1, Y - 11, 1] : [can ? tool.up : tool.down, X, Y + 13, 0];
       else if (d === 3) tp = up ? [tool.up, X + 1, Y - 11, 1] : [tool.up, X, Y - 12, 1];
       else if (d === 1) tp = up ? [tool.up, X + 5, Y - 10, 0] : [can ? tool.up : tool.left, X - 12, Y + 7, 0];
@@ -319,13 +318,6 @@ export class Renderer {
     if (tp && tp[3]) b.drawImage(tp[0], tp[1], tp[2]);
     b.drawImage(sheet, f * 20, d * 34, 20, 34, X - 2, Y - 6, 20, 34);
     if (tp && !tp[3]) b.drawImage(tp[0], tp[1], tp[2]);
-    if (fishing) {
-      const tip = d === 0 ? [X + 9, Y + 27] : d === 3 ? [X + 9, Y - 12] : d === 1 ? [X - 12, Y + 8] : [X + 27, Y + 8];
-      const bx = Math.round(fishing.x - this.cx), by = Math.round(fishing.y - this.cy + (fishing.phase === 'bite' ? 2 : Math.sin(this.g.T0 * 3) * .8));
-      b.strokeStyle = 'rgba(255,255,255,.65)'; b.lineWidth = 1; b.beginPath(); b.moveTo(tip[0] + .5, tip[1] + .5); b.quadraticCurveTo((tip[0] + bx) / 2, Math.max(tip[1], by) + 6, bx + .5, by + .5); b.stroke();
-      b.fillStyle = '#e83a2a'; b.fillRect(bx - 1, by - 2, 3, 2); b.fillStyle = '#ffffff'; b.fillRect(bx - 1, by, 3, 1);
-      if (fishing.phase === 'bite') { b.fillStyle = 'rgba(255,255,255,.7)'; const rr = 3 + (this.g.T0 * 8 % 4); b.fillRect(bx - rr, by + 2, rr * 2 + 1, 1); }
-    }
   }
   // 抡工具（砍树、挖矿）：几个关键帧，见下面；砍中时停住、出一道白色挥痕和火星
   swing(sheet, X, Y, d, act) {
@@ -461,8 +453,7 @@ export class Renderer {
   bubbles(t) {
     const G = this.g, list = [], add = (key, text, wx, wy, kind) => { const [x, y] = this.toScreen(wx, wy); if (x > -200 && y > -60 && x < innerWidth + 200 && y < innerHeight + 60) list.push({ key, text, x, y, kind }); };
     const p = G.p, px = p.x, py = G.boat.on ? p.y - 8 : p.y;
-    if (G.fishing?.phase === 'bite') add('me', '！', px, py - 34, 'bub alert');
-    else if (G.say.t > 0) add('me', G.say.text, px, py - 34, 'bub mine');
+    if (G.say.t > 0) add('me', G.say.text, px, py - 34, 'bub mine');
     for (const r of G.others.values()) {
       if (!r.online || !r.has) continue; const x = r.boat ? r.bx : r.x, y = r.boat ? r.by - 8 : r.y;
       if (r.sayT > 0) add('p' + r.name, r.say, x, y - 34, 'bub'); else if (this.showNames) add('p' + r.name, r.nick || r.name, x, y - 32, 'tag friend');

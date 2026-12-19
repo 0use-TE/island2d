@@ -1,4 +1,4 @@
-// 玩家能做的事：砍树、敲石头、挖宝、种田、钓鱼、坐船、建造、商店、居民……
+// 玩家能做的事：砍树、敲石头、挖宝、种田、坐船、建造、商店、居民……
 import { TILE, SFX, hash } from './util.js';
 import { MW, T, DEFS, NPC_ON } from './world.js';
 import { CROPS } from './art.js';
@@ -9,12 +9,12 @@ export { TOOL_RECIPES, RECIPES, BUY };
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const R = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
-const NPC_LINES = ['今天的风很舒服呢。', '听说东北边的小岛上有古代遗迹，坐码头的小船就能过去。', '晚上路灯亮起来的时候最好看了。', '我在池塘边钓到过一条好大的鱼！', '谢谢你盖了这间小屋，我住得很开心。', '你闻到了吗？是海的味道。', '下雨天，庄稼长得特别快。', '地上冒出小树枝的地方，用铲子能挖到宝贝。', '杂货铺老板说，南瓜最值钱。', '砍完的树桩，过几分钟又会长回来。', '我最喜欢坐在长椅上看海了。', '要不要一起去海边捡贝壳？', '浇过水的庄稼，长得快一倍哦。', '夜里的萤火虫你看到了吗？'];
+const NPC_LINES = ['今天的风很舒服呢。', '听说东北边的小岛上有古代遗迹，坐码头的小船就能过去。', '晚上路灯亮起来的时候最好看了。', '池塘边的青蛙晚上叫得可响了。', '谢谢你盖了这间小屋，我住得很开心。', '你闻到了吗？是海的味道。', '下雨天，庄稼长得特别快。', '地上冒出小树枝的地方，用铲子能挖到宝贝。', '杂货铺老板说，南瓜最值钱。', '砍完的树桩，过几分钟又会长回来。', '我最喜欢坐在长椅上看海了。', '要不要一起去海边捡贝壳？', '浇过水的庄稼，长得快一倍哦。', '夜里的萤火虫你看到了吗？'];
 // 每日委托：每 4 小时（现实时间）换一批，两个人看到的是同一批，各自交各自的
 const REQ_SLOT = 4 * 3600000;
-const REQ_POOL = [['radish', 2, 4], ['carrot', 2, 4], ['berry', 4, 8], ['tomato', 4, 8], ['pumpkin', 1, 2], ['corn', 1, 2], ['apple', 3, 6], ['coconut', 2, 3], ['flower', 4, 8], ['shell', 3, 6], ['fish', 2, 4], ['bigfish', 1, 1], ['wood', 10, 20], ['stone', 8, 16], ['grilledfish', 1, 2], ['jam', 1, 1], ['veggiesoup', 1, 1]];
+const REQ_POOL = [['radish', 2, 4], ['carrot', 2, 4], ['berry', 4, 8], ['tomato', 4, 8], ['pumpkin', 1, 2], ['corn', 1, 2], ['apple', 3, 6], ['coconut', 2, 3], ['flower', 4, 8], ['shell', 3, 6], ['wood', 10, 20], ['stone', 8, 16], ['jam', 1, 1], ['veggiesoup', 1, 1]];
 const REQ_VAL = { wood: 6, stone: 8 };
-const REQ_WHY = { radish: '想做一锅萝卜汤', carrot: '小兔子最近总来串门', berry: '想熬一罐草莓酱', tomato: '想做番茄炒蛋', pumpkin: '要给大家烤南瓜派', corn: '想烤玉米吃', apple: '想做苹果派', coconut: '天太热，想喝椰子水', flower: '想给家里插一瓶花', shell: '在做贝壳风铃', fish: '晚饭想吃烤鱼', bigfish: '想跟人炫耀一下', wood: '家里的栅栏坏了', stone: '想砌一个小花台', grilledfish: '出海前想带点干粮', jam: '想抹在面包上', veggiesoup: '有点着凉了' };
+const REQ_WHY = { radish: '想做一锅萝卜汤', carrot: '小兔子最近总来串门', berry: '想熬一罐草莓酱', tomato: '想做番茄炒蛋', pumpkin: '要给大家烤南瓜派', corn: '想烤玉米吃', apple: '想做苹果派', coconut: '天太热，想喝椰子水', flower: '想给家里插一瓶花', shell: '在做贝壳风铃', wood: '家里的栅栏坏了', stone: '想砌一个小花台', jam: '想抹在面包上', veggiesoup: '有点着凉了' };
 // 居民最喜欢的东西（按房子随机分配），好感到 4 / 8 / 10 点时回礼
 const FAVS = ['apple', 'flower', 'shell', 'berry', 'fish', 'jam', 'pie', 'cocodrink', 'tomato', 'carrot', 'corn', 'gem', 'veggiesoup', 'grilledfish'];
 const LOVE_GIFTS = [[4, { sapling: 1, coin: 100 }, '这棵小树苗送你，种在你喜欢的地方吧！'], [8, { gem: 1, coin: 300 }, '一直想谢谢你，这颗宝石给你。'], [10, { relic: 1 }, '你是我最好的朋友！这是我家传的宝贝。']];
@@ -22,7 +22,7 @@ const LOVE_GIFTS = [[4, { sapling: 1, coin: 100 }, '这棵小树苗送你，种�
 const DEX = [
   ['作物', ['radish', 'carrot', 'berry', 'tomato', 'pumpkin', 'corn'], { radish: '种萝卜种子', carrot: '种胡萝卜种子', berry: '种草莓种子', tomato: '种番茄种子', pumpkin: '种南瓜种子', corn: '种玉米种子' }],
   ['采集', ['wood', 'stone', 'apple', 'coconut', 'flower', 'shell'], { wood: '砍树', stone: '敲石头', apple: '摇苹果树', coconut: '摇椰子树', flower: '摘野花', shell: '海边捡' }],
-  ['钓鱼', ['fish', 'bigfish'], { fish: '在池塘或海边钓', bigfish: '出海钓更容易' }],
+  ['鱼', ['fish', 'bigfish'], { fish: '暂时还拿不到', bigfish: '暂时还拿不到' }],
   ['宝物', ['gem', 'fossil', 'relic'], { gem: '敲带矿的石头', fossil: '挖闪光点', relic: '遗迹岛上找找' }],
   ['料理', RECIPES.map(r => r[0]), Object.fromEntries(RECIPES.map(r => [r[0], '在篝火边做']))],
 ];
@@ -39,7 +39,6 @@ export const actions = {
 
   primary() {
     if (this.ui.modalOpen || this.chatOpen) return;
-    if (this.fishing) return this.fishHook();
     if (this.p.act || this.p.pose) return;
     if (this.build) { if (this.build.demolish) return this.demolishAt(this.build.x, this.build.y); return this.placeBuild(); }
     if (this.p.sit) return;
@@ -56,7 +55,6 @@ export const actions = {
       case 'harvest': return this.act(.42, 'sickle', () => this.harvest(t), .55);
       case 'cut': return this.act(.42, 'sickle', () => this.cutGrass(t), .55);
       case 'pick': return this.act(.25, null, () => this.pickUp(t), .6, 5);
-      case 'fish': return this.startFishing(t);
       case 'boat': return this.board();
       case 'land': return this.land(t);
       case 'friend': return this.wave(t.o);
@@ -155,28 +153,6 @@ export const actions = {
     else if (o.k === 'shell') { this.setTile(t.i, { s: 'gone', e: now + 300000 }); this.gather('shell', 1); }
     SFX.pick();
   },
-
-  // ---------------------------------------------------------- 钓鱼
-  startFishing(t) {
-    const pond = this.W.type(t.tx, t.ty) === T.POND, boat = this.boat.on;
-    this.act(.5, 'rod', () => { this.fishing = { phase: 'wait', t: 0, at: 1.6 + Math.random() * 4, x: t.tx * TILE + 8, y: t.ty * TILE + 9, pond, boat, miss: 0 }; SFX.splash(); this.burst(t.tx * TILE + 8, t.ty * TILE + 9, 'water', 5); }, .85);
-  },
-  updateFishing(dt) {
-    const f = this.fishing; if (!f) return; f.t += dt;
-    if (f.phase === 'wait' && f.t >= f.at) { f.phase = 'bite'; f.t = 0; SFX.bite(); this.burst(f.x, f.y, 'water', 6); }
-    else if (f.phase === 'bite' && f.t > .9) { f.phase = 'wait'; f.t = 0; f.at = 1.5 + Math.random() * 4; if (++f.miss >= 3) { this.ui.toast('鱼都跑了，换个地方试试'); this.stopFishing(); } else this.ui.toast('鱼跑了……再等等'); }
-  },
-  fishHook() {
-    const f = this.fishing; if (!f) return;
-    if (f.phase !== 'bite') { this.ui.toast('收线太早了'); return this.stopFishing(); }
-    const r = Math.random(); let k;
-    if (f.pond) k = r < .8 ? 'fish' : 'bigfish';
-    else if (f.boat) k = r < .45 ? 'bigfish' : r < .9 ? 'fish' : r < .95 ? 'relic' : 'gem';
-    else k = r < .68 ? 'fish' : r < .9 ? 'bigfish' : 'shell';
-    this.burst(f.x, f.y, 'water', 10); SFX.splash(); setTimeout(() => SFX.coin(), 120);
-    this.gather(k, 1); this.ui.toast(`钓到了${ITEMS[k].n}！`); this.stopFishing();
-  },
-  stopFishing() { this.fishing = null; },
 
   // ---------------------------------------------------------- 船
   board() {
@@ -535,7 +511,6 @@ export const actions = {
       '工具和别的东西一样放在物品栏里，点它或按数字键选中再用：斧头砍树、镐敲石头。',
       '空手对着果树按 E 能摇下苹果和椰子；野花、贝壳直接捡。',
       K && '其他工具按 K 用木材和石头制作：锄头开垦、水壶浇水、镰刀收获、铲子挖宝。',
-      isOn('fishing') && '对着水按 E 能钓鱼。',
       B && '按 B 建造：帐篷、篝火、栅栏、小木屋……傍晚 18 点以后钻进帐篷睡到天亮。',
       net && '岛是大家共用的：砍掉的树、捡走的东西，别人上线也能看到。菜单里的「信件」可以给别人写信、寄礼物。',
     ].filter(Boolean);

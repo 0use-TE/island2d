@@ -14,7 +14,6 @@ export const TOOLS = [
   { id: 'hoe', name: '锄头', verb: '锄地', dur: .42, at: .6 },
   { id: 'shovel', name: '铲子', verb: '挖', dur: .5, at: .6 },
   { id: 'can', name: '水壶', verb: '浇水', dur: .55, at: .5 },
-  { id: 'rod', name: '鱼竿', verb: '抛竿', dur: .5, at: .85 },
 ];
 // 候选图标：一个字符一个像素，画完自动加一圈深色描边（和游戏里的 outline 一样）
 const IC_PAL = { W: '#ffffff', L: '#dfe6ea', M: '#a8b2ba', D: '#6c7680', K: '#454c56', a: '#d8a868', b: '#a06a3a', c: '#6a4022', g: '#4a2a18', r: '#8a5a32' };
@@ -117,7 +116,7 @@ function drawer(B) {
     const act = { tool: B.id, t, dur: B.dur, at: B.at };
     if (t >= B.dur) g.drawImage(sheet, 0, d * 34, 20, 34, X - 2, Y - 6, 20, 34);   // 两下之间站着
     else if (S) Renderer.prototype.swing.call(fake, sheet, X, Y, d, act);
-    else Renderer.prototype.person.call(fake, sheet, X + 8, Y + 25, d, t < B.dur * .45 ? 4 : 5, act, null, 0);
+    else Renderer.prototype.person.call(fake, sheet, X + 8, Y + 25, d, t < B.dur * .45 ? 4 : 5, act, 0);
   };
 }
 const style = () => { if (!styled) { styled = true; const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); } };

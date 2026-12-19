@@ -366,7 +366,6 @@ function tool(k) {
   else if (k === 'can') { p.map(CAN_ICON, 0, 0, TOOL_PAL); return p; }
   else if (k === 'sickle') { p.map(SICKLE_HELD, 0, 0, TOOL_PAL); return p; }   // 镰刀：和斧头同一套画法，手握在 (8,13)
   else if (k === 'hand') { const s = '#f0c49a', sd = '#c8946a'; p.rect(4, 7, 8, 7, s); for (const x of [4, 6, 8, 10]) p.rect(x, 3 + (x === 4 || x === 10 ? 1 : 0), 2, 5, s); p.rect(12, 8, 2, 4, s); p.line(11, 8, 11, 12, sd); for (const x of [5, 7, 9]) p.line(x + 1, 4, x + 1, 7, sd); p.rect(4, 13, 8, 1, sd); }
-  else if (k === 'rod') { p.line(7, 15, 9, 0, '#8a5a32'); p.line(8, 15, 10, 0, '#b8844a'); p.rect(6, 12, 3, 2, '#3a3a3a'); }
   else if (k === 'basket') { p.rect(3, 8, 10, 6, '#b8864a'); p.rect(3, 8, 10, 1, '#dcae74'); p.line(4, 8, 8, 3, '#8a5a32'); p.line(12, 8, 8, 3, '#8a5a32'); }
   p.outline(PAL.ol); return p;
 }
@@ -416,7 +415,7 @@ const ICON_DIAG = ['axe', 'pick', 'sickle', 'hoe', 'shovel', 'can'];
 const TOOL_ICONS = ['axe', 'pick', 'hoe', 'can', 'sickle', 'shovel'];
 export function toolArt() {
   const o = {};
-  for (const k of ['axe', 'pick', 'hoe', 'shovel', 'can', 'sickle', 'hand', 'rod', 'basket']) {
+  for (const k of ['axe', 'pick', 'hoe', 'shovel', 'can', 'sickle', 'hand', 'basket']) {
     const a = tool(k), r1 = a.rot90(), r2 = r1.rot90(), r3 = r2.rot90();
     o[k] = { up: a.canvas(), right: r1.canvas(), down: r2.canvas(), left: r3.canvas() };
   }

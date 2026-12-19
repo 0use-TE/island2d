@@ -25,8 +25,3 @@ defineScene({
   desc: '材料和贝壳币管够，所有建筑都能盖、能拆。',
   inv: { ...tools, wood: 300, stone: 300, flower: 30, coin: 5000 },
 });
-defineScene({
-  id: 'base.fish', feature: 'base', name: '钓鱼', systems: ['05'],
-  desc: '出生点附近的海边、池塘都能钓。',
-  inv: { ...tools, wood: 10 },
-});

@@ -53,11 +53,11 @@ footer a{color:#fff}
     <div class="who"><canvas id="h1" width="20" height="34"></canvas><canvas id="h2" width="20" height="34"></canvas></div>
     <div>
       <h1>我们的小岛 · 玩法大全</h1>
-      <p>两个人的合作像素小农场：开垦、种田、钓鱼、出海、盖房子、交朋友。这一页列出岛上能做的所有事，数据直接读自游戏代码。</p>
+      <p>两个人的合作像素小农场：开垦、种田、出海、盖房子、交朋友。这一页列出岛上能做的所有事，数据直接读自游戏代码。</p>
     </div>
   </header>
   <nav>
-    <a href="#loop">核心循环</a><a href="#farm">种田流程</a><a href="#tools">工具</a><a href="#crops">作物</a><a href="#gather">采集与宝物</a><a href="#sea">钓鱼和出海</a><a href="#cook">篝火料理</a><a href="#build">建造</a><a href="#town">委托 · 图鉴</a><a href="#coop">两人联机</a><a href="#keys">按键</a>
+    <a href="#loop">核心循环</a><a href="#farm">种田流程</a><a href="#tools">工具</a><a href="#crops">作物</a><a href="#gather">采集与宝物</a><a href="#sea">出海</a><a href="#cook">篝火料理</a><a href="#build">建造</a><a href="#town">委托 · 图鉴</a><a href="#coop">两人联机</a><a href="#keys">按键</a>
   </nav>
 
   <section id="loop">
@@ -97,9 +97,9 @@ footer a{color:#fff}
   </section>
 
   <section id="sea">
-    <h2>钓鱼和出海</h2>
-    <p class="sub">池塘、海边都能钓；坐码头的小船可以去东北边的遗迹岛。</p>
-    <svg class="flow" viewBox="0 0 980 200" role="img" aria-label="钓鱼和出海流程图"><g id="seaG"></g></svg>
+    <h2>出海</h2>
+    <p class="sub">坐码头的小船可以去东北边的遗迹岛。</p>
+    <svg class="flow" viewBox="0 0 980 200" role="img" aria-label="出海流程图"><g id="seaG"></g></svg>
   </section>
 
   <section id="cook">
@@ -212,7 +212,7 @@ const G1 = '#e4f4d4', B1 = '#dcebf8', Y1 = '#fff0c8', P1 = '#fbe0e6';
 // 核心循环：六个点围成一圈，中间是「小岛越来越热闹」
 {
   const cx = 490, cy = 235, rx = 360, ry = 165;
-  const pts = [['gather', '采集资源', '砍树 · 敲石头 · 摘花', G1, tic('axe')], ['money', '卖东西攒币', '杂货铺 · 委托', Y1, ic('coin')], ['seed', '买种子', '6 种作物', Y1, ic('radishseed')], ['farm', '开垦种田', '锄头 → 种子 → 浇水', G1, tic('hoe')], ['harvest', '收获 / 钓鱼', '镰刀 · 鱼竿', B1, ic('tomato')], ['value', '做饭 · 交委托', '更值钱', P1, ic('pie')], ['build', '盖东西', '洒水器 · 小木屋 · 灯塔', Y1, ic('wood')]];
+  const pts = [['gather', '采集资源', '砍树 · 敲石头 · 摘花', G1, tic('axe')], ['money', '卖东西攒币', '杂货铺 · 委托', Y1, ic('coin')], ['seed', '买种子', '6 种作物', Y1, ic('radishseed')], ['farm', '开垦种田', '锄头 → 种子 → 浇水', G1, tic('hoe')], ['harvest', '收获', '镰刀', B1, ic('tomato')], ['value', '做饭 · 交委托', '更值钱', P1, ic('pie')], ['build', '盖东西', '洒水器 · 小木屋 · 灯塔', Y1, ic('wood')]];
   const nodes = pts.map(([k, t, s, c, i], j) => { const a = -Math.PI / 2 + j / pts.length * Math.PI * 2; return [k, cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, 196, 58, t, s, c, i]; });
   nodes.push(['mid', cx, cy, 210, 64, '小岛越来越热闹', '新建筑 · 图鉴填满', '#fff']);
   const links = pts.map(([k], j) => [k, pts[(j + 1) % pts.length][0], '', .12]);
@@ -231,19 +231,15 @@ chart('farmG', [
   ['req', 230, 265, 150, 58, '交委托', '告示牌', Y1],
   ['spr', 700, 180, 170, 50, '洒水器 / 下雨', '自动浇水', B1],
 ], [['hoe', 'plant'], ['plant', 'water'], ['water', 'grow', '快一倍'], ['grow', 'cut'], ['cut', 'sell'], ['cut', 'cook', '', -.12], ['cut', 'req', '', -.16], ['spr', 'grow', '…']]);
-// 钓鱼和出海
+// 出海
 chart('seaG', [
-  ['rod', 100, 100, 170, 62, '对着水按 E', '抛竿等鱼', B1, tic('rod')],
-  ['bite', 310, 100, 160, 62, '「快按 E！」', '鱼咬钩就收线', B1],
-  ['fish', 510, 45, 150, 52, '小鱼 45 币', '池塘大多是它', G1, ic('fish')],
-  ['big', 510, 155, 150, 52, '大鱼 140 币', '出海更容易', Y1, ic('bigfish')],
-  ['boat', 720, 100, 150, 62, '码头坐船', '对小船按 E', B1],
-  ['isle', 890, 100, 150, 62, '遗迹岛', '石像 · 宝箱 · 古董', P1, ic('relic')],
-], [['rod', 'bite'], ['bite', 'fish'], ['bite', 'big'], ['boat', 'isle'], ['big', 'boat', '…']]);
+  ['boat', 300, 100, 170, 62, '码头坐船', '对小船按 E', B1],
+  ['isle', 600, 100, 170, 62, '遗迹岛', '石像 · 宝箱 · 古董', P1, ic('relic')],
+], [['boat', 'isle']]);
 chart('reqG', [
   ['b', 235, 45, 190, 56, '告示牌跳「!」', '村口', Y1],
   ['r', 235, 140, 220, 56, '看 3 个委托', '要什么、要几个、为什么', '#fff'],
-  ['g', 90, 245, 150, 56, '去准备东西', '种 · 采 · 钓 · 做饭', G1],
+  ['g', 90, 245, 150, 56, '去准备东西', '种 · 采 · 做饭', G1],
   ['c', 370, 245, 160, 56, '交上换币', '比卖给商店多', Y1, ic('coin')],
 ], [['b', 'r'], ['r', 'g'], ['g', 'c']]);
 chart('netG', [

@@ -50,7 +50,7 @@ export class Game {
     this.sel = null; this.hintShown = ''; this.hintNext = ''; this.hintT = 0;
     this.seedSel = Object.keys(CROPS).map(k => CROPS[k].seed).find(k => this.inv[k] > 0) || 'radishseed';
     this.held = new Set(); this.T0 = 0; this.fx = []; this.falls = []; this.shake = new Map(); this.target = null; this.build = null; this.mouse = null; this.goal = null;
-    this.fishing = null; this.say = { text: '', t: 0 }; this.rainK = 0; this.rain = false; this._t = {}; this.dirtyHud = true; this.npcs = [];
+    this.say = { text: '', t: 0 }; this.rainK = 0; this.rain = false; this._t = {}; this.dirtyHud = true; this.npcs = [];
     this.r = new Renderer(this, canvas);
     this.amb = new Ambience();
     this.r.onZoom = z => { if (S.zoom !== z) { S.zoom = z; try { localStorage.setItem('island-settings', JSON.stringify(S)); } catch (e) { } } };
@@ -84,18 +84,17 @@ export class Game {
     this.pets?.update(dt);
     this.updatePlayer(dt);
     for (const f of this.updates) try { f(dt); } catch (e) { console.error('模块每帧出错', e); }
-    this.updateFishing(dt);
     this.npcs = this.calcNpcs();
     if (this.build) this.updateBuild(); else this.target = this.p.pose ? null : this.findTarget();   // 躺着、游泳时不能和东西互动
     const t = this.target;
     // 提示条不跟着每一步闪：走路时只提示人、房子、船这类「东西」；换内容要先稳定 0.2 秒
     const moving = this.p.mv > 0, steady = t && /^(npc|friend|struct|boat|land)$/.test(t.kind);
-    const want = this.build ? '' : this.fishing ? (this.fishing.phase === 'bite' ? '快按 E 收线！' : '等鱼上钩……') : t && t.label && (!moving || steady) ? t.label : '';
+    const want = this.build ? '' : t && t.label && (!moving || steady) ? t.label : '';
     if (want !== this.hintNext) { this.hintNext = want; this.hintT = this.T0; }
-    if (this.hintShown !== this.hintNext && (this.fishing || this.T0 - this.hintT > (this.hintNext ? .2 : .35))) { this.hintShown = this.hintNext; this.hintObj = null; }
+    if (this.hintShown !== this.hintNext && this.T0 - this.hintT > (this.hintNext ? .2 : .35)) { this.hintShown = this.hintNext; this.hintObj = null; }
     // 能做的事：在物体头上画一个 E 键（render.keycap），底部提示条不写字；做不了的（缺工具之类）还是写在底部
-    const obj = !this.build && !this.fishing && t && !t.none && t.label === this.hintShown ? t : null;
-    if (obj !== this.hintObj || this.hintObjLabel !== this.hintShown) { this.hintObj = obj; this.hintObjLabel = this.hintShown; this.ui.hint(this.hintShown, !!obj || !this.fishing); }
+    const obj = !this.build && t && !t.none && t.label === this.hintShown ? t : null;
+    if (obj !== this.hintObj || this.hintObjLabel !== this.hintShown) { this.hintObj = obj; this.hintObjLabel = this.hintShown; this.ui.hint(this.hintShown, true); }
     for (const f of this.fx) { f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vz -= (f.g ?? 220) * dt; f.z += f.vz * dt; if (f.z < 0) { f.z = 0; f.vz *= -.35; f.vx *= .6; f.vy *= .6; } }
     this.fx = this.fx.filter(f => f.t < f.life);
     for (const f of this.falls) f.t += dt; this.falls = this.falls.filter(f => f.t < 1);
@@ -135,11 +134,11 @@ export class Game {
         else if (this.tabCur && !e.repeat) { const t = this.tabList().find(t => 'Key' + t[2] === c); if (t && t[0] !== this.tabCur) { SFX.pop(); t[3](); } }   // 面板里按别的分页的键直接跳过去
         return;
       }
-      if (this.net && !e.repeat && (c === 'Enter' || c === 'KeyT') && !this.fishing) { e.preventDefault(); return this.openChat(); }
+      if (this.net && !e.repeat && (c === 'Enter' || c === 'KeyT')) { e.preventDefault(); return this.openChat(); }
       this.held.add(c);
       if (c === 'KeyE' || c === 'Space' || c === 'Enter') { e.preventDefault(); this.primary(); }
       else if (c === 'KeyB' && !e.repeat) { if (this.build) this.stopBuild(); else this.openBuild(); }
-      else if (c === 'Escape') { if (this.build) this.stopBuild(); else if (this.fishing) this.stopFishing(); else this.openMenu(); }
+      else if (c === 'Escape') { if (this.build) this.stopBuild(); else this.openMenu(); }
       else if (c === 'KeyI' && !e.repeat) this.openBag();
       else if (c === 'KeyC' && !e.repeat) this.openDex();
       else if (c === 'KeyP' && !e.repeat) this.pets?.openPanel();
@@ -161,7 +160,6 @@ export class Game {
       this.setMouse(e); const m = this.mouse;
       if (e.button === 2) return;
       if (this.build) { if (this.build.demolish) this.demolishAt(m.tx, m.ty); else this.placeBuild(); return; }
-      if (this.fishing) return this.primary();
       // 点到模块的东西（残骸之类，图比格子高）：点在图上半截也算那一格
       const hit = this.modAt(m.tx, m.ty); if (hit) { m.tx = hit[0]; m.ty = hit[1]; }
       // 只有点在角色身边一格内才有用：转向那一格，然后做事
@@ -307,7 +305,6 @@ export class Game {
     p.run = ((H.has('ShiftLeft') || H.has('ShiftRight')) !== !!S.autorun) || Math.hypot(this.ui.joy.x, this.ui.joy.y) > .92;
     if (len > .15) {
       if (p.sit) { const st = p.sit; p.sit = null; p.y = (st.y + st.h) * TILE + 9; if (!this.free(p.x, p.y)) p.y += 8; }
-      if (this.fishing) this.stopFishing();
       const sp = (this.boat.on ? 92 : 80) * (p.run ? 1.3 : 1) * (p.speedK ?? 1) * Math.min(1, len) * (this.boat.on ? 1 : (this.pets?.speedMul() ?? 1)), vx = ix / len * sp * dt, vy = iy / len * sp * dt;
       const oct = Math.round(Math.atan2(iy, ix) / (Math.PI / 4)), fx = Math.round(Math.cos(oct * Math.PI / 4)), fy = Math.round(Math.sin(oct * Math.PI / 4));
       // 8 方向。松开斜向的两个键总有先后，短暂变成正方向时先等一下，免得停下来总是朝正方向
@@ -455,7 +452,6 @@ export class Game {
         if (this.W.walk(ltx, lty) && this.landSpot(ltx, lty)) return set('land', '上岸', { tx: ltx, ty: lty, i: lty * MW + ltx });
         if (this.W.walk(ltx, lty)) break;
       }
-      if (this.W.sea(tx, ty)) return set('fish', '钓鱼');
       return null;
     }
     const petTarget = this.pets?.target(wx, wy); if (petTarget) return Object.assign(t, petTarget);
@@ -490,7 +486,7 @@ export class Game {
       }
       if (o.k === 'bush') return null;
     }
-    if (this.W.water(tx, ty)) return isOn('fishing') ? set('fish', '钓鱼') : null;
+    if (this.W.water(tx, ty)) return null;
     const k = this.W.type(tx, ty);
     if (this.tool === 'hoe' && (k === T.GRASS || k === T.DIRT) && !this.floor.has(i) && !this.playerOn(tx, ty)) return set('till', '开垦');
     void now; return null;

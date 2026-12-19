@@ -89,7 +89,7 @@ variants('建筑','flames','篝火火焰','动画帧',[[0],[1],[2]]);
 const blades=A.blades();
 add('建筑','art.blades','风车叶片','动画帧',blades,blades.map((_,i)=>'帧 '+(i+1)));
 for(const [k,v] of Object.entries(A.toolArt()))
-  add('工具','tool.'+k,ITEMS[k]?.n||({hand:'手',rod:'鱼竿',basket:'篮子'})[k],'手持',Object.values(v),['上','右','下','左']);
+  add('工具','tool.'+k,ITEMS[k]?.n||({hand:'手',basket:'篮子'})[k],'手持',Object.values(v),['上','右','下','左']);
 for(const [k,v] of Object.entries(ITEMS))add('物品','item.'+k,v.n,'图标',[A.icon(k)]);
 
 

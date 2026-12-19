@@ -671,8 +671,7 @@ function onConnection(ws) {
     switch (m.t) {
       case 'pos': {
         const xy = cleanXY(m); if (!xy) return;
-        const f = m.fish && cleanXY(m.fish);
-        const p = { t: 'pos', name, x: xy.x, y: xy.y, d: xy.d, mv: int(m.mv, 0, 500), ac: int(m.ac, 0, 1e9), tl: /^[a-z0-9]{0,8}$/.test(m.tl || '') ? m.tl || '' : '', boat: m.boat ? 1 : 0, sit: m.sit ? 1 : 0, sw: m.sw ? 1 : 0, fish: f ? { x: f.x, y: f.y } : null, wv: m.wv ? 1 : 0 };
+        const p = { t: 'pos', name, x: xy.x, y: xy.y, d: xy.d, mv: int(m.mv, 0, 500), ac: int(m.ac, 0, 1e9), tl: /^[a-z0-9]{0,8}$/.test(m.tl || '') ? m.tl || '' : '', boat: m.boat ? 1 : 0, sit: m.sit ? 1 : 0, sw: m.sw ? 1 : 0, wv: m.wv ? 1 : 0 };
         isl.pos[name] = p; broadcast(isl, p, name); break;
       }
       case 'me': {

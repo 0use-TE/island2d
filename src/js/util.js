@@ -67,7 +67,6 @@ export const SFX = {
   place() { noiseHit(.08, 400, .3, 1); tone(220, .12, 'triangle', .07, .8); },
   water() { noiseHit(.35, 2400, .12, .6, 0, 'highpass'); },
   splash() { noiseHit(.25, 1600, .25, .8); },
-  bite() { tone(660, .06, 'square', .05); tone(990, .08, 'square', .05, 1, .07); },
   no() { tone(180, .12, 'square', .04, .8); },
   open() { tone(523, .08, 'triangle', .07); tone(659, .08, 'triangle', .07, 1, .08); tone(784, .2, 'triangle', .07, 1, .16); },
   pop() { tone(500, .05, 'sine', .07, 1.8); },
