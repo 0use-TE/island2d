@@ -279,7 +279,7 @@ function loopPage(root){
   root.querySelector('#lpQ').innerHTML=[
     ['以日常经营为主，还是剧情推进为主？','日常经营为主'],['要不要体力、饥饿？','不要，料理只给加成'],['工具会不会坏？','不会'],
     ['一天多长？','保持 24 分钟一天；庄稼、漂流物按现实时间刷新'],['每次上线多长？','不限制；保证 15–40 分钟能做完一圈，想多玩有事可做，不设每日上限'],
-    ['每座岛有不同特产，让大家串门？','要，每座岛 1–2 种'],['贝壳币留不留？','留，主要买种子和图纸'],['求救清单一开局就给，还是玩着解锁？','先修帐篷过第一晚，搜到无线电后出现'],
+    ['每座岛有不同特产，让大家串门？','要，每座岛 1–2 种'],['贝壳币留不留？','留，主要买种子和图纸'],['求救清单一开局就给，还是玩着解锁？','先搭帐篷过第一晚，搜到无线电后出现'],
   ].map(([q,a],i)=>'<tr><td>'+(i+1)+'</td><td>'+q+'</td><td>'+a+'</td><td><span class="st" style="background:#e1f3ec;color:#087b64">已定</span></td></tr>').join('');
   const grow=root.querySelector('#lpGrow');
   [['① 主岛分区','tree.oak','倒树、落石、断桥挡路，用工具和木板清开'],['② 周边小岛','art.boat','矿石岛、椰子环礁、珊瑚礁、遗迹岛、沉船；船和雾决定能去多远'],['③ 朋友的群岛','art.mailbox','外圈小岛随机，特产不同，串门交换']].forEach(([t,art,d],k)=>{
@@ -501,7 +501,7 @@ let sbStyled=false;
 export function showSandbox(host,sceneId){
   style();sysStyle();if(!sbStyled){sbStyled=true;const st=document.createElement('style');st.textContent=SB_CSS;document.head.append(st)}
   const root=document.createElement('div');host.replaceChildren(root);host.scrollTop=0;
-  const scene=SCENES.get(sceneId)||[...SCENES.values()][0];
+  const scene=SCENES.get(sceneId)||SCENES.get('wreck.beach');
   root.innerHTML='<div class="bar"><h1>训练场</h1><small class="draft">只在内存里 · 不连服务器 · 不写数据库</small></div>'+
     '<p>每个功能先在这里做、在这里玩，合格了再把功能开关拨到「主线」。场景由各模块自己的 <code>sandbox.js</code> 登记；左上角的调试面板可以给物品、调时间、让作物立刻成熟，还能看到模块之间发出的事件。</p>'+
     '<div class="sb-wrap"><div class="sb-list"></div><div><div class="sb-bar"><b></b><a target="_blank" rel="noopener">新窗口打开 ↗</a></div><div class="sb-frame"></div></div></div>'+

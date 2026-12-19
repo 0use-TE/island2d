@@ -25,7 +25,7 @@ setMode('sandbox');
 }
 const ui = new UI();
 const params = new URLSearchParams(location.search);
-const scene = SCENES.get(params.get('scene')) || [...SCENES.values()][0];
+const scene = SCENES.get(params.get('scene')) || SCENES.get('wreck.beach');
 const bad = checkRegistry(); if (bad.length) console.warn('注册表有问题：', bad);
 
 const world = new World(scene.seed);
@@ -59,6 +59,7 @@ try { scene.setup?.(game, tools); } catch (e) { console.error('场景准备失�
 
 ui.loaded();
 game.start();
+if (scene.id === 'wreck.beach') game.events.emit('island:first');
 
 // ---------------------------------------------------------------- 调试面板
 const css = document.createElement('style');

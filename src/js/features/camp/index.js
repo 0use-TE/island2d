@@ -1,13 +1,7 @@
-// 营地：醒来的地方旁边有一顶塌掉的帐篷和一圈冷掉的篝火石。
-// 修好帐篷才能睡觉（睡一觉体力回满），生起篝火才能做饭、夜里烤火回体力。割草得草纤维，3 根搓一根绳子。
-// 切片 1「新开局」的第二步（任务 1b）。说明见 README.md。
+// 营地只跟随玩家实际搭建的建筑。开局不选址、不占格，也不生成营地遗址。
 import { defineFeature } from '../../core/features.js';
-import { ITEMS } from '../../core/registry.js';
 import { TILE, SFX } from '../../util.js';
-import { MW } from '../../world.js';
-import * as A from '../../art.js';
-import { COST, ROPE_FIBER, TENT_W, TENT_H, placeCamp, inTent, missing, ropesFrom, fiberDrop, warm, takeKey, fresh, clean } from './logic.js';
-import { brokenTent, coldFire } from './art.js';
+import { ROPE_FIBER, ropesFrom, fiberDrop, warm, fresh, clean } from './logic.js';
 import './data.js';
 import './sandbox.js';
 
@@ -15,91 +9,28 @@ const M = defineFeature({
   id: 'camp',
   name: '营地',
   status: 'sandbox',
-  version: '0.1.0',
+  version: '0.2.0',
   systems: ['08', '09', '12'],
   deps: ['base', 'wreck', 'vitals'],
   saveVersion: 1,
-  desc: '醒来的地方旁边有塌掉的帐篷和冷掉的篝火。修好帐篷才能睡觉，生起篝火才能做饭、烤火。割草得草纤维，能搓绳子。',
+  desc: '自己选址搭建营地。割草得草纤维，能搓绳子。在自己搭的篝火边取暖，在帐篷里过夜。',
   install,
 });
 export default M;
 
-let art = null;
-const getArt = () => art || (art = { broken: brokenTent(), cold: coldFire(), tent: A.tent(), fire: A.campfire(), flames: [0, 1, 2].map(f => A.flames(f)) });
-const list = c => Object.entries(c).map(([k, n]) => `${ITEMS[k]?.n || k}×${n}`).join('、');
-
 function install(game) {
-  const W = game.W;
   let state = clean(game.modData(M) || fresh());
   const save = () => game.setModData(M, state);
   const hintOnce = (id, text, delay = 0) => { if (state.hints.includes(id)) return; state.hints = [...state.hints, id]; save(); setTimeout(() => game.ui.toast(text), delay); };
 
-  // ---- 放在哪：醒来的地方附近，避开残骸、救生圈和别的东西
-  const spawnT = { x: Math.floor(W.spawn.x / TILE), y: Math.floor((W.spawn.y - 3) / TILE) };
-  const wreckAt = (tx, ty) => (game.wreck?.piles || []).some(d => d.tx === tx && d.ty === ty) || (game.wreck && Math.floor(game.wreck.ring.x / TILE) === tx && Math.floor((game.wreck.ring.y - 3) / TILE) === ty);
-  const camp = placeCamp(spawnT, (tx, ty) => W.walk(tx, ty) && !W.water?.(tx, ty) && !game.obj(ty * MW + tx) && !game.structAt(tx, ty) && !wreckAt(tx, ty) && !(tx === spawnT.x && ty === spawnT.y));
-  if (!camp) { console.warn('营地：醒来的地方附近找不到空地'); return; }
-  const fixed = k => game.taken.has(takeKey(k));
-  game.camp = { camp, fixed, get state() { return state; } };       // 给训练场和调试看
-
-  // ---- 修帐篷、生火：材料只扣修好的人；全岛只修一次（先到先得）
-  const asking = new Set();
-  async function fix(k) {
-    if (fixed(k) || asking.has(k)) return;
-    const need = missing(game.inv, COST[k]);
-    if (need) return game.ui.toast(`还差：${list(need)}`);
-    asking.add(k); const t = await game.take(takeKey(k)); asking.delete(k);
-    if (!t.ok) return game.ui.toast(t.by ? `${game.nk?.(t.by) || t.by} 已经${k === 'tent' ? '修好了帐篷' : '把篝火生起来了'}` : '网络不太好，等一下再试');
-    game.pay(COST[k]); game.save();
-    const at = k === 'tent' ? [(camp.tent.tx + 1.5) * TILE, (camp.tent.ty + 1.5) * TILE] : [(camp.fire.tx + .5) * TILE, (camp.fire.ty + .8) * TILE];
-    game.burst(at[0], at[1], k === 'tent' ? 'wood' : 'spark', 12); SFX.pop?.(); setTimeout(() => SFX.coin?.(), 150);
-    game.ui.toast(k === 'tent' ? '帐篷修好了！傍晚 6 点以后可以钻进去睡觉' : '篝火生起来了！可以做饭，夜里在旁边烤火能回体力');
-    game.events.emit('camp:fix', { k });
-  }
-  game.events.on('island:take', ({ key, nick }) => {
-    if (key === takeKey('tent')) game.ui.toast(`${nick} 修好了帐篷`);
-    if (key === takeKey('fire')) game.ui.toast(`${nick} 生起了篝火`);
+  // 首次出现篝火后才启用营地体力规则。训练场也可以在模块安装后放置建筑。
+  let registered = false;
+  game.addUpdate(() => {
+    if (registered || !game.structs.some(s => s.k === 'campfire')) return;
+    game.vitals.addWarmSpot(p => game.structs.some(s => s.k === 'campfire' && warm(p.x, p.y, s, TILE)));
+    registered = true;
   });
 
-  const night = () => game.clock >= 1080 || game.clock < 300;       // 18 点以后能睡（和老的帐篷一样）
-  game.addInteractable({
-    find(tx, ty, wx, wy, exact) {
-      const at = (x, y) => {
-        if (inTent(camp, x, y)) {
-          const top = (camp.tent.ty + TENT_H) * TILE - 40;
-          if (!fixed('tent')) return { label: `修帐篷（${list(COST.tent)}）`, k: 'tent', x: (camp.tent.tx + 1.5) * TILE, top };
-          return { label: night() ? '钻进帐篷，睡到天亮' : '帐篷（傍晚 6 点以后能睡）', k: 'sleep', x: (camp.tent.tx + 1.5) * TILE, top };
-        }
-        if (x === camp.fire.tx && y === camp.fire.ty) {
-          const top = (camp.fire.ty + 1) * TILE - 20;
-          return fixed('fire') ? { label: '篝火边做饭', k: 'cook', x: (x + .5) * TILE, top } : { label: `生篝火（${list(COST.fire)}）`, k: 'fire', x: (x + .5) * TILE, top };
-        }
-        return null;
-      };
-      const r = at(tx, ty); if (r || exact || game.clickTile) return r;
-      const p = game.p, px = Math.floor(p.x / TILE), py = Math.floor((p.y - 3) / TILE);
-      let best = null, bd = 9;
-      const tiles = [[camp.fire.tx, camp.fire.ty]];
-      for (let j = 0; j < TENT_H; j++) for (let i = 0; i < TENT_W; i++) tiles.push([camp.tent.tx + i, camp.tent.ty + j]);
-      for (const [x, y] of tiles) {
-        const dx = x - px, dy = y - py; if (Math.abs(dx) > 1 || Math.abs(dy) > 1) continue;
-        const dd = dx * dx + dy * dy - (dx === p.fx && dy === p.fy ? 1 : 0);
-        if (dd < bd) { bd = dd; best = [x, y]; }
-      }
-      return best && at(...best);
-    },
-    use(r) {
-      if (r.k === 'tent' || r.k === 'fire') return game.act(.5, null, () => fix(r.k), .6, 5);
-      if (r.k === 'cook') return game.openCook();
-      if (r.k === 'sleep') return game.sleep();
-    },
-  });
-  game.addBlocker((tx, ty) => inTent(camp, tx, ty) || (tx === camp.fire.tx && ty === camp.fire.ty));
-
-  // ---- 篝火旁边暖和：体力回得快（规则在 vitals 里）
-  game.vitals?.addWarmSpot(p => fixed('fire') && warm(p.x, p.y, camp.fire, TILE));
-
-  // ---- 第一次在修好的帐篷里睡过一晚
   game.events.on('sleep', () => {
     if (state.night1) return;
     state = { ...state, night1: true }; save();
@@ -122,37 +53,5 @@ function install(game) {
       game.pay({ fiber: ROPE_FIBER }); game.give('rope', 1); SFX.pick?.(); game.save();
       game.ui.toast(`搓了一根绳子（有 ${game.inv.rope} 根）`);
     }, .8, 5);
-  });
-
-  // ---- 天快黑了的提醒（第一晚之前）
-  let lastClock = game.clock;
-  game.addUpdate(() => {
-    const c = game.clock, was = lastClock; lastClock = c;
-    if (state.night1) return;
-    const passed = m => was < m && c >= m;
-    if (passed(1020) && !fixed('tent')) hintOnce('dusk', `天快黑了。帐篷还塌着，得修好才有地方睡（${list(COST.tent)}）`);
-    if (passed(1080) && fixed('tent')) hintOnce('sleep', '天黑了，可以钻进帐篷睡觉了');
-    if (passed(1170) && !fixed('fire')) hintOnce('cold', '夜里冷，站着歇体力回不上来。生一堆篝火，在旁边烤烤火吧');
-  });
-
-  // ---- 画：帐篷、篝火（生着的有火苗、火光和火星）
-  game.addDraw((R, E) => {
-    const G = getArt(), b = R.b, t = game.T0;
-    { const im = fixed('tent') ? G.tent : G.broken, fx0 = camp.tent.tx * TILE - R.cx, fy1 = (camp.tent.ty + TENT_H) * TILE - R.cy;
-      const x = Math.round(fx0 + (TENT_W * TILE - im.width) / 2), y = fy1 - im.height + 2;
-      if (x < R.bw + 20 && x + im.width > -20 && y < R.bh + 20 && y + im.height > -20) {
-        E.push({ y: (camp.tent.ty + TENT_H) * TILE - 1, f: () => b.drawImage(im, x, y) });
-        if (fixed('tent') && game.night() > .3) R.lights.push({ x: fx0 + TENT_W * TILE / 2, y: fy1 - 10, r: 22, a: .6, glow: 4 });
-      } }
-    { const lit = fixed('fire'), im = lit ? G.fire : G.cold, fx0 = camp.fire.tx * TILE - R.cx, fy1 = (camp.fire.ty + 1) * TILE - R.cy, mx = fx0 + TILE / 2;
-      const x = Math.round(fx0 + (TILE - im.width) / 2), y = fy1 - im.height - 1;
-      if (x < R.bw + 40 && x + im.width > -40 && y < R.bh + 40 && y + im.height > -40) {
-        E.push({ y: (camp.fire.ty + 1) * TILE - 1, f: () => { b.drawImage(im, x, y); if (lit) b.drawImage(G.flames[Math.floor(t * 9) % 3], Math.round(mx - 6), fy1 - 21); } });
-        if (lit) {
-          const fl = .85 + Math.sin(t * 13) * .08 + Math.sin(t * 7.3) * .07;
-          R.lights.push({ x: mx, y: fy1 - 10, r: 66 * fl, a: 1, glow: 10, c: '255,170,90' });
-          if (Math.random() < .07) game.fx.push({ x: camp.fire.tx * TILE + 6 + Math.random() * 4, y: (camp.fire.ty + 1) * TILE - 6, z: 10, vx: (Math.random() - .5) * 8, vy: 0, vz: 25, g: -10, t: 0, life: 1, c: '#ffb040', s: 1 });
-        }
-      } }
   });
 }
