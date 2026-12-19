@@ -161,7 +161,7 @@ export function showBench(host, toolId) {
   <div class="ab-tabs" id="ab-tabs"></div>
   <div class="ab-sec" id="ab-icon"${hasItem ? '' : ' hidden'}><h2>${B.name} · 背包图标</h2><p>16×16 像素。左边是游戏里实际大小，右边放大看像素。</p><div class="ab-row"></div></div>
   <div class="ab-sec" id="ab-drafts" hidden><h2>${B.name} · 新图标候选</h2><p>和现在的放在一起比。下面一排是放进快捷栏的样子，旁边是其他工具和材料，看风格搭不搭。</p><div id="ab-dlist"></div></div>
-  <div class="ab-sec" id="ab-held"><h2>拿在手里的样子</h2><p>走路、做动作时手上拿的四个方向${S ? '（挥砍时用的是「上」那张，旋转着画）' : ''}。</p><div class="ab-row"></div></div>
+  <div class="ab-sec" id="ab-held"><h2>拿在手里的样子</h2><p>走路、做动作时手上拿的四个方向${B.id === 'axe' ? '（挥砍时另有几张画好角度的图，见下面关键帧）' : S ? '（挥砍时用的是「上」那张，旋转着画）' : ''}。</p><div class="ab-row"></div></div>
   <div class="ab-sec" id="ab-anim"><h2>${B.verb}动画</h2><p>一下 ${B.dur * 1000} 毫秒，第 ${ms(B, B.at)} 毫秒生效（出声音、地块变化）。两下之间站 0.3 秒，模拟连着做。</p>
     <div class="ab-row" id="ab-panes"></div>
     <div class="ab-ctl"></div></div>
