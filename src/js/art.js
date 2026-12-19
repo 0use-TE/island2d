@@ -397,7 +397,27 @@ export function toolArt() {
     const a = tool(k), r1 = a.rot90(), r2 = r1.rot90(), r3 = r2.rot90();
     o[k] = { up: a.canvas(), right: r1.canvas(), down: r2.canvas(), left: r3.canvas() };
   }
+  Object.defineProperty(o.axe, 'swing', { value: axeSwing() });   // 不可枚举：素材库会把 up/right/down/left 一张张列出来，这组挥动图不混进去
   return o;
+}
+
+// 抡斧头用的几张图。像素游戏的做法：工具不做任意角度的旋转（转出来的像素会糊、会歪），
+// 而是只用竖着的手持图和斜 45° 的背包图标，转 90°、左右翻，拼出挥动时需要的每个角度。
+// 每张记下双手握在哪（g）和刃口中间在哪（e），图里的坐标、可以是半格，跟着图一起转、翻。
+// 侧面的名字是「朝右砍时斧柄和竖直朝上的夹角」：b 往后 45°、0 竖直、45 往前上、90 水平往前、135 往前下。
+const AXE_SHORT = ['................', '................', '................', ...AXE_HELD.slice(0, 10), ...AXE_HELD.slice(13)];   // 斧柄指向镜头或远处时看着短一截：抽掉中间三行柄
+function axeSwing() {
+  const pose = (rows, g, e) => ({ p: new P(16, 16).map(rows, 0, 0, AXE_PAL), g, e });
+  const cw = o => ({ p: o.p.rot90(), g: [16 - o.g[1], o.g[0]], e: [16 - o.e[1], o.e[0]] });     // 顺时针转 90°
+  const fl = o => ({ p: o.p.flip(), g: [16 - o.g[0], o.g[1]], e: [16 - o.e[0], o.e[1]] });       // 左右翻
+  const V = pose(AXE_HELD, [8, 13.5], [1.5, 5]), I = pose(AXE_ICON, [3, 13.5], [13, 8]), S = pose(AXE_SHORT, [8, 13.5], [1.5, 8]);
+  const VR = fl(V);                                                                              // 竖着、刃朝前（右）
+  const side = { b: cw(cw(cw(I))), 0: VR, 45: I, 90: cw(VR), 135: cw(I) };
+  const white = q => { const w = new P(16, 16); for (let i = 0; i < 256; i++) if (q.d[i]) w.d[i] = pc('#ffffff'); return w.canvas(); };   // 白色剪影，挥动时当残影用
+  const fin = o => ({ c: o.p.canvas(), w: white(o.p), g: o.g, e: o.e });
+  const out = { up: fin(V), down: fin(cw(cw(V))), sup: fin(S), sdown: fin(cw(cw(S))) };
+  for (const [k, o] of Object.entries(side)) { out['R' + k] = fin(o); out['L' + k] = fin(fl(o)); }
+  return out;
 }
 
 // ---------------------------------------------------------------- 树
