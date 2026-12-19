@@ -8,12 +8,12 @@ import './sandbox.js';
 const M = defineFeature({
   id: 'camp',
   name: '营地',
-  status: 'sandbox',
+  status: 'main',
   version: '0.2.0',
   systems: ['08', '09', '12'],
   deps: ['base', 'wreck', 'vitals'],
   saveVersion: 1,
-  desc: '自己选址搭建营地。割草得草纤维，能搓绳子。在自己搭的篝火边取暖，在帐篷里过夜。',
+  desc: '割草得草纤维，能搓绳子。训练场里可以自己搭篝火和帐篷。',
   install,
 });
 export default M;
