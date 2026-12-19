@@ -2,10 +2,9 @@
 // 切片 1「新开局」的第一步。说明见 README.md。
 import { defineFeature } from '../../core/features.js';
 import { TILE } from '../../util.js';
-import { MW } from '../../world.js';
 import { SFX, tone } from '../../util.js';
 import { ITEMS } from '../../core/registry.js';
-import { placeDebris, placeShip, search, clean, fresh, DEBRIS, takeKey } from './logic.js';
+import { wreckLayout, placeShip, search, clean, fresh, DEBRIS, takeKey } from './logic.js';
 import { debrisArt, shipArt, foamArt, ringArt, crabArt } from './art.js';
 import './data.js';
 import './sandbox.js';
@@ -29,14 +28,11 @@ const getArt = () => art || (art = { debris: Object.fromEntries(DEBRIS.map(d => 
 function install(game) {
   const W = game.W;
   let state = clean(game.modData(M) || fresh());
-  const spawnT = [Math.floor(W.spawn.x / TILE), Math.floor((W.spawn.y - 3) / TILE)];
-  const piles = placeDebris(W.beach, (tx, ty) => W.walk(tx, ty) && !game.obj(ty * MW + tx) && !game.structAt(tx, ty) && !(tx === spawnT[0] && ty === spawnT[1]));
+  const { piles, ring, ringTile: ringT } = wreckLayout(W);
   const ship = placeShip(W.beach, (tx, ty) => W.sea(tx, ty));
   // 还在沙滩上的：个人的看自己的存档，共享的看全岛「已拿走」表
   const left = () => piles.filter(d => d.shared ? !game.taken.has(takeKey(d.id)) : !state.done.includes(d.id));
   // 抓着漂上岸的救生圈：就在醒来的地方旁边（开场动画最后一镜漂向的就是这里）
-  const ring = { x: W.spawn.x - 34, y: W.spawn.y + 4 };      // 脚那一头；头那边留给螃蟹
-  const ringT = [Math.floor(ring.x / TILE), Math.floor((ring.y - 3) / TILE)];
   game.wreck = { piles, ship, ring, get state() { return state; } };   // 给训练场和调试看
 
   const asking = new Set();

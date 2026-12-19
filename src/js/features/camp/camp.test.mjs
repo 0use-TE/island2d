@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { COST, placeCamp, inTent, missing, ropesFrom, fiberDrop, warm, fresh, clean, ROPE_FIBER } from './logic.js';
+import { COST, placeCamp, campForWorld, inTent, missing, ropesFrom, fiberDrop, warm, fresh, clean, ROPE_FIBER } from './logic.js';
+import { World } from '../../world.js';
 import { DEBRIS } from '../wreck/logic.js';
 
 test('帐篷和篝火放在醒来的地方附近，避开不能放的格子', () => {
@@ -16,6 +17,12 @@ test('帐篷和篝火放在醒来的地方附近，避开不能放的格子', ()
 test('还差什么', () => {
   assert.deepEqual(missing({ canvas: 3, rope: 3, wood: 2 }, COST.tent), { rope: 1, wood: 6 });
   assert.equal(missing({ canvas: 3, rope: 4, wood: 9 }, COST.tent), null);
+});
+
+test('预选位置被挡时往岛内找，同种子仍生成同一个营地', () => {
+  const fallback = placeCamp({ x: 50, y: 50 }, (x, y) => x >= 64 && y < 53);
+  assert.ok(fallback && fallback.tent.tx >= 65);
+  assert.deepEqual(campForWorld(new World(20261217)), campForWorld(new World(20261217)));
 });
 
 test('沉船给的绳子不够，得自己搓一根', () => {

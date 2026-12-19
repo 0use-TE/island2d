@@ -322,9 +322,20 @@ export const netActions = {
       mailUpd: m => { const x = this.mail.find(q => q.id === m.id); if (x) x.claimed = m.claimed; if (this.mailVisible()) this.openNetMail(); },
       claimed: m => this.onClaimed(m),
       takeRes: m => { const f = this._takes?.get(m.rid); if (f) { this._takes.delete(m.rid); if (m.ok) this.taken.set(m.key, m.by); f({ ok: m.ok, by: m.by }); } },
+      campRes: m => {
+        const pending = this._campRequest;
+        if (!pending || pending.timedOut) return;
+        clearTimeout(pending.timer);
+        this._campRequest = null;
+        pending.resolve(m);
+      },
       error: m => { if (KICK.has(m.code)) { this._kick = m.msg; try { sessionStorage.removeItem('island-auto'); } catch (e) { } } else this.ui.toast(m.msg || '服务器出错了'); },
       notice: m => { this.notify('公告：' + m.text); this.chatLine(null, '【公告】' + m.text); this.ui.toast('公告：' + m.text); SFX.pop(); },
-      close: () => this.lostConnection(),
+      close: () => {
+        const pending = this._campRequest;
+        if (pending) { clearTimeout(pending.timer); pending.resolve(null); }
+        this.lostConnection();
+      },
     };
     for (const [k, f] of Object.entries(H)) net.on(k, f);
     const q = net.buffer || []; net.buffer = null; for (const m of q) net.h[m.t]?.(m);   // 生成世界期间收到的消息
@@ -354,9 +365,24 @@ export const netActions = {
     this._posLast = s; this._posIdle = 1.5; this.net.send(m);
   },
   netSave() {
+    if (this._campRequest) return;       // 等营地应答，避免中途用旧快照覆盖扣料或睡觉存档
     const b = this.boat, p = this.p;
     this.net.send({ t: 'me', inv: this.inv, slots: this.slots, mods: this.modSaves, player: b.on ? { x: b.x, y: b.y, d: p.d, boat: 1 } : { x: p.x, y: p.y, d: p.d }, boat: b.on ? { x: b.x, y: b.y, d: b.d } : null });
     this.pets?.syncNow?.();
+  },
+  requestCamp(action) {
+    if (this._campRequest || this.net.ws?.readyState !== WebSocket.OPEN) return null;
+    this.netSave();
+    return new Promise(resolve => {
+      const timer = setTimeout(() => {
+        // 结果未知时重连读服务器状态，避免重复扣料或回写旧存档。
+        this._campRequest.timedOut = true;
+        resolve(null);
+        this.net.ws.close();
+      }, 8000);
+      this._campRequest = { resolve, timer };
+      this.net.send({ t: 'camp', action });
+    });
   },
 
   // ---- 朋友的角色 ----
@@ -421,7 +447,7 @@ export const netActions = {
         break;
       }
       case 'chest': this.chests[o.i] = true; break;
-      case 'clock': this.clock = o.min; this._ck = { at: performance.now(), min: o.min }; this._ckLast = o.min; this.ui.toast(`${by} 在帐篷里睡到了天亮`); break;
+      case 'clock': this.clock = o.min; this._ck = { at: performance.now(), min: o.min }; this._ckLast = o.min; if (by !== this.me) this.ui.toast(`${by} 在帐篷里睡到了天亮`); break;
       case 'boat': this.onBoat(o); break;
     }
   },

@@ -1,4 +1,6 @@
 // 沉船残骸的规则：放在哪、翻出什么。纯函数，不碰画面，Node 里能测。
+import { TILE } from '../../util.js';
+import { DEFS } from '../../world.js';
 
 // 冲上岸的残骸，每处翻一次。loot 是翻出来的东西
 // shared：全岛只有一份，谁先翻到算谁的（普通材料）；不写就是每个玩家各一份（没有它玩不下去的东西，比如工具）
@@ -21,6 +23,17 @@ export function placeDebris(beach, isFree) {
     if (isFree(tx, ty)) out.push({ ...DEBRIS[n++], tx, ty });
   }
   return out;
+}
+
+// 只看岛屿种子生成的地形，采集和重连都不会挪动残骸。
+export function wreckLayout(world) {
+  const spawn = { x: Math.floor(world.spawn.x / TILE), y: Math.floor((world.spawn.y - 3) / TILE) };
+  const ring = { x: world.spawn.x - 34, y: world.spawn.y + 4 };
+  const ringTile = [Math.floor(ring.x / TILE), Math.floor((ring.y - 3) / TILE)];
+  const free = (x, y) => world.walk(x, y) && !world.nat.has(y * world.W + x)
+    && !(x === spawn.x && y === spawn.y)
+    && !world.fixed.some(s => x >= s.x && x < s.x + DEFS[s.k].w && y >= s.y && y < s.y + DEFS[s.k].h);
+  return { spawn, ring, ringTile, free, piles: placeDebris(world.beach, free) };
 }
 
 // 大船搁浅在近海的礁石上：往南找一块 6×3 格都是海的地方
