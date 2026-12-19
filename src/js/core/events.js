@@ -17,6 +17,8 @@
 //   sleep       {}              自己在帐篷里睡到了天亮
 //   camp:fix    { k }           修好了营地的帐篷（tent）或生起了篝火（fire）（见 features/camp）
 //   camp:night1 {}              第一次在帐篷里睡过一晚
+//   tree:fell   { i, tx, ty, v } 砍倒一棵树（v 是树的种类）
+//   rock:break  { i, tx, ty, ore } 敲碎一块石头（ore：带矿的）
 // 新增事件时在这里补一行说明。
 export class Bus {
   constructor() { this.h = new Map(); }

@@ -79,6 +79,7 @@ export const actions = {
     setTimeout(() => { SFX.fell(); this.burst(cx + (this.p.x < cx ? 24 : -24), cy - 4, 'leaf', 14); }, 550);
     this.gather('wood', ti.v === 'apple' ? 3 : R(4, 6));
     if (ti.fruit) this.gather(ti.fruitKind, ti.fruitKind === 'apple' ? R(1, 2) : 1);
+    this.events.emit('tree:fell', { i: t.i, tx: t.tx, ty: t.ty, v: ti.v });
   },
   shakeTree(t) {
     const o = this.obj(t.i); if (!o) return; const ti = this.treeInfo(o); if (!ti.fruit) return;
@@ -96,6 +97,8 @@ export const actions = {
     this.burst(cx, cy, 'stone', 12); this.gather('stone', R(2, 3));
     if (ore && Math.random() < .55) this.gather('gem', 1);
     else if (Math.random() < .06) this.gather('fossil', 1);
+
+    this.events.emit('rock:break', { i: t.i, tx: t.tx, ty: t.ty, ore });
   },
   digUp(t) {
     const o = this.obj(t.i); if (!o || o.k !== 'dig') return;
