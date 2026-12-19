@@ -70,7 +70,8 @@ export class Game {
   start() {
     let last = performance.now();
     const loop = now => {
-      const dt = Math.min(.05, (now - last) / 1000); last = now;
+      // 首帧时间戳可能早于 start()，动画从 0 开始，避免访问负数帧。
+      const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now;
       try { this.update(dt); this.r.draw(dt); } catch (e) { console.error(e); }
       requestAnimationFrame(loop);
     };
