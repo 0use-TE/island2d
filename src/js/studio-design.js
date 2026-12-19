@@ -9,7 +9,7 @@ import {SCENES} from '/js/core/sandbox.js';
 import {ITEMS} from '/js/ui.js';
 import {TOOL_RECIPES,RECIPES,BUY} from '/js/actions.js';
 import {DEFS} from '/js/world.js';
-import {CROPS} from '/js/art.js';
+import {CROPS,icon as itemIcon} from '/js/art.js';
 
 const CSS=`
 .dz-cols{display:grid;grid-template-columns:repeat(var(--n),minmax(150px,1fr));gap:28px;position:relative;padding:8px 4px 24px}
@@ -82,6 +82,21 @@ const CSS=`
 .lp-q th{color:#687d79;font-weight:600}
 .lp-q .st{font-size:12px;border-radius:9px;padding:1px 8px;background:#fff1dc;color:#9a6512;white-space:nowrap}
 @media(max-width:760px){.lp-flow{grid-template-columns:1fr}.lp-flow .arr{transform:rotate(90deg);justify-self:center}.lp-step{width:118px;padding:6px}.lp-step small{display:none}}
+
+.cf-st{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.cf-st>div{background:#f8fbfa;border:1.5px solid #cfe0db;border-radius:12px;padding:12px}
+.cf-st>div.plan{border-style:dashed}
+.cf-st h4{margin:0;display:flex;align-items:center;gap:8px;font-size:15px}
+.cf-st h4 img{height:32px;image-rendering:pixelated}
+.cf-st h4 i{font-style:normal;width:32px;height:32px;display:grid;place-items:center;background:#eef4f2;border-radius:8px;color:#93a6a2;font-size:18px}
+.cf-st .how{color:#687d79;font-size:12px;margin:6px 0 8px}
+.cf-tag{display:inline-block;font-size:11px;border-radius:8px;padding:1px 7px;background:#e7f3ef;color:#087b64;font-weight:400}
+.cf-tag.plan{background:#fff1dc;color:#9a6512}
+.cf-ex{display:flex;flex-direction:column;gap:10px}
+.cf-ex .lp-chain{justify-content:flex-start}
+.cf-ex .lp-c{min-width:110px}
+.cf-bar{height:8px;border-radius:4px;background:#e3ece9;overflow:hidden;margin:8px 0 4px}
+.cf-bar b{display:block;height:100%;background:#63a991}
 `;
 let styled=false;
 function style(){if(styled)return;styled=true;const s=document.createElement('style');s.textContent=CSS;document.head.append(s)}
@@ -288,11 +303,60 @@ function loopPage(root){
   });
 }
 
+// ---------------------------------------------------------------- 合成设计（docs/合成系统.md）
+function craftPage(root){
+  // 模块的物品（草纤维、燧石……）登记得比素材库晚，素材库里没有，就直接用游戏的 icon() 画
+  const ic=(k,t)=>{const u=src('item.'+k)||src(k)||(ITEMS[k]?itemIcon(k).toDataURL():'');return '<span>'+(u?'<img src="'+u+'" alt="">':'')+(t||ITEMS[k]?.n||k)+'</span>'};
+  const plan=t=>'<span style="border-style:dashed">'+t+'（草案）</span>';
+  const img=(id,i=0)=>{const u=src(id,i)||(id.startsWith('item.')&&ITEMS[id.slice(5)]?itemIcon(id.slice(5)).toDataURL():'');return u?'<img src="'+u+'" alt="">':'<i>？</i>'};
+  root.insertAdjacentHTML('beforeend',`<p>草案，详见 <code>docs/合成系统.md</code>。<b>原材料先加工，再做成东西；在哪做决定能做什么，不靠等级解锁。</b></p>
+  <section class="lp-sec"><h2>三层：原材料 → 加工材料 → 成品</h2><p>中间这层是现在缺的。盖小木屋要木板、不要原木，玩家就得先加工，循环变长、有过程感。</p><div class="lp-flow" id="cfFlow"></div></section>
+  <section class="lp-sec"><h2>在哪做，决定能做什么</h2><p>工作站本身就是建筑：盖工作台 → 多一批配方 → 用产物盖更好的东西。虚线框是还没有的。</p><div class="cf-st" id="cfSt"></div></section>
+  <section class="lp-sec"><h2>三个例子</h2><p>从采集到用掉，每一步在哪做。</p><div class="cf-ex" id="cfEx"></div></section>
+  <section class="lp-sec"><h2>立刻做好，或者要等</h2><p>要等的放进去就能走开，按真实时间进行，下线也照样，接上「明天为什么还来」。</p><div class="lp-grid" id="cfWait"></div></section>
+  <section class="lp-sec"><h2>配方一打开就全看得到</h2><p>站在工作站前，这里能做的全列出来；材料不够的显示灰色，写一句缺的东西去哪拿。只有少数要「做过某件事」才出现。不做：工具耐久、工具升级、合成等级。</p></section>
+  <section class="lp-sec"><h2>分四步做</h2><p>每一步先在训练场做，确认后再进主线。</p><div class="lp-chain" id="cfSteps"></div></section>`);
+  root.querySelector('#cfFlow').innerHTML=
+    '<div class="box"><h4>原材料</h4><div class="lp-icons">'+['wood','stone','fiber','flint','apple','radish'].map(k=>ic(k)).join('')+plan('沙子')+'</div></div><span class="arr">→</span>'+
+    '<div class="box"><h4>加工材料</h4><div class="lp-icons">'+ic('rope')+plan('木板')+plan('打火石')+plan('玻璃')+'</div></div><span class="arr">→</span>'+
+    '<div class="box"><h4>成品</h4><div class="lp-icons">'+['hoe','can','shovel'].map(k=>ic(k)).join('')+'<span><img src="'+src('art.house')+'" alt="">小木屋</span>'+ic('veggiesoup')+plan('家具')+plan('灯塔部件')+'</div></div>';
+  const ST=[
+    ['随身手搓',img('item.fiber'),'一开始就有',['rope'],['打火石'],0],
+    ['工作台','<i>⚒</i>','自己盖，便宜，是第一个目标',['hoe','can','shovel','sickle'],['木板','家具'],1],
+    ['篝火',img('art.campfire'),'自己盖，用打火石 + 草纤维点着',['veggiesoup','jam','pie'],[],0],
+    ['窑','<i>▲</i>','用加工材料盖，中期才有',[],['玻璃','砖'],1],
+  ];
+  root.querySelector('#cfSt').innerHTML=ST.map(([n,im,how,has,pl,isPlan])=>'<div'+(isPlan?' class="plan"':'')+'><h4>'+im+n+' <span class="cf-tag'+(isPlan?' plan':'')+'">'+(isPlan?'草案':'有一部分')+'</span></h4><div class="how">'+how+'</div><div class="lp-icons">'+has.map(k=>ic(k)).join('')+pl.map(plan).join('')+'</div></div>').join('');
+  const EX=[
+    [['砍树','item.wood','木材'],['工作台','','做成木板'],['建造','art.house','盖小木屋']],
+    [['割草','item.fiber','草纤维'],['随身手搓','item.rope','搓成绳子'],['营地','art.tent','搭帐篷']],
+    [['敲石头','item.flint','燧石'],['随身手搓','','做打火石'],['篝火','art.campfire','点着、做饭']],
+  ];
+  const ex=root.querySelector('#cfEx');
+  for(const row of EX){
+    const c=document.createElement('div');c.className='lp-chain';
+    row.forEach(([t,art,d],k)=>{
+      if(k)c.insertAdjacentHTML('beforeend','<span class="arr">→</span>');
+      const b=document.createElement('div');b.className='lp-c';const u=art&&(src(art)||(art.startsWith('item.')&&ITEMS[art.slice(5)]?itemIcon(art.slice(5)).toDataURL():''));
+      b.innerHTML=(u?'<img src="'+u+'" alt="">':'<img alt="" style="visibility:hidden">')+'<b>'+t+'</b><small>'+d+'</small>';c.append(b);
+    });
+    ex.append(c);
+  }
+  root.querySelector('#cfWait').innerHTML=
+    '<div><b>立刻做好</b><div class="cf-bar"><b style="width:100%"></b></div><small>工具、木板、绳子：人站着做一个小动作就拿到，可以一次做 5 个。</small></div>'+
+    '<div><b>要等一会儿</b><div class="cf-bar"><b style="width:40%"></b></div><small>烧玻璃、晒鱼干：放进去走开，过几分钟（真实时间）再来拿。</small></div>';
+  const steps=root.querySelector('#cfSteps');
+  [['① 统一配方表','手搓面板；搓绳子、打火石搬进来'],['② 工作台 + 木板','工具改到工作台做，小木屋改用木板'],['③ 篝火料理并进来','接上打火石点火'],['④ 要等的加工','窑、玻璃']].forEach(([t,d],k)=>{
+    if(k)steps.insertAdjacentHTML('beforeend','<span class="arr">→</span>');
+    steps.insertAdjacentHTML('beforeend','<div class="lp-c" style="max-width:170px"><b>'+t+'</b><small>'+d+'</small></div>');
+  });
+}
+
 export function showDesign(host,page){
   style();
   const root=document.createElement('div');host.replaceChildren(root);host.scrollTop=0;
   root.innerHTML='<div class="bar"><h1>'+page+'</h1><small class="draft">玩法草案 · 非玩家存档</small></div>';
-  if(page==='合成树')treePage(root);else loopPage(root);
+  if(page==='合成树')treePage(root);else if(page==='合成设计')craftPage(root);else loopPage(root);
 }
 
 // ---------------------------------------------------------------- 14 个核心系统（docs/核心玩法系统.md）
@@ -334,10 +398,10 @@ export const SYSTEMS=[
     links:[['02','作物做料理'],['10','下雨浇地'],['13','作物图鉴']]},
   {id:'07',cat:'资源与生产',name:'畜牧',scope:'饲养、繁殖、动物产物、牧场',status:'未开始',phase:'阶段 3',now:[],links:[['09','牧场设施由建造放置'],['03','和宠物分开：宠物管陪伴，畜牧管牧场']]},
   {id:'08',cat:'制作与建设',name:'制作',scope:'工具、装备、配方、材料加工',status:'已有基础',phase:'阶段 1 · 基础循环',
-    now:['按 K 用木材和石头做 '+TOOL_RECIPES.length+' 种工具','工具不会坏，弄丢了能再做'],todo:['材料加工层（木板、绳子、玻璃、鱼油……）还没有，见合成树里的草案'],
+    now:['按 K 用木材和石头做 '+TOOL_RECIPES.length+' 种工具','工具不会坏，弄丢了能再做'],todo:['材料加工层（木板、绳子、玻璃、鱼油……）还没有，设计见「合成设计」页和 docs/合成系统.md'],
     assets:()=>assetsOf(TOOL_RECIPES.map(r=>'item.'+r[0])),
     data:()=>[['工具','材料','用途'],...TOOL_RECIPES.map(([k,c,why])=>[itemRow(k),costText(c),why])],
-    ui:[['合成树','design','tree']],links:[['04','材料'],['09','建材'],['12','求救零件（草案）']]},
+    ui:[['合成设计','design','craft'],['合成树','design','tree']],links:[['04','材料'],['09','建材'],['12','求救零件（草案）']]},
   {id:'09',cat:'制作与建设',name:'建造',scope:'房屋、家具、装修、道路、围栏',status:'已有基础',phase:'阶段 1–2',
     now:[Object.values(DEFS).filter(d=>d.cost).length+' 种可建造的东西，可以拆除','栅栏自动连成一排，路灯和小木屋夜里亮灯'],todo:['家具、装修、房屋升级还没有'],
     assets:()=>assetsOf(Object.keys(DEFS).filter(k=>DEFS[k].cost).map(k=>'art.'+k)),
