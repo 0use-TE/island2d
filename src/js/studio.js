@@ -165,6 +165,7 @@ addEventListener('keydown',e=>{
 
 const modules={
   素材:{icon:'M12 2 2 7l10 5 10-5z M2 12l10 5 10-5 M2 17l10 5 10-5'},
+  动画:{icon:'M5 3l14 9-14 9z'},
   角色:{icon:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21v-2q0-5 8-5t8 5v2',pages:{
     角色编辑器:['ui?view=creator']
   }},
@@ -187,6 +188,7 @@ const modules={
 let workspace='素材';
 const routes={
   素材:{view:'assets',pages:{全部素材:'all',自然:'nature',作物:'crops',建筑:'buildings',工具:'tools',物品:'items'}},
+  动画:{view:'anim',pages:{斧头:'axe'}},
   角色:{view:'characters',pages:{角色编辑器:'creator',外观图鉴:'gallery'}},
   宠物:{view:'pets',pages:{全部宠物:'all',狗:'dog',猫:'cat',刺猬:'hedgehog',鸟:'bird',蛇:'snake'}},
   玩法:{view:'design',pages:{核心循环:'loop',合成树:'tree',全部系统:'systems',训练场:'sandbox','01 外观':'sys01','02 烹饪':'sys02','03 宠物':'sys03','04 采集':'sys04','05 钓鱼':'sys05','06 农业':'sys06','07 畜牧':'sys07','08 制作':'sys08','09 建造':'sys09','10 环境':'sys10','11 探索':'sys11','12 剧情':'sys12','13 图鉴':'sys13','14 社交':'sys14'},
@@ -263,7 +265,7 @@ function showWorkspace(key,page){
   playing=false;
   aside.classList.remove('open');
   aside.hidden=$('library').hidden=!isLibrary;
-  const story=(key==='剧情'&&page!=='开场剧情')||key==='玩法';
+  const story=(key==='剧情'&&page!=='开场剧情')||key==='玩法'||key==='动画';
   $('story').hidden=!story;
   $('preview').hidden=isLibrary||key==='宠物'||story;
   $('t-pets').hidden=key!=='宠物';
@@ -288,6 +290,10 @@ function showWorkspace(key,page){
   if(key==='玩法'){
     const p=page||Object.keys(routes[key].pages)[0];
     import('./studio-design.js').then(m=>p==='核心循环'||p==='合成树'?m.showDesign($('story'),p):p==='训练场'?m.showSandbox($('story'),new URLSearchParams(location.search).get('scene')):m.showSystem($('story'),p)).catch(()=>toast('玩法页加载失败，请刷新后重试'));
+    return;
+  }
+  if(key==='动画'){
+    import('/js/animbench.js').then(m=>m.showBench($('story'),page)).catch(()=>toast('动画页加载失败，请刷新后重试'));
     return;
   }
   if(story){showStory(page);return}

@@ -5,7 +5,7 @@ import * as A from './art.js';
 import { charSheet } from './farmer.js';
 import { ITEMS } from './ui.js';
 // 抡起来用的工具，每个关键帧的角度：举起、举过头顶、挥到一半、砍中、收回（度，0 是竖直朝上，正数往前）
-const SWING = { axe: { raise: -20, back: -45, mid: 45, hit: 125, end: 95 }, pick: { raise: -15, back: -55, mid: 40, hit: 130, end: 100 } };
+export const SWING = { axe: { raise: -20, back: -45, mid: 45, hit: 125, end: 95 }, pick: { raise: -15, back: -55, mid: 40, hit: 130, end: 100 } };
 
 const DN = ['down', 'left', 'right', 'up'];
 const AMB = [[0, 58, 68, 128], [4.6, 58, 68, 128], [5.6, 140, 116, 150], [6.4, 255, 200, 165], [7.4, 255, 255, 255], [16.8, 255, 255, 255], [18, 255, 218, 176], [19, 222, 156, 142], [20, 104, 100, 158], [21, 58, 68, 128], [24, 58, 68, 128]];
