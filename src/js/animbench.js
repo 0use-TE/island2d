@@ -20,22 +20,26 @@ export const TOOLS = [
 const IC_PAL = { W: '#ffffff', L: '#dfe6ea', M: '#a8b2ba', D: '#6c7680', K: '#454c56', a: '#d8a868', b: '#a06a3a', c: '#6a4022', g: '#4a2a18', r: '#8a5a32' };
 export const ICON_DRAFTS = {
   axe: [
-    ['刃朝右下 · 小刃', '柄从左下角斜到右上角，铁头小小地套在柄顶，刃朝右下张开（借鉴参考图的思路，像素自己画）', [
-      '................', '................', '..........DKD...', '...........DKK..', '...........KKDM.', '..........abDML.', '.........abDMLW.', '........ab.DLW..',
-      '.......ab...W...', '......ab........', '.....ab.........', '....rb..........', '...ag...........', '..rg............', '.ag.............', '................']],
-    ['刃朝右下 · 中刃', '刃再宽厚一层，刃口亮边更长', [
+    ['新斧 1 · 大刃', '重画：铁头是干净的扇形，刃口一道直的亮线、上下两个尖角；铁和木头各用自己的深色勾边；柄两格粗、有木纹高光，握把缠绳', [
+      '................', '................', '................', '.........kkkk...', '........kDEMMkk.', '........kDMMMMLk', '........kEEMMLWk', '.......OakEELWk.',
+      '......OabkELWk..', '.....OhbO.kWk...', '....OabO...k....', '...OgcO.........', '..OrgO..........', '.OgcO...........', 'OrgO............', '.OO.............'], { own: true }],
+    ['新斧 2 · 中刃', '和 1 一样，刃小一圈', [
+      '................', '................', '................', '.........kkkk...', '........kDEMMkk.', '........kDMMMLWk', '........kEEMLWk.', '.......OakELWk..',
+      '......OabkLWk...', '.....OhbO.kk....', '....OabO........', '...OgcO.........', '..OrgO..........', '.OgcO...........', 'OrgO............', '.OO.............'], { own: true }],
+    ['新斧 3 · 胡子', '刃的下角往柄这边多伸一点', [
+      '................', '................', '................', '.........kkkk...', '........kDEMMkk.', '........kDMMMLWk', '........kEEMLWk.', '.......OkEELWk..',
+      '......OabkLWk...', '.....OhbOkWk....', '....OabO..k.....', '...OgcO.........', '..OrgO..........', '.OgcO...........', 'OrgO............', '.OO.............'], { own: true }],
+    ['对照 · 上一版中刃', '刃再宽厚一层，刃口亮边更长', [
       '................', '................', '..........DKD...', '...........DKK..', '...........KKDM.', '..........abDMM.', '.........abDMML.', '........ab.DDLW.',
       '.......ab..DLW..', '......ab........', '.....ab.........', '....rb..........', '...ag...........', '..rg............', '.ag.............', '................']],
-    ['刃朝右下 · 大刃', '刃最大，刃口从铁箍上方一直到下方', [
-      '................', '................', '..........DKD...', '...........DKK..', '...........KKDM.', '..........abDMM.', '.........abDMML.', '........ab.DMLW.',
-      '.......ab..DLW..', '......ab...LW...', '.....ab.........', '....rb..........', '...ag...........', '..rg............', '.ag.............', '................']],
-    ['对照 · 锐利 1', '刃口改成一条直线，上下两个尖角，刃身直直地收到铁箍；去掉了圆弧和缺口', [
-      '................', '........WL......', '.......WLMD.....', '......WLMMDKDab.', '.....WLMMDKKKD..', '....WLMDDDKKKD..', '...WLD....ab....', '.........ab.....',
-      '........ab......', '.......ab.......', '......ab........', '.....rg.........', '....ag..........', '...rg...........', '..cg............', '................']],
   ],
 };
-function draft(rows) {
-  const p = new A.P(16, 16); p.map(rows, 0, 0, IC_PAL); p.outline(A.PAL.ol); return p.canvas();
+// 自带描边的配色：铁用深灰紫勾边（k），木头用深棕勾边（O），不再统一套一圈黑边
+const IC_PAL2 = { k: '#2b2733', D: '#4d4a5c', E: '#5f5c70', M: '#7d7b8f', L: '#b3b5c6', W: '#eef1f6',
+  O: '#3a1f10', c: '#6b3a18', b: '#9c5b25', a: '#c98a3e', h: '#e6ad5c', g: '#4a2a18', r: '#7a4a28' };
+// opts.own：像素图里已经画好描边，用 IC_PAL2、不再自动加描边
+function draft(rows, opts = {}) {
+  const p = new A.P(16, 16); p.map(rows, 0, 0, opts.own ? IC_PAL2 : IC_PAL); if (!opts.own) p.outline(A.PAL.ol); return p.canvas();
 }
 const DIRS = [['正面', 0], ['左侧', 1], ['右侧', 2], ['背面', 3]];
 const HELD = [['上', 'up'], ['右', 'right'], ['下', 'down'], ['左', 'left']];
@@ -196,15 +200,15 @@ export function showBench(host, toolId) {
     const list = root.querySelector('#ab-dlist');
     // 一排并排比较：每个都放大 4 倍
     const strip = document.createElement('div'); strip.className = 'ab-row';
-    for (const [name, , rows] of [['现在', '', null], ...drafts]) {
-      const c = cv(16, 16, 4); c.getContext('2d').drawImage(rows ? draft(rows) : icon, 0, 0);
+    for (const [name, , rows, opts] of [['现在', '', null], ...drafts]) {
+      const c = cv(16, 16, 4); c.getContext('2d').drawImage(rows ? draft(rows, opts) : icon, 0, 0);
       const w = document.createElement('div'); w.className = 'ab-check'; w.style.padding = '6px'; w.append(c);
       strip.append(cell(w, name));
     }
     list.append(strip);
     const others = [...TOOLS.map(t => t.id).filter(k => k !== B.id && ITEMS[k]).slice(0, 3), 'wood', 'stone'].filter(k => ITEMS[k]).map(k => A.icon(k));
-    for (const [name, note, rows] of [['现在', '游戏里正在用的', null], ...drafts]) {
-      const im = rows ? draft(rows) : icon, box = document.createElement('div');
+    for (const [name, note, rows, opts] of [['现在', '游戏里正在用的', null], ...drafts]) {
+      const im = rows ? draft(rows, opts) : icon, box = document.createElement('div');
       box.innerHTML = `<h3 style="margin:14px 0 2px">${name}</h3><p class="muted" style="margin:0">${note}</p>`;
       const row = document.createElement('div'); row.className = 'ab-row';
       for (const z of [1, 4, 8]) {
