@@ -6,7 +6,7 @@ import { charSheet } from './farmer.js';
 import { ITEMS } from './ui.js';
 // 抡起来用的工具，每个关键帧的角度：举起、举过头顶、挥到一半、砍中、收回（度，0 是竖直朝上，正数往前）
 export const SWING = { axe: { raise: -20, back: -45, mid: 45, hit: 125, end: 95 }, pick: { raise: -15, back: -55, mid: 40, hit: 130, end: 100 } };
-// 斧头、镐、镰刀的挥动：参考像素农场游戏的做法。工具不旋转，每个关键帧换一张画好角度的图（见 art.js 的 toolSwing）；
+// 斧头、镐、镰刀、锄头的挥动：参考像素农场游戏的做法。工具不旋转，每个关键帧换一张画好角度的图（见 art.js 的 toolSwing）；
 // 身体只用两种动作帧：4 举手、5 双手前伸，手的位置照这两帧里手画在哪，所以双手一直握在柄上。
 // 节奏：举起 → 举过头顶停住蓄力（最久）→ 下劈一闪而过 → 砍中停住、身子一顶、出火星和碎屑（斧头木屑、镐碎石）→ 收回。
 // 每个方向五帧，每帧：[身体帧, 工具图（null = 被身体挡住看不见）, 手的位置 hx, hy（相对人物 X, Y）, 工具画在身体前面？]
@@ -23,7 +23,11 @@ SWING_KEYS.left = mirror(SWING_KEYS.right);
 export const SWEEP_KEYS = { ...SWING_KEYS, names: ['举起', '往后拉', '横扫', '割到', '收回'],
   right: [[4, 'R0', 2, 6, 1], [4, 'Rb', 2, 5, 0], [5, 'R90', 11.5, 15.5, 1], [5, 'R135', 11.5, 16.5, 1], [5, 'R135', 10.5, 16.5, 1]] };
 SWEEP_KEYS.left = mirror(SWEEP_KEYS.right);
-export const keysFor = tool => tool === 'sickle' ? SWEEP_KEYS : SWING_KEYS;
+// 锄头锄地：和砍的一样举过头顶，但侧面一直锄到脚前的地里（往前下斜），砍中时溅土
+export const HOE_KEYS = { ...SWING_KEYS, names: ['举起', '举过头顶', '下锄', '锄进土里', '收回'],
+  right: [[4, 'R0', 2, 6, 1], [4, 'Rb', 2, 5, 0], [4, 'R45', 2, 6, 0], [5, 'R135', 11.5, 16.5, 1], [5, 'R135', 10.5, 16.5, 1]] };
+HOE_KEYS.left = mirror(HOE_KEYS.right);
+export const keysFor = tool => tool === 'sickle' ? SWEEP_KEYS : tool === 'hoe' ? HOE_KEYS : SWING_KEYS;
 
 const DN = ['down', 'left', 'right', 'up'];
 const AMB = [[0, 58, 68, 128], [4.6, 58, 68, 128], [5.6, 140, 116, 150], [6.4, 255, 200, 165], [7.4, 255, 255, 255], [16.8, 255, 255, 255], [18, 255, 218, 176], [19, 222, 156, 142], [20, 104, 100, 158], [21, 58, 68, 128], [24, 58, 68, 128]];
@@ -371,7 +375,7 @@ export class Renderer {
     if (cur[4]) tool(cur, 1);
     if (hit > .2 && cur[1]) {                                                         // 砍中的地方一颗火星，几粒碎屑往外蹦
       const [x, y] = at(cur), e = P[cur[1]].e, ex = Math.round(x + e[0]), ey = Math.round(y + e[1]), s = hit > .7 ? 2 : 1, t = 1 - hit;
-      const FX = { pick: ['#fff3b0', '#9a9aa8'], sickle: ['#ffffff', '#e2f59a'] }, [spark, chip] = FX[act.tool] || ['#ffffff', '#c98a3e'];   // 火星、碎屑的颜色；镰刀是刀尖一闪、溅浅色草屑（深绿在草地上看不见）
+      const FX = { pick: ['#fff3b0', '#9a9aa8'], sickle: ['#ffffff', '#e2f59a'], hoe: [null, '#8a5a34'] }, [spark, chip] = FX[act.tool] || ['#ffffff', '#c98a3e'];   // 火星、碎屑的颜色；镰刀是刀尖一闪、溅浅色草屑（深绿在草地上看不见）；锄头只溅土
       if (spark) { b.fillStyle = spark; b.fillRect(ex - s, ey, s * 2 + 1, 1); b.fillRect(ex, ey - s, 1, s * 2 + 1); }
       b.fillStyle = chip;
       for (const [vx, vy] of [[3, -5], [-2, -6], [5, -2]]) b.fillRect(Math.round(ex + (side ? dir : 1) * vx * t * 2), Math.round(ey + vy * t * 2 + 9 * t * t), 1, 1);
