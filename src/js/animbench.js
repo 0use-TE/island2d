@@ -19,8 +19,21 @@ export const TOOLS = [
 // 候选图标：一个字符一个像素，画完自动加一圈深色描边（和游戏里的 outline 一样）
 const IC_PAL = { W: '#ffffff', L: '#dfe6ea', M: '#a8b2ba', D: '#6c7680', K: '#454c56', a: '#d8a868', b: '#a06a3a', c: '#6a4022', g: '#4a2a18', r: '#8a5a32' };
 export const ICON_DRAFTS = {
-  // 斧头已经定稿（写进 art.js 的 AXE_ICON），候选清空。下一样工具要比稿时照这个格式加：
-  // id: [['名字', '说明', [16 行字符串], { own: true }], ...]
+  // 比稿：id: [['名字', '说明', [16 行字符串], { own: true }], ...]。定稿后写进 art.js，这里清掉
+  pick: [
+    ['镐 1 · 弯尖', '和斧头一个画法：柄从左下斜到右上；铁头横在柄顶上、两头尖、往柄这边弯，外侧一道亮边', [
+      '................', '.....kkkk.......', '...kkLWWWkk.....', '..kLDMMMLWLk....', '...kkDDMMMLWk...', '.....kkDDMMLWk..', '.......kkDMLWk..', '.......OakDMLk..',
+      '......OabkDMWk..', '.....OhbO.kDLk..', '....OabO..kDLk..', '...OgcO...kDLk..', '..OrgO.....kLk..', '.OgcO.......k...', 'OrgO............', '.OO.............'], { own: true }],
+    ['镐 2 · 柄头露木', '镐 1，右上角露出一小块柄的末端（和斧头一样）', [
+      '................', '.....kkkk.......', '...kkLWWWkk.OO..', '..kLDMMMLWLkacO.', '...kkDDMMMLWkO..', '.....kkDDMMLWk..', '.......kkDMLWk..', '.......OakDMLk..',
+      '......OabkDMWk..', '.....OhbO.kDLk..', '....OabO..kDLk..', '...OgcO...kDLk..', '..OrgO.....kLk..', '.OgcO.......k...', 'OrgO............', '.OO.............'], { own: true }],
+    ['镐 3 · 细头', '铁头细一点、轻巧一点', [
+      '................', '.....kkk........', '...kkLWWk.......', '..kLDMMLWkk.....', '...kkkDMMLWk....', '......kkDMLWk...', '........kDMLk...', '.......OakDMLk..',
+      '......OabkDWk...', '.....OhbO.kDLk..', '....OabO..kDLk..', '...OgcO....kLk..', '..OrgO......k...', '.OgcO...........', 'OrgO............', '.OO.............'], { own: true }],
+    ['镐 4 · 一尖一扁', '一头尖（挖矿）一头扁（凿子）', [
+      '................', '.....kkkk.......', '...kkLWWWkk.....', '..kLDMMMLWLk....', '...kkDDMMMLWk...', '.....kkDDMMLWk..', '.......kkDMLWk..', '.......OakDMLWk.',
+      '......OabkDMLWk.', '.....OhbOkDMLWk.', '....OabO..kkkk..', '...OgcO.........', '..OrgO..........', '.OgcO...........', 'OrgO............', '.OO.............'], { own: true }],
+  ],
 };
 // 自带描边的配色：铁用深灰紫勾边（k），木头用深棕勾边（O），不再统一套一圈黑边
 const IC_PAL2 = { k: '#2b2733', D: '#4d4a5c', E: '#5f5c70', M: '#7d7b8f', L: '#b3b5c6', W: '#eef1f6',
