@@ -14,11 +14,11 @@ const M = defineFeature({
   id: 'wreck',
   name: '沉船残骸',
   status: 'main',
-  version: '0.1.0',
+  version: '0.2.0',
   systems: ['04', '12'],
   deps: ['base'],
   saveVersion: 1,
-  desc: '沙滩上醒来，海上是搁浅的海鸥号；翻找冲上岸的 4 处残骸，拿到斧头、镐和第一批材料。',
+  desc: '沙滩上醒来，海上是搁浅的海鸥号；翻找冲上岸的 4 处残骸，拿到斧头、镐、镰刀和第一批材料。',
   install,
 });
 export default M;
